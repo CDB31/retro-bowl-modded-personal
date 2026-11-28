@@ -128,18 +128,20 @@
     /* s_end_match */
     wrap("_1d1", function (original) {
       return function (match, other, outcome) {
-        if (!active || active.ended) return original.apply(this, arguments);
+        if (!active) return original.apply(this, arguments);
+        if (active.ended) return; // the match screen can report the end a second time
         active.ended = true;
-        /* The engine goes on to advance the coaching season, which a one-game save
-           doesn't have (a championship week crashes it), so that step is skipped. */
-        var advance = window._0p, r;
-        window._0p = function () {};
+        var r;
         try { r = original.apply(this, arguments); }
         catch (e) { console.warn("QB career: skipped the game's season bookkeeping", e); }
-        finally { window._0p = advance; }
         try { finish(match); } catch (e) { console.error("QB career: could not read result", e); abort("The result could not be read."); }
         return r;
       };
+    });
+    /* s_play: after the final whistle it advances the coaching season, which a
+       one-game save doesn't have (a championship week crashes it) */
+    wrap("_0p", function (original) {
+      return function () { if (!active || !active.ended) return original.apply(this, arguments); };
     });
     /* room_goto: leaving the pre-game or match screens early abandons the game */
     wrap("_Hj", function (original) {
@@ -177,7 +179,20 @@
     location.reload();
   }
 
-  function setAll(map, values) { Object.keys(values).forEach(function (k) { window._Yi(map, k, values[k]); }); }
+  function setAll(map, values) {
+    Object.keys(values).forEach(function (k) {
+      /* A missing value would only crash the engine later, mid-game, so refuse it before kickoff. */
+      if (values[k] === undefined || values[k] !== values[k]) throw new Error("QB career: no value for " + k);
+      window._Yi(map, k, values[k]);
+    });
+  }
+
+  /* The engine picks a player's look from this number; deriving it from the name keeps it the same every game. */
+  function lookNumber(name) {
+    var n = 0;
+    for (var i = 0; i < name.length; i++) n = (n * 31 + name.charCodeAt(i)) % 999;
+    return n;
+  }
 
   function buildRoster(c, cfg) {
     var talent = to10(cfg.my.off), dtalent = to10(cfg.my.def);
@@ -194,7 +209,7 @@
     var skill = clamp(Math.round(q.acc / 10), 1, 10), arm = clamp(Math.round(q.arm / 10), 1, 10);
     var speed = clamp(Math.round((q.spd - 20) / 12.5) + 1, 1, 7), stamina = clamp(Math.round(q.sta / 10), 1, 10);
     setAll(qbMap, {
-      fname: q.first, lname: q.last, age: q.age, randnum: q.seed,
+      fname: q.first, lname: q.last, age: q.age, randnum: lookNumber(q.first + q.last),
       skill: skill, max_skill: skill, strength: arm, max_strength: arm,
       speed: speed, max_speed: speed, stamina: stamina, max_stamina: stamina,
       condition: clamp(Math.round(q.energy), 55, 100), attitude: 90, resting: 0, injury_week: 0
@@ -237,6 +252,7 @@
       c._cn = cfg.bigGame ? window._8p(c, c) : cfg.postseason ? Number(c._Lo) + 1 : 3; // week
       c._co = 3;                                      // stage: pre-match
       c._dF = 1; c._0E = 0; c._qu = 0;                // no dilemma, intro or welcome popups
+      c._GK = 1; c._HK = 1;                           // audible and bullet throw tutorials (would repeat every game)
       c._2t = keep.difficulty;                        // op_difficulty
       c._nH = college ? 6 : 4;                        // dynamic difficulty level
       c._Ws = keep.matchLength;                       // quarter length

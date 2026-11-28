@@ -1041,7 +1041,6 @@
     var cfg = {
       id: s.pending.id, kind: kind, level: s.level,
       difficulty: s.opts.difficulty, length: s.opts.length,
-      seed: Math.abs(s.rs) % 999,
       qb: { first: s.name.first, last: s.name.last, age: clamp(s.age, 21, 40), energy: s.energy,
         acc: s.attr.acc, arm: s.attr.arm, spd: s.attr.spd, sta: s.attr.sta, ovr: ovr(s) },
       label: g ? g.label : "Scrimmage",

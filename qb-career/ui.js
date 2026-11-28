@@ -126,6 +126,7 @@
   }
 
   function showFinal(result) {
+    setPaused(true); // nothing left to play, and the page reloads next
     var cover = el("div"); cover.id = "qbc-final";
     var inner = el("div", "qbc-dialog");
     inner.appendChild(el("p", "", "FINAL: " + result.my + " - " + result.opp));
