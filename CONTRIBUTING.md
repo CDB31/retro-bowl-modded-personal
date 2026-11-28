@@ -49,6 +49,7 @@ Changes involving saves should be handled carefully.
 
 `index.html` — Main page and mod menu entry point  
 `mod-menu.js` — Mod menu logic and save modifications  
+`qb-career/` — QB career mode: `data.js` (schools, teams, text), `engine.js` (career rules, no browser code), `match.js` (runs a career game in the game engine), `ui.js` and `style.css` (career screens)  
 `html5game/` — Game code and assets  
 `saves/` — Included starter save data
 

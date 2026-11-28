@@ -1,0 +1,257 @@
+/* QB Career: runs one career game inside the real Retro Bowl engine.
+
+   The engine keeps everything in a single controller object, so a career game is
+   set up by overwriting that object in memory. The player's own save is backed up
+   first, saving is blocked while the game runs, and the page reloads afterwards,
+   so the normal coaching career is left exactly as it was.
+
+   The short _names below are the minified identifiers in html5game/RetroBowl.js;
+   the comment next to each gives the original GameMaker name. */
+(function () {
+  "use strict";
+
+  var BACKUP_KEY = "jaxqb_backup";
+  var ROOM_MATCH = 17, ROOM_PRE_MATCH = 21;
+  var OBJ_CONTROLLER = 64, OBJ_MATCH = 71;
+  var QB = 1;
+  /* Offense: 1 QB, 2 RB, 3 TE, 4 WR, 5 line. Defense: 6-9. Kicker: 10. */
+  var ROSTER = [1, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10];
+  var NEEDED = ["_si", "_wi", "_zi", "_Ai", "_Yi", "_4j", "_8j", "_bK", "_2N", "_ZX", "_zH", "_8p", "_jj", "_ik",
+    "_BD", "_yD", "_6k", "_Ev1", "__j", "_mf1", "_1d1", "_0p", "_Hj"];
+
+  var active = null; // { cfg, ended, qbMap, onResult, onAbort }
+  var hooked = false;
+
+  function isGameKey(k) { return /RetroBowl/i.test(k); }
+  function gameKeys() {
+    var out = [];
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && isGameKey(k)) out.push(k); }
+    return out;
+  }
+  function backup() {
+    var data = {};
+    gameKeys().forEach(function (k) { data[k] = localStorage.getItem(k); });
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(data)); // throws if storage is full
+  }
+  function restore() {
+    var raw = localStorage.getItem(BACKUP_KEY);
+    if (raw === null) return;
+    var data = JSON.parse(raw);
+    gameKeys().forEach(function (k) { if (!(k in data)) localStorage.removeItem(k); });
+    Object.keys(data).forEach(function (k) { localStorage.setItem(k, data[k]); });
+    localStorage.removeItem(BACKUP_KEY);
+  }
+  /* A tab closed or refreshed mid-game: put the real save back before the engine starts. */
+  try { restore(); } catch (e) { console.error("QB career: could not restore save", e); }
+
+  function controller() {
+    if (typeof window._si !== "function") return null;
+    var list = window._si(OBJ_CONTROLLER);
+    for (var k in list) if (Object.prototype.hasOwnProperty.call(list, k)) return list[k];
+    return null;
+  }
+  function inMatch() {
+    var list = typeof window._si === "function" ? window._si(OBJ_MATCH) : null;
+    for (var k in list) if (Object.prototype.hasOwnProperty.call(list, k)) return true;
+    return false;
+  }
+  function problem() {
+    var missing = NEEDED.filter(function (n) { return typeof window[n] !== "function"; });
+    if (missing.length) return "This build of the game is missing: " + missing.join(", ");
+    var c = controller();
+    if (!c || c._Ej === undefined) return "The game is still loading. Try again in a few seconds.";
+    if (inMatch()) return "Finish or quit the game you're playing first.";
+    return "";
+  }
+
+  function sideFor(map) {
+    if (!active) return null;
+    var uid = Number(window._Ai(map, "uid"));
+    if (uid === active.myUid) return active.cfg.my;
+    if (uid === active.oppUid) return active.cfg.opp;
+    return null;
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function to10(rating) { return clamp(Math.round((rating - 48) / 5), 1, 10); }
+  function hex(c) { return "$" + c.replace("#", ""); }
+
+  function wrap(name, make) {
+    var original = window[name];
+    window[name] = make(original);
+  }
+
+  function installHooks() {
+    if (hooked) return;
+    hooked = true;
+    /* team offense / defense strength */
+    [["_BD", "off"], ["_yD", "def"]].forEach(function (pair) {
+      wrap(pair[0], function (original) {
+        return function (self, other, map) {
+          var side = sideFor(map);
+          if (!side) return original.apply(this, arguments);
+          var v = to10(side[pair[1]]);
+          window._Yi(map, pair[1] === "off" ? "offense" : "defense", v);
+          return v;
+        };
+      });
+    });
+    /* s_load_uniform_file: paint college colours over the borrowed team slots */
+    wrap("_6k", function (original) {
+      return function (self, other, uid, uniformId, type) {
+        var r = original.apply(this, arguments);
+        if (!active || active.cfg.level !== "college") return r;
+        var side = Number(uid) === active.myUid ? active.cfg.my : Number(uid) === active.oppUid ? active.cfg.opp : null;
+        if (!side) return r;
+        var u = window._jj(self, other, uniformId);
+        var main = hex(side.c1), alt = hex(side.c2), away = Number(uid) !== active.homeUid;
+        u._Tj = side.name.toUpperCase(); u._Uj = side.tla;
+        u._hk = main; u._pk = alt;                        // helmet, logo
+        u._wk = away ? "$ffffff" : main; u._Dk = away ? main : alt; // shirt, sleeve
+        u._Kk = away ? main : alt; u._Rk = away ? alt : main;       // pants, stripe
+        u._Yk = main; u._4l = main; u._bl = main;         // socks, end zone
+        window._ik(self, other, uniformId);
+        return r;
+      };
+    });
+    /* s_get_string_week: title on the pre-game screen */
+    wrap("_Ev1", function (original) {
+      return function () { return active ? active.cfg.label : original.apply(this, arguments); };
+    });
+    /* s_savegame */
+    wrap("__j", function (original) {
+      return function () { if (!active) return original.apply(this, arguments); };
+    });
+    /* s_check_for_injury: the career mode handles injuries itself */
+    wrap("_mf1", function (original) {
+      return function () { return active ? 0 : original.apply(this, arguments); };
+    });
+    /* s_end_match */
+    wrap("_1d1", function (original) {
+      return function (match, other, outcome) {
+        if (!active || active.ended) return original.apply(this, arguments);
+        active.ended = true;
+        /* The engine goes on to advance the coaching season, which a one-game save
+           doesn't have (a championship week crashes it), so that step is skipped. */
+        var advance = window._0p, r;
+        window._0p = function () {};
+        try { r = original.apply(this, arguments); }
+        catch (e) { console.warn("QB career: skipped the game's season bookkeeping", e); }
+        finally { window._0p = advance; }
+        try { finish(match); } catch (e) { console.error("QB career: could not read result", e); abort("The result could not be read."); }
+        return r;
+      };
+    });
+    /* room_goto: leaving the pre-game or match screens early abandons the game */
+    wrap("_Hj", function (original) {
+      return function (room) {
+        if (active && !active.ended && room !== ROOM_MATCH && room !== ROOM_PRE_MATCH) { abort(""); return; }
+        return original.apply(this, arguments);
+      };
+    });
+  }
+
+  function finish(match) {
+    var q = active.qbMap, human = Number(match._0z) ? 1 : 0;
+    function stat(n) { return Number(window._Ai(q, "stat_" + n)) || 0; }
+    var result = {
+      id: active.cfg.id,
+      my: Number(match._Sb1[human]) || 0,
+      opp: Number(match._Sb1[human ? 0 : 1]) || 0,
+      qb: { att: stat("attempts"), cmp: stat("complete"), yds: stat("yards"), td: stat("touchdowns"), int: stat("int"),
+        ratt: stat("rush_attempts"), ryds: stat("rush_yards"), rtd: stat("rush_touchdowns"), fum: stat("fumbles") }
+    };
+    var done = active.onResult;
+    done(result);
+  }
+
+  function abort(reason) {
+    if (!active) return;
+    var cb = active.onAbort;
+    active.ended = true;
+    cb(reason);
+  }
+
+  /* Restore the player's own save and restart the engine on it. */
+  function leave() {
+    restore();
+    location.reload();
+  }
+
+  function setAll(map, values) { Object.keys(values).forEach(function (k) { window._Yi(map, k, values[k]); }); }
+
+  function buildRoster(c, cfg) {
+    var talent = to10(cfg.my.off), dtalent = to10(cfg.my.def);
+    var list = window._4j(), qbMap = null;
+    ROSTER.forEach(function (pos) {
+      var t = pos >= 6 && pos <= 9 ? dtalent : talent;
+      var p = window._zH(c, c, pos, 22, clamp(t - 1, 1, 10), clamp(t, 1, 10));
+      window._Yi(p, "condition", 100);
+      window._Yi(p, "attitude", 80);
+      window._8j(list, p);
+      if (pos === QB) qbMap = p;
+    });
+    var q = cfg.qb;
+    var skill = clamp(Math.round(q.acc / 10), 1, 10), arm = clamp(Math.round(q.arm / 10), 1, 10);
+    var speed = clamp(Math.round((q.spd - 20) / 12.5) + 1, 1, 7), stamina = clamp(Math.round(q.sta / 10), 1, 10);
+    setAll(qbMap, {
+      fname: q.first, lname: q.last, age: q.age, randnum: q.seed,
+      skill: skill, max_skill: skill, strength: arm, max_strength: arm,
+      speed: speed, max_speed: speed, stamina: stamina, max_stamina: stamina,
+      condition: clamp(Math.round(q.energy), 55, 100), attitude: 90, resting: 0, injury_week: 0
+    });
+    c._Ln = list;
+    return qbMap;
+  }
+
+  function setupTeam(c, uid, side, college) {
+    var map = window._zi(c._Ej, uid);
+    var values = { offense: to10(side.off), defense: to10(side.def), wins: side.record[0], losses: side.record[1], ties: 0 };
+    if (college) {
+      values.name = side.name; values.tla = side.tla; values.roof = 0; values.rainfall = 20; values.snowfall = 10;
+      values.colhelmet = hex(side.c1); values.colshirt = hex(side.c1); values.colpants = hex(side.c2); values.coltertiary = hex(side.c2);
+    }
+    setAll(map, values);
+    return map;
+  }
+
+  /* Opens the game's own pre-match screen for a career game.
+     Returns an error message, or "" when the game is on screen. */
+  function launch(cfg, callbacks) {
+    var why = problem();
+    if (why) return why;
+    var c = controller();
+    try { backup(); } catch (e) { return "Browser storage is full, so your save couldn't be backed up. The game was not started."; }
+    installHooks();
+    var college = cfg.level === "college";
+    var myUid = college ? 0 : cfg.my.uid, oppUid = college ? 1 : cfg.opp.uid;
+    active = { cfg: cfg, ended: false, myUid: myUid, oppUid: oppUid, homeUid: cfg.home ? myUid : oppUid,
+      onResult: callbacks.onResult, onAbort: callbacks.onAbort, qbMap: null };
+    try {
+      var keep = { matchLength: cfg.length, difficulty: cfg.difficulty };
+      window._bK(c, c);                               // fresh in-memory save
+      var mine = setupTeam(c, myUid, cfg.my, college);
+      setupTeam(c, oppUid, cfg.opp, college);
+      c._Ip = myUid; c._Gp = mine;                    // my team
+      c._fj = 2;                                      // year (timeouts are off in year 1)
+      /* Weeks past the regular season get overtime until someone wins. */
+      c._cn = cfg.bigGame ? window._8p(c, c) : cfg.postseason ? Number(c._Lo) + 1 : 3; // week
+      c._co = 3;                                      // stage: pre-match
+      c._dF = 1; c._0E = 0; c._qu = 0;                // no dilemma, intro or welcome popups
+      c._2t = keep.difficulty;                        // op_difficulty
+      c._nH = college ? 6 : 4;                        // dynamic difficulty level
+      c._Ws = keep.matchLength;                       // quarter length
+      active.qbMap = buildRoster(c, cfg);
+      c._Lp = window._4j();                           // fixture list: only this game
+      window._2N(c, c, c._cn, cfg.home ? oppUid : myUid, cfg.home ? myUid : oppUid);
+      window._ZX(c, c);                               // s_pre_match
+    } catch (e) {
+      console.error("QB career: could not start the game", e);
+      active = null;
+      setTimeout(leave, 1500);
+      return "The game could not be started. Reloading...";
+    }
+    return "";
+  }
+
+  window.QBMatch = { launch: launch, leave: leave, problem: problem, inMatch: inMatch, running: function () { return !!active && !active.ended; } };
+})();

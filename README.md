@@ -7,6 +7,7 @@ A fan made version of Retro Bowl with a built in mod menu.
 ## Features
 
 - In game mod menu
+- [QB career mode](#qb-career-mode): college, the draft and the NFL
 - Coaching credits editor
 - Salary cap editor
 - Fans editor
@@ -25,8 +26,28 @@ A fan made version of Retro Bowl with a built in mod menu.
 
 - Click **MOD MENU** to open the mod menu
 - **X** closes it
-- **/** hides or shows the entire mod menu
+- **/** hides or shows the entire mod menu (and the QB CAREER button)
 - Apply a value, then the game reloads so changes stick
+
+## QB career mode
+
+Click **QB CAREER** (under **MOD MENU**) and create a quarterback.
+
+1. **Commit** to a college. Your recruit star rating and style decide your starting ratings and which schools make offers.
+2. **Win the job** in fall camp with three drills and a scrimmage. A low overall can mean starting as a backup.
+3. **Plan each week**: classes, film, passing, weights, running, rest and media. Grades matter. A GPA under 2.0 makes you ineligible.
+4. **Play 3 or 4 college seasons** with depth chart battles, exams, the transfer portal, bowls and a playoff.
+5. **Go to the draft**: mock drafts and projections, a combine, team interviews and draft day.
+6. **Live the NFL career**: camp battles, 18 week seasons, playoffs, training, free agency, trades and retirement.
+
+Each game can be simulated or played in the real Retro Bowl engine with your quarterback. **Auto sim ahead** skips through quiet weeks.
+
+Good to know:
+
+- Your coaching save is backed up before a career game and restored afterwards. The page reloads after each career game.
+- In played games, teammates are generated for that game and injuries are off. Mod menu changes still apply.
+- The back arrow on the pre game screen abandons a game with nothing recorded.
+- The career is stored in this browser under `jaxqb_career_v1`, and the mod menu export includes it.
 
 ## Starter save
 

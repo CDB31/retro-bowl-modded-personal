@@ -1,0 +1,104 @@
+/* QB Career: same pixel type, blue panels and white borders as the mod menu. */
+#qbc-open{
+  position:fixed;top:60px;right:12px;z-index:9990;
+  font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;
+  background:#1a4fd6;border:3px solid #fff;border-radius:6px;padding:12px 14px;cursor:pointer
+}
+#qbc-open.gone{display:none}
+
+#qbc,#qbc-final{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#qbc{z-index:10020}
+#qbc.open{display:flex}
+#qbc-final{display:flex;z-index:10030;background:rgba(0,0,0,.35)}
+#qbc,#qbc *,#qbc-final *{box-sizing:border-box}
+#qbc,#qbc-final{font-family:"Press Start 2P",monospace;color:#fff;line-height:1.6}
+.qbc-box{
+  position:relative;width:min(760px,calc(100vw - 16px));height:min(760px,calc(100% - 16px));
+  display:flex;flex-direction:column;overflow:hidden;
+  background:#1a4fd6;border:3px solid #fff;border-radius:12px;box-shadow:#101010 10px 10px 0
+}
+.qbc-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:2px solid rgba(255,255,255,.35);flex-shrink:0}
+.qbc-who{flex:1;min-width:0}
+.qbc-name{font-size:13px;overflow-wrap:anywhere}
+.qbc-info{font-size:8px;color:#ffe14d;margin-top:2px}
+.qbc-ovr{font-size:10px;background:#fff;color:#163db0;border-radius:4px;padding:5px 7px;white-space:nowrap}
+.qbc-x{background:transparent;border:2px solid #fff;color:#fff;border-radius:4px;min-width:30px;height:30px;font:10px "Press Start 2P",monospace;cursor:pointer;padding:0}
+.qbc-x.wide{padding:0 8px}
+.qbc-tabs{display:flex;gap:4px;padding:8px 10px 0;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.qbc-tab{flex:1;font:8px "Press Start 2P",monospace;color:#fff;background:#163db0;border:2px solid rgba(255,255,255,.5);border-radius:6px;padding:9px 6px;cursor:pointer;white-space:nowrap}
+.qbc-tab.on{background:#fff;color:#163db0;border-color:#fff}
+.qbc-body{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.qbc-foot{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-top:2px solid rgba(255,255,255,.35);flex-shrink:0}
+.qbc-foot .qbc-btn{flex:1;min-width:150px}
+
+.qbc-title{margin:0 0 12px;font-size:14px;font-weight:400;text-align:center}
+.qbc-heading{margin:16px 0 8px;font-size:10px;font-weight:400;color:#ffe14d}
+.qbc-text{margin:0 0 10px;font-size:9px;line-height:1.8}
+.qbc-text.bad{color:#ffd0d0;background:#a3162b;border:2px solid #fff;border-radius:6px;padding:9px}
+.qbc-big{margin:4px 0 12px;font-size:16px;text-align:center;line-height:1.7}
+.qbc-big.good{color:#8dff8d}
+.qbc-big.bad{color:#ffb3b3}
+.qbc-big.gold{color:#ffe14d}
+.qbc-list{margin:0 0 10px;padding-left:18px;font-size:9px;line-height:2}
+
+.qbc-btn,.qbc-choice,.qbc-slot,.qbc-input{font-family:"Press Start 2P",monospace;color:#fff;background:#163db0;border:2px solid #fff;border-radius:8px}
+.qbc-btn{font-size:9px;padding:12px 10px;cursor:pointer;line-height:1.5}
+.qbc-btn.primary{background:#fff;color:#163db0}
+.qbc-btn.small{font-size:8px;padding:9px 8px;flex:1}
+.qbc-btn.full{width:100%;margin-top:14px}
+.qbc-btn:disabled,.qbc-choice:disabled{opacity:.45;cursor:default}
+.qbc-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.qbc-input{flex:1;min-width:130px;font-size:10px;padding:12px 10px;outline:none;user-select:text;-webkit-user-select:text}
+.qbc-input::placeholder{color:#b9c9ff}
+.qbc-choices{display:flex;flex-direction:column;gap:7px;margin:0 0 10px}
+.qbc-choices.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.qbc-choice{display:block;text-align:left;padding:10px;cursor:pointer}
+.qbc-choice:hover:not(:disabled),.qbc-btn:hover:not(:disabled):not(.primary){background:#2a5fe6}
+.qbc-choice.on{background:#fff;color:#163db0}
+.qbc-choice.on .qbc-choice-desc{color:#163db0}
+.qbc-choice.danger{border-color:#ffb3b3}
+.qbc-choice-label{display:block;font-size:9px;line-height:1.6}
+.qbc-choice-desc{display:block;font-size:7px;line-height:1.7;margin-top:4px;color:#cfdcff}
+.qbc-slots{display:flex;gap:6px;margin-bottom:8px}
+.qbc-slot{flex:1;min-width:0;font-size:8px;padding:11px 4px;border-style:dashed;opacity:.7;cursor:default;line-height:1.5}
+.qbc-slot.filled{border-style:solid;opacity:1;background:#fff;color:#163db0;cursor:pointer}
+
+.qbc-kv{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:0 0 12px;font-size:8px;line-height:1.7}
+.qbc-kv dt{color:#cfdcff}
+.qbc-kv dd{margin:0;text-align:right}
+.qbc-bars{margin:0 0 12px}
+.qbc-bar{display:grid;grid-template-columns:minmax(90px,30%) 1fr minmax(78px,auto);gap:8px;align-items:center;margin-bottom:7px;font-size:8px;line-height:1.5}
+.qbc-bar-label{overflow-wrap:anywhere}
+.qbc-track{height:12px;background:#0f2f8f;border:2px solid #fff;display:block}
+.qbc-fill{display:block;height:100%;background:#ffe14d}
+.qbc-bar.good .qbc-fill{background:#5ce65c}
+.qbc-bar.bad .qbc-fill{background:#ff5c6c}
+.qbc-bar-value{text-align:right;white-space:pre}
+.qbc-tablewrap{overflow-x:auto;margin:0 0 12px;border:2px solid rgba(255,255,255,.35);border-radius:6px}
+.qbc-tablewrap table{width:100%;border-collapse:collapse;font-size:8px;line-height:1.6}
+.qbc-tablewrap th{text-align:left;color:#ffe14d;font-weight:400;padding:7px 6px;background:#163db0}
+.qbc-tablewrap td{padding:6px;border-top:1px solid rgba(255,255,255,.2)}
+.qbc-tablewrap tr.hi td{background:#fff;color:#163db0}
+.qbc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.qbc-card{display:flex;flex-direction:column;border:2px solid #fff;border-radius:8px;padding:10px;background:#163db0}
+.qbc-card-title{font-size:10px;margin-bottom:8px;padding-left:8px;border-left:8px solid #ffe14d;outline:0}
+.qbc-card p{margin:0 0 6px;font-size:7px;line-height:1.7}
+.qbc-card .qbc-btn{margin-top:auto;background:#1a4fd6}
+
+.qbc-confirm{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+.qbc-confirm.show{display:flex}
+.qbc-dialog{width:min(380px,92vw);background:#1a4fd6;border:3px solid #fff;border-radius:12px;padding:16px;text-align:center;box-shadow:#101010 10px 10px 0}
+.qbc-dialog p{margin:0 0 14px;font-size:9px;line-height:1.8}
+.qbc-dialog .qbc-btn{flex:1}
+#qbc-final .qbc-dialog p{font-size:14px}
+
+@media (max-width:520px),(max-height:520px){
+  #qbc-open{top:48px;right:8px;font-size:9px;padding:10px 11px}
+  .qbc-box{width:calc(100vw - 8px);height:calc(100% - 8px);box-shadow:none}
+  .qbc-head{padding:7px 10px}
+  .qbc-tabs{padding:5px 8px 0}
+  .qbc-tab{padding:6px}
+  .qbc-body{padding:10px}
+  .qbc-foot{padding:7px 10px}
+  .qbc-foot .qbc-btn{min-width:110px;padding:9px 6px}
+}

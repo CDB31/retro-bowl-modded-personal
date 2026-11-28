@@ -1,0 +1,221 @@
+/* QB Career: static data (colleges, NFL teams, interviews, events). */
+(function (root) {
+  "use strict";
+
+  // name, tla, prestige 1-5, academic difficulty 1-5, primary, secondary
+  var COLLEGES = [
+    ["Alabama", "BAMA", 5, 3, "#9e1b32", "#ffffff"],
+    ["Georgia", "UGA", 5, 3, "#ba0c2f", "#bcbec0"],
+    ["Ohio State", "OSU", 5, 3, "#bb0000", "#bbbbbb"],
+    ["Michigan", "MICH", 5, 4, "#00274c", "#ffcb05"],
+    ["Texas", "TEX", 5, 3, "#bf5700", "#ffffff"],
+    ["Clemson", "CLEM", 5, 3, "#f56600", "#522d80"],
+    ["Oregon", "ORE", 5, 3, "#154733", "#fee123"],
+    ["Notre Dame", "ND", 5, 5, "#0c2340", "#c99700"],
+    ["LSU", "LSU", 4, 2, "#461d7c", "#fdd023"],
+    ["Oklahoma", "OU", 4, 2, "#841617", "#fdf9d8"],
+    ["USC", "USC", 4, 4, "#990000", "#ffcc00"],
+    ["Penn State", "PSU", 4, 3, "#041e42", "#ffffff"],
+    ["Florida State", "FSU", 4, 2, "#782f40", "#ceb888"],
+    ["Tennessee", "TENN", 4, 2, "#ff8200", "#ffffff"],
+    ["Miami", "MIA", 4, 3, "#005030", "#f47321"],
+    ["Texas A&M", "TAMU", 4, 3, "#500000", "#ffffff"],
+    ["Ole Miss", "MISS", 4, 2, "#14213d", "#ce1126"],
+    ["Washington", "WASH", 4, 4, "#4b2e83", "#b7a57a"],
+    ["Auburn", "AUB", 3, 2, "#0c2340", "#e87722"],
+    ["Wisconsin", "WIS", 3, 4, "#c5050c", "#ffffff"],
+    ["Utah", "UTAH", 3, 3, "#cc0000", "#ffffff"],
+    ["TCU", "TCU", 3, 3, "#4d1979", "#ffffff"],
+    ["UCLA", "UCLA", 3, 4, "#2d68c4", "#f2a900"],
+    ["Stanford", "STAN", 3, 5, "#8c1515", "#ffffff"],
+    ["Virginia Tech", "VT", 3, 3, "#630031", "#cf4420"],
+    ["Louisville", "LOU", 3, 2, "#ad0000", "#000000"],
+    ["Iowa", "IOWA", 3, 3, "#111111", "#ffcd00"],
+    ["Kansas State", "KSU", 3, 2, "#512888", "#ffffff"],
+    ["Baylor", "BAY", 3, 3, "#154734", "#ffb81c"],
+    ["Northwestern", "NW", 2, 5, "#4e2a84", "#ffffff"],
+    ["Duke", "DUKE", 2, 5, "#003087", "#ffffff"],
+    ["Vanderbilt", "VAN", 2, 5, "#111111", "#866d4b"],
+    ["Boise State", "BSU", 2, 2, "#0033a0", "#d64309"],
+    ["Syracuse", "SYR", 2, 3, "#f76900", "#000e54"],
+    ["Houston", "HOU", 2, 2, "#c8102e", "#ffffff"],
+    ["Memphis", "MEM", 2, 2, "#003087", "#898d8d"],
+    ["San Diego State", "SDSU", 2, 2, "#a6192e", "#111111"],
+    ["Purdue", "PUR", 2, 4, "#111111", "#cfb991"],
+    ["Fresno State", "FRES", 2, 2, "#db0032", "#002e6d"],
+    ["Toledo", "TOL", 1, 2, "#15397f", "#ffda00"],
+    ["Wyoming", "WYO", 1, 2, "#492f24", "#ffc425"],
+    ["North Dakota State", "NDSU", 1, 2, "#005643", "#ffc72a"],
+    ["James Madison", "JMU", 1, 2, "#450084", "#cbb677"],
+    ["Western Michigan", "WMU", 1, 2, "#6c4023", "#b5a167"],
+    ["Marshall", "MRSH", 1, 1, "#00b140", "#ffffff"],
+    ["Eastern Washington", "EWU", 1, 1, "#a10022", "#111111"],
+    ["Harvard", "HARV", 1, 5, "#a51c30", "#ffffff"],
+    ["Samford", "SAM", 1, 3, "#005485", "#c8102e"],
+    ["Idaho", "IDHO", 1, 1, "#b18e5f", "#111111"],
+    ["Maine", "ME", 1, 2, "#003263", "#b0d7ff"]
+  ].map(function (c) {
+    return { name: c[0], tla: c[1], prestige: c[2], academics: c[3], c1: c[4], c2: c[5] };
+  });
+
+  var RIVALS = {
+    "Alabama": "Auburn", "Auburn": "Alabama", "Michigan": "Ohio State", "Ohio State": "Michigan",
+    "Texas": "Oklahoma", "Oklahoma": "Texas", "USC": "Notre Dame", "Notre Dame": "USC",
+    "Florida State": "Miami", "Miami": "Florida State", "Clemson": "Louisville", "UCLA": "USC",
+    "Washington": "Oregon", "Oregon": "Washington", "Ole Miss": "LSU", "LSU": "Ole Miss",
+    "Stanford": "UCLA", "Wisconsin": "Iowa", "Iowa": "Wisconsin", "Harvard": "Maine",
+    "North Dakota State": "Idaho", "Idaho": "Eastern Washington", "Eastern Washington": "Idaho"
+  };
+
+  // uid matches html5game/Teams.txt so NFL games use the real in-game uniforms.
+  // uid, name, tla, conference, division, offense, defense
+  var NFL = [
+    [0, "Buffalo", "BUF", 0, 0, 7, 7], [1, "Miami", "MIA", 0, 0, 4, 7], [2, "New England", "N.E", 0, 0, 8, 8], [3, "New York J", "NYJ", 0, 0, 3, 5],
+    [4, "Denver", "DEN", 0, 1, 5, 8], [5, "Kansas City", "K.C", 0, 1, 10, 5], [6, "Los Angeles C", "LAC", 0, 1, 7, 5], [7, "Las Vegas", "L.V", 0, 1, 8, 4],
+    [8, "Baltimore", "BAL", 0, 2, 7, 10], [9, "Cincinnati", "CIN", 0, 2, 7, 5], [10, "Cleveland", "CLE", 0, 2, 9, 8], [11, "Pittsburgh", "PIT", 0, 2, 7, 9],
+    [12, "Houston", "HOU", 0, 3, 2, 2], [13, "Indianapolis", "IND", 0, 3, 5, 7], [14, "Jacksonville", "JAC", 0, 3, 3, 4], [15, "Tennessee", "TEN", 0, 3, 8, 6],
+    [16, "Dallas", "DAL", 1, 0, 9, 5], [17, "New York G", "NYG", 1, 0, 6, 6], [18, "Philadelphia", "PHI", 1, 0, 4, 6], [19, "Washington", "WAS", 1, 0, 5, 9],
+    [20, "Arizona", "ARI", 1, 1, 5, 5], [21, "Los Angeles R", "LAR", 1, 1, 9, 7], [22, "San Francisco", "S.F", 1, 1, 9, 6], [23, "Seattle", "SEA", 1, 1, 6, 4],
+    [24, "Chicago", "CHI", 1, 2, 4, 7], [25, "Detroit", "DET", 1, 2, 2, 3], [26, "Green Bay", "G.B", 1, 2, 10, 8], [27, "Minnesota", "MIN", 1, 2, 6, 10],
+    [28, "Atlanta", "ATL", 1, 3, 4, 3], [29, "Carolina", "CAR", 1, 3, 3, 5], [30, "New Orleans", "N.O", 1, 3, 8, 7], [31, "Tampa Bay", "T.B", 1, 3, 10, 9]
+  ].map(function (t) {
+    return { uid: t[0], name: t[1], tla: t[2], conf: t[3], div: t[4], off: t[5], def: t[6] };
+  });
+
+  var FIRST_NAMES = ["Jace", "Tyler", "Marcus", "Cole", "Bryce", "Dillon", "Trey", "Caleb", "Jalen", "Hunter", "Mason", "Eli", "Drake", "Quinn", "Carson", "Malik", "Austin", "Brody", "Devin", "Garrett", "Isaiah", "Kyler", "Logan", "Micah", "Nolan", "Owen", "Peyton", "Reese", "Sawyer", "Tate", "Wyatt", "Zane"];
+  var LAST_NAMES = ["Carter", "Brooks", "Hayes", "Sutton", "Maddox", "Ellison", "Whitaker", "Boone", "Delgado", "Foster", "Granger", "Holloway", "Irving", "Jennings", "Kincaid", "Lowery", "Mercer", "Nash", "Ortega", "Prescott", "Ramsey", "Slater", "Thorne", "Underwood", "Vance", "Whitfield", "Yates", "Barlow", "Cross", "Dunn", "Easton", "Frazier"];
+
+  var ARCHETYPES = [
+    { id: "pocket", name: "Pocket Passer", desc: "Accurate and smart. Slow feet.", mod: { acc: 7, iq: 4, spd: -10 } },
+    { id: "gun", name: "Gunslinger", desc: "Huge arm. Takes chances.", mod: { arm: 11, acc: -2, iq: -5 } },
+    { id: "dual", name: "Dual Threat", desc: "Runs like a back. Raw passer.", mod: { spd: 16, acc: -4, iq: -3 } },
+    { id: "general", name: "Field General", desc: "Reads everything. Average arm.", mod: { iq: 11, acc: 1, arm: -6 } }
+  ];
+
+  var RECRUIT = [
+    { stars: 2, name: "2 Star Walk-On", base: 49, pot: [76, 92], desc: "Nobody wants you. Yet." },
+    { stars: 3, name: "3 Star Prospect", base: 57, pot: [78, 93], desc: "Solid. Must earn it." },
+    { stars: 4, name: "4 Star Recruit", base: 65, pot: [83, 95], desc: "Highly rated." },
+    { stars: 5, name: "5 Star Phenom", base: 72, pot: [88, 99], desc: "The next big thing." }
+  ];
+
+  var CLASSES = ["English 101", "College Math", "Kinesiology", "Intro Business", "Biology", "US History", "Psychology", "Public Speaking", "Economics", "Statistics", "Sports Media", "Sociology", "Marketing", "Nutrition", "Philosophy", "Accounting"];
+
+  // Weekly planner activities.
+  var ACTIVITIES = {
+    study: { name: "Study", desc: "Raises class grades", energy: -5, college: true },
+    film: { name: "Film Room", desc: "Football IQ + coach trust", energy: -5 },
+    pass: { name: "Passing", desc: "Accuracy", energy: -9 },
+    lift: { name: "Weights", desc: "Arm + stamina", energy: -10 },
+    run: { name: "Speed", desc: "Speed + stamina", energy: -10 },
+    rest: { name: "Rest", desc: "Big energy boost", energy: 22 },
+    media: { name: "Media", desc: "Popularity", energy: -3 }
+  };
+
+  /* Weekly events. fx keys: grades, energy, pop, trust, iq, acc, arm, spd, sta, char, money.
+     risk: { p: chance, text, fx } */
+  var EVENTS = [
+    { id: "quiz", lv: "college", title: "Pop Quiz Warning", text: "A classmate says there is a quiz tomorrow.", options: [
+      { label: "Study all night", fx: { grades: 5, energy: -14 } },
+      { label: "Skim your notes", fx: { grades: 1, energy: -4 } },
+      { label: "Sleep instead", fx: { grades: -5, energy: 8 } }] },
+    { id: "party", lv: "college", title: "Party Invite", text: "The whole campus is going out two nights before the game.", options: [
+      { label: "Stay in", fx: { trust: 3, energy: 6, pop: -1 } },
+      { label: "Quick appearance", fx: { pop: 4, energy: -6 } },
+      { label: "Close the place down", fx: { pop: 8, energy: -22 }, risk: { p: 0.3, text: "Video of you went around. Coach saw it.", fx: { trust: -12, char: -6 } } }] },
+    { id: "tutor", lv: "college", title: "Tutor Available", text: "The athletic department offers extra tutoring this week.", options: [
+      { label: "Take the sessions", fx: { grades: 8, energy: -9 } },
+      { label: "No thanks", fx: {} }] },
+    { id: "paper", lv: "college", title: "Essay Due", text: "A big paper is due and a booster's kid offers to write it for you.", options: [
+      { label: "Write it yourself", fx: { grades: 4, energy: -10, char: 2 } },
+      { label: "Ask for an extension", fx: { grades: -1, energy: -2 } },
+      { label: "Let him write it", fx: { grades: 8 }, risk: { p: 0.35, text: "Academic misconduct! Your grade is wrecked and scouts will hear.", fx: { grades: -24, char: -15, trust: -10 } } }] },
+    { id: "nil", lv: "college", title: "NIL Offer", text: "A local car dealer wants you in a commercial.", options: [
+      { label: "Film it", fx: { money: 25, pop: 6, energy: -8 } },
+      { label: "Stay focused", fx: { trust: 3 } }] },
+    { id: "kids", lv: "any", title: "Hospital Visit", text: "The children's hospital asks players to stop by.", options: [
+      { label: "Go", fx: { pop: 5, char: 4, energy: -5 } },
+      { label: "Send signed gear", fx: { pop: 1 } },
+      { label: "Skip it", fx: {} }] },
+    { id: "extra", lv: "any", title: "Extra Throws", text: "Your top receiver wants to work late on timing.", options: [
+      { label: "Stay late", fx: { acc: 1, trust: 3, energy: -10 } },
+      { label: "Another day", fx: {} }] },
+    { id: "sore", lv: "any", title: "Sore Shoulder", text: "Your throwing shoulder is barking.", options: [
+      { label: "Tell the trainer", fx: { energy: 10, trust: -2 } },
+      { label: "Push through it", fx: { trust: 3, energy: -8 }, risk: { p: 0.25, text: "It got worse. You lose some arm strength.", fx: { arm: -2, energy: -15 } } }] },
+    { id: "locker", lv: "any", title: "Locker Room Fight", text: "Two linemen are going at it in the locker room.", options: [
+      { label: "Break it up", fx: { trust: 6, pop: 1 }, risk: { p: 0.15, text: "You caught an elbow.", fx: { energy: -15 } } },
+      { label: "Let coaches handle it", fx: {} }] },
+    { id: "rumor", lv: "any", title: "Reporter's Question", text: "A reporter asks if the play calling is holding you back.", options: [
+      { label: "Back the coaches", fx: { trust: 5, char: 2 } },
+      { label: "\"No comment\"", fx: {} },
+      { label: "Speak your mind", fx: { pop: 7, trust: -10 } }] },
+    { id: "walkthrough", lv: "college", title: "Class Conflict", text: "A mandatory lab overlaps with the coach's extra walkthrough.", options: [
+      { label: "Go to lab", fx: { grades: 5, trust: -4 } },
+      { label: "Go to walkthrough", fx: { grades: -5, trust: 5, iq: 1 } }] },
+    { id: "endorse", lv: "nfl", title: "Endorsement", text: "A shoe company wants you for a campaign.", options: [
+      { label: "Sign it", fx: { money: 900, pop: 7, energy: -8 } },
+      { label: "Pass for now", fx: { trust: 4 } }] },
+    { id: "mentor", lv: "nfl", title: "Veteran Advice", text: "A retired Pro Bowl quarterback offers to break down tape with you.", options: [
+      { label: "Absolutely", fx: { iq: 2, energy: -7 } },
+      { label: "Too busy", fx: {} }] },
+    { id: "charity", lv: "nfl", title: "Your Foundation", text: "Your agent suggests starting a charity.", options: [
+      { label: "Fund it", fx: { money: -250, pop: 8, char: 5 } },
+      { label: "Not yet", fx: {} }] },
+    { id: "latenight", lv: "nfl", title: "Late Night Flight", text: "Teammates charter a jet to Vegas on the off day.", options: [
+      { label: "Skip it", fx: { energy: 8 } },
+      { label: "Go along", fx: { pop: 3, trust: 2, energy: -16 }, risk: { p: 0.2, text: "Tabloids caught you out. The front office is furious.", fx: { trust: -12, pop: -4 } } }] }
+  ];
+
+  // Postgame press questions. when: "win" | "loss" | "any"
+  var PRESS = [
+    { when: "win", q: "Huge win. What made the difference?", a: [
+      ["My line and receivers.", { trust: 4, char: 2 }], ["I was dialed in.", { pop: 5, trust: -2 }], ["Preparation all week.", { trust: 2, pop: 1 }]] },
+    { when: "loss", q: "Tough one. What happened out there?", a: [
+      ["That's on me.", { trust: 5, char: 3 }], ["We all have to be better.", { trust: 1 }], ["The calls didn't go our way.", { pop: 2, trust: -7, char: -3 }]] },
+    { when: "any", q: "Fans are talking about you. Do you hear it?", a: [
+      ["I love this fan base.", { pop: 5 }], ["I only listen to my coaches.", { trust: 4 }], ["They haven't seen anything yet.", { pop: 7, trust: -3 }]] },
+    { when: "any", q: "How do you feel about your own play lately?", a: [
+      ["Plenty to clean up.", { trust: 3, char: 2 }], ["Best on the field.", { pop: 6, trust: -5 }], ["Ask me after the season.", { }]] }
+  ];
+
+  /* Pre-draft team interviews. Each answer: [text, {trait: points}].
+     Traits: lead, conf, humble, smart, tough. `need` limits a question to a history flag. */
+  var INTERVIEW = [
+    { q: "Why should we draft you?", a: [["I'll outwork everyone in the building.", { tough: 2, lead: 1 }], ["I'm the best quarterback in this class.", { conf: 3 }], ["I'll learn whatever you need me to.", { humble: 3 }]] },
+    { q: "Our veteran starter stays. How do you react?", a: [["I'll learn behind him and be ready.", { humble: 3, smart: 1 }], ["I'll take his job.", { conf: 2, tough: 2 }], ["I'll help the room win, whatever my role.", { lead: 3 }]] },
+    { q: "Down 4, 1:30 left, no timeouts. First priority?", a: [["Take what the defense gives, near the sideline.", { smart: 3 }], ["Take a deep shot right away.", { conf: 2 }], ["Calm the huddle, then run our plan.", { lead: 3, smart: 1 }]] },
+    { q: "A receiver drops a game winner. What do you do?", a: [["Tell the media I should have thrown it better.", { lead: 2, humble: 2 }], ["Throw to him again first play next week.", { lead: 3, conf: 1 }], ["Hold him to a higher standard.", { tough: 3 }]] },
+    { q: "You see the safety creeping down late. What is it?", a: [["Possible blitz. Check protection and hot route.", { smart: 4 }], ["A good chance to run left.", { tough: 1 }], ["Doesn't matter. I trust my arm.", { conf: 2 }]] },
+    { q: "How do you handle criticism?", a: [["I want it. It makes me better.", { humble: 3, tough: 1 }], ["I use it as fuel.", { tough: 3 }], ["I tune it out.", { conf: 2 }]] },
+    { q: "Describe your week before a big game.", a: [["First in, last out of the film room.", { smart: 3, tough: 1 }], ["Get the whole offense together for extra work.", { lead: 3 }], ["Stay loose. I play best relaxed.", { conf: 2 }]] },
+    { need: "lowGpa", q: "Your transcript is thin. Can you learn our playbook?", a: [["I fell behind. I fixed my habits.", { humble: 3, smart: 1 }], ["Football is the class I ace.", { conf: 2 }], ["Test me on your whiteboard right now.", { tough: 2, conf: 2 }]] },
+    { need: "highGpa", q: "Strong grades. Is football really your priority?", a: [["I bring the same discipline to both.", { smart: 3, lead: 1 }], ["Nothing comes before ball.", { tough: 3 }], ["I like having options. I like winning more.", { conf: 2 }]] },
+    { need: "scandal", q: "There was an incident on your record. Explain it.", a: [["My mistake. No excuses. I learned.", { humble: 4 }], ["It was blown out of proportion.", { conf: 1, humble: -3 }], ["My teammates can tell you who I am now.", { lead: 2 }]] },
+    { need: "backup", q: "You spent time on the bench. Why?", a: [["The guy ahead was better then. I caught him.", { humble: 2, tough: 2 }], ["The coaches got it wrong.", { conf: 2, humble: -3 }], ["I stayed ready and kept the room together.", { lead: 3 }]] },
+    { need: "picks", q: "Too many interceptions. What are you doing about it?", a: [["Studying every one and fixing my reads.", { smart: 3, humble: 1 }], ["Aggressive passers throw picks.", { conf: 2 }], ["Footwork, every single morning.", { tough: 3 }]] },
+    { need: "champ", q: "You've won a title. What's left to prove?", a: [["I want a ring at this level.", { conf: 2, tough: 2 }], ["Everything. I start at the bottom.", { humble: 3 }], ["That I can lift a new locker room too.", { lead: 3 }]] }
+  ];
+
+  // Football IQ test used at the combine. First answer is correct.
+  var IQ_TEST = [
+    ["Two deep safeties, corners squatting. Most likely coverage?", "Cover 2", "Cover 0", "Cover 1"],
+    ["No deep safety at all. Expect...", "A blitz with man coverage", "Prevent defense", "Cover 4"],
+    ["Best throw against Cover 2?", "The hole shot behind the corner", "A bubble into the flat corner", "Straight at a safety"],
+    ["Single high safety. Usually...", "Cover 1 or Cover 3", "Cover 2", "Cover 4"],
+    ["Cover 4 is weakest...", "Underneath", "Deep middle", "Deep sideline"],
+    ["Third and 2, blitz showing. Smart play?", "Quick throw to the hot route", "Seven step drop", "Slow developing double move"],
+    ["4th quarter, up 7, 2:00 left. A sack is better than...", "An interception", "A first down", "A completion in bounds"],
+    ["'Hot route' means...", "A fast adjustment vs the blitz", "The deepest receiver", "A run to the strong side"],
+    ["A linebacker walks up in the A gap. Check...", "The protection", "The kicker", "The play clock only"],
+    ["Man coverage is often beaten by...", "Crossing and pick routes", "Standing still", "Throwing it away"]
+  ];
+
+  var QBData = {
+    COLLEGES: COLLEGES, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
+    ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES,
+    EVENTS: EVENTS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
+  };
+  root.QBData = QBData;
+  if (typeof module !== "undefined" && module.exports) module.exports = QBData;
+})(typeof window !== "undefined" ? window : globalThis);
