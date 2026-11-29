@@ -59,14 +59,10 @@
   function open() { isOpen = true; tab = "career"; root.classList.add("open"); openBtn.classList.add("gone"); setPaused(true); render(); }
   function close() { isOpen = false; root.classList.remove("open"); setPaused(false); syncButton(); }
 
-  /* The QB CAREER button follows the MOD MENU button, so "/" hides both. */
-  var modBtn = document.getElementById("jax-open");
   function syncButton() {
     /* never sit on top of the field: it would get in the way of throws */
-    var hide = isOpen || M.running() || M.inMatch() || !!(modBtn && modBtn.classList.contains("hidden"));
-    openBtn.classList.toggle("gone", hide);
+    openBtn.classList.toggle("gone", isOpen || M.running() || M.inMatch());
   }
-  if (modBtn && window.MutationObserver) new MutationObserver(syncButton).observe(modBtn, { attributes: true, attributeFilter: ["class"] });
   setInterval(syncButton, 400);
 
   function ask(text, yes) {
@@ -345,10 +341,13 @@
   if (state.pending) { E.act(state, "matchAbort"); persist(); if (reopen === null) reopen = "That game wasn't finished, so nothing was recorded."; }
   if (reopen !== null) {
     notice = reopen.trim();
+    /* keep the coaching home screen out of sight while the engine boots */
+    var blank = el("div", "", "LOADING CAREER..."); blank.id = "qbc-wait";
+    document.body.appendChild(blank);
     var tries = 0;
     var wait = setInterval(function () {
       /* wait for the engine to finish booting so pausing it doesn't stall loading */
-      if (!M.problem() || ++tries > 100) { clearInterval(wait); setTimeout(open, 600); }
+      if (!M.problem() || ++tries > 100) { clearInterval(wait); setTimeout(function () { open(); blank.remove(); }, 600); }
     }, 150);
   }
 

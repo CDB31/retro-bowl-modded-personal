@@ -240,7 +240,7 @@
       var m = match(), b = m && ball();
       if (m && b) {
         runWatcher(b);
-        show = preSnap(m, b) && !document.querySelector("#jax-panel.open");
+        show = preSnap(m, b);
       } else {
         current = null;
       }

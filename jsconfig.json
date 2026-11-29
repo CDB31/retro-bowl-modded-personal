@@ -3,7 +3,7 @@
     "checkJs": false
   },
   "include": [
-    "mod-menu.js"
+    "boot.js"
   ],
   "exclude": [
     "html5game/**/*.js"
