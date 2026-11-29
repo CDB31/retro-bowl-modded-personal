@@ -4,11 +4,11 @@
   "use strict";
   var D = root.QBData || (typeof require === "function" ? require("./data.js") : null);
 
-  var ATTRS = ["skill", "str", "spd", "sta"];
-  var ATTR_NAMES = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina" };
-  /* Retro Bowl's quarterback ratings: pips per attribute, 37 in total. */
-  var CAP = { skill: 10, str: 10, spd: 7, sta: 10 };
-  var TOTAL = 37;
+  var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
+  var ATTR_NAMES = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina", pow: "Strength", iq: "Football IQ" };
+  /* Pips per attribute, and how much each one counts toward the overall. */
+  var CAP = { skill: 10, str: 10, spd: 7, sta: 10, pow: 10, iq: 10 };
+  var WEIGHT = { skill: 0.28, str: 0.22, iq: 0.18, spd: 0.12, sta: 0.1, pow: 0.1 };
   var YEAR_NAMES = ["", "Freshman", "Sophomore", "Junior", "Senior"];
   var SLOTS = 3;
   var DIFFICULTY = ["Dynamic", "Easy", "Medium", "Hard", "Extreme"];
@@ -45,7 +45,9 @@
     return table[table.length - 1][1];
   }
   function pips(a) { return ATTRS.reduce(function (n, k) { return n + a[k]; }, 0); }
-  function rawOvr(s) { return pips(s.rb) * 99 / TOTAL; }
+  /* Overall (0-99) of a set of pips. */
+  function rate(a) { return ATTRS.reduce(function (n, k) { return n + WEIGHT[k] * a[k] / CAP[k]; }, 0) * 99; }
+  function rawOvr(s) { return rate(s.rb); }
   function ovr(s) { return Math.round(rawOvr(s)); }
   /* Half stars from 0.5 to 5, the way the game rates its players. */
   function starRating(o) { return clamp(Math.round(o / 99 * 10), 1, 10) / 2; }
@@ -53,37 +55,37 @@
   /* Keeps the 0-99 numbers the simulation reads in step with the pips. */
   function sync(s) {
     var r = s.rb;
-    s.attr = { acc: r.skill * 9.9, arm: r.str * 9.9, spd: r.spd * 99 / 7, sta: r.sta * 9.9 };
-    s.pot = Math.round(pips(s.max) * 99 / TOTAL);
+    s.attr = { acc: r.skill * 9.9, arm: r.str * 9.9, spd: r.spd * 99 / 7, sta: r.sta * 9.9, pow: r.pow * 9.9, iq: r.iq * 9.9 };
+    s.pot = Math.round(rate(s.max));
   }
-  /* Adds or removes pips one at a time until the total matches. */
-  function fitPips(s, values, floor, ceiling, total) {
-    total = clamp(total, pips(floor), pips(ceiling));
-    for (var guard = 0; guard < 80 && pips(values) !== total; guard++) {
-      var up = pips(values) < total;
-      var open = ATTRS.filter(function (k) { return up ? values[k] < ceiling[k] : values[k] > floor[k]; });
-      var k = pick(s, open);
-      values[k] += up ? 1 : -1;
+  /* Adds or removes pips one at a time until the overall is as close to the target as it can get. */
+  function fitRatings(s, values, floor, ceiling, target, only) {
+    for (var guard = 0; guard < 120; guard++) {
+      var diff = target - rate(values), up = diff > 0;
+      var open = (only || ATTRS).filter(function (k) {
+        return (up ? values[k] < ceiling[k] : values[k] > floor[k]) && WEIGHT[k] * 99 / CAP[k] < 2 * Math.abs(diff);
+      });
+      if (!open.length) break;
+      values[pick(s, open)] += up ? 1 : -1;
     }
     return values;
   }
-  var ONE = { skill: 1, str: 1, spd: 1, sta: 1 };
+  function copy(a) { var o = {}; ATTRS.forEach(function (k) { o[k] = a[k]; }); return o; }
+  var ONE = { skill: 1, str: 1, spd: 1, sta: 1, pow: 1, iq: 1 };
   function makeRatings(s, base, potential, mod) {
     var rb = {};
     ATTRS.forEach(function (k) { rb[k] = clamp(Math.round(base / 99 * CAP[k]) + (mod[k] || 0), 1, CAP[k]); });
-    s.rb = fitPips(s, rb, ONE, CAP, Math.round(base / 99 * TOTAL));
-    var max = {};
-    ATTRS.forEach(function (k) { max[k] = s.rb[k]; });
-    s.max = fitPips(s, max, s.rb, CAP, Math.round(potential / 99 * TOTAL));
+    s.rb = fitRatings(s, rb, ONE, CAP, base);
+    s.max = fitRatings(s, copy(s.rb), s.rb, CAP, potential);
   }
   /* Higher rated players need more XP per level, as in the game. */
-  function startLevel(s) { return clamp(pips(s.rb) - 17, 1, 20); }
-  function xpNeeded(s) { return s.xl * 100; }
+  function startLevel(s) { return clamp(Math.round(rawOvr(s) * 0.37) - 17, 1, 20); }
+  function xpNeeded(s) { return s.xl * 85; }
   function canUpgrade(s) { return ATTRS.filter(function (k) { return s.rb[k] < s.max[k]; }); }
   function addXP(s, amount) {
     if (amount < 0) { s.xp = Math.max(0, s.xp + Math.round(amount)); return 0; }
     if (!canUpgrade(s).length) return 0;
-    var age = isCollege(s) ? 1.9 : s.age <= 25 ? 1.35 : s.age <= 28 ? 1.05 : s.age <= 31 ? 0.75 : 0.3;
+    var age = isCollege(s) ? 1.9 : s.age <= 25 ? 0.95 : s.age <= 28 ? 0.7 : s.age <= 31 ? 0.45 : 0.2;
     var tired = s.energy < 25 ? 0.4 : s.energy < 45 ? 0.75 : 1;
     var got = Math.round(amount * age * tired);
     s.xp += got;
@@ -95,17 +97,53 @@
     s.rb[k]++; s.sp--; sync(s);
     return true;
   }
-  /* Careers saved before the Retro Bowl style ratings: convert to pips at the same overall. */
+  /* Spends every point, favoring what matters most and what lags behind. */
+  function autoSpend(s) {
+    var score = function (k) { return WEIGHT[k] * (1.2 - s.rb[k] / CAP[k]); };
+    while (s.sp > 0 && canUpgrade(s).length) upgrade(s, canUpgrade(s).sort(function (a, b) { return score(b) - score(a); })[0]);
+  }
+  /* A big offseason leap: skill points to spend right away and more room to grow. */
+  function breakout(s, extra) {
+    var odds = isCollege(s) ? 0.15 : s.age <= 25 ? 0.1 : s.age <= 28 ? 0.06 : s.age <= 31 ? 0.02 : 0;
+    if (!odds || !chance(s, odds + extra)) return false;
+    var gain = isCollege(s) ? ri(s, 4, 7) : ri(s, 3, 5);
+    for (var guard = 0; guard < 60 && pips(s.max) - pips(s.rb) < gain + 2; guard++) {
+      var open = ATTRS.filter(function (k) { return s.max[k] < CAP[k]; });
+      if (!open.length) break;
+      s.max[pick(s, open)]++;
+    }
+    gain = Math.min(gain, pips(s.max) - pips(s.rb));
+    if (gain < 1) return false;
+    s.sp += gain; s.spHold = undefined; sync(s);
+    s.pop = clamp(s.pop + 8, 0, 100); s.trust = clamp((s.trust || 50) + 6, 0, 100);
+    s.queue.push({ k: "msg", title: "Breakout Offseason!", blocks: [
+      { t: "big", text: "+" + gain + " SKILL POINTS", tone: "gold" },
+      { t: "text", text: "Something clicked. You came back a different quarterback, and your ceiling went up too." }] });
+    return true;
+  }
+  /* Older saves: convert to today's six pip ratings at about the same overall. */
   function migrate(s) {
-    if (!s || s.rb || !s.attr) return s;
-    var a = s.attr, old = a.acc * 0.34 + a.arm * 0.24 + a.iq * 0.24 + a.spd * 0.1 + a.sta * 0.08, potential = s.pot;
-    var rb = { skill: clamp(Math.round(a.acc / 10), 1, 10), str: clamp(Math.round(a.arm / 10), 1, 10),
-      spd: clamp(Math.round((a.spd - 20) / 12.5) + 1, 1, 7), sta: clamp(Math.round(a.sta / 10), 1, 10) };
-    s.rb = fitPips(s, rb, ONE, CAP, Math.round(old / 99 * TOTAL));
-    var max = {};
-    ATTRS.forEach(function (k) { max[k] = s.rb[k]; });
-    s.max = fitPips(s, max, s.rb, CAP, Math.round(Math.max(potential, old) / 99 * TOTAL));
-    s.xp = 0; s.xl = startLevel(s); s.sp = 0;
+    if (!s || (!s.rb && !s.attr) || (s.rb && s.rb.pow !== undefined)) return s;
+    var now, potential, only;
+    if (!s.rb) { // 0-99 ratings
+      var a = s.attr;
+      now = a.acc * 0.34 + a.arm * 0.24 + a.iq * 0.24 + a.spd * 0.1 + a.sta * 0.08;
+      potential = s.pot;
+      s.rb = { skill: clamp(Math.round(a.acc / 10), 1, 10), str: clamp(Math.round(a.arm / 10), 1, 10),
+        spd: clamp(Math.round((a.spd - 20) / 12.5) + 1, 1, 7), sta: clamp(Math.round(a.sta / 10), 1, 10),
+        pow: clamp(Math.round((a.arm + a.sta) / 20) - 1, 1, 10), iq: clamp(Math.round(a.iq / 10), 1, 10) };
+    } else { // four pip ratings
+      now = (s.rb.skill + s.rb.str + s.rb.spd + s.rb.sta) * 99 / 37;
+      potential = (s.max.skill + s.max.str + s.max.spd + s.max.sta) * 99 / 37;
+      s.rb.pow = clamp(Math.round((s.rb.str + s.rb.sta) / 2) - 1, 1, 10);
+      s.rb.iq = clamp(s.rb.skill - 1, 1, 10);
+      only = ["pow", "iq"];
+    }
+    if (only) fitRatings(s, s.rb, ONE, CAP, now, only);
+    fitRatings(s, s.rb, ONE, CAP, now);
+    s.max = fitRatings(s, copy(s.rb), s.rb, CAP, Math.max(potential, now));
+    if (s.xl === undefined) { s.xp = 0; s.xl = startLevel(s); s.sp = 0; }
+    s.xp = Math.min(s.xp, xpNeeded(s) - 1);
     sync(s);
     return s;
   }
@@ -249,7 +287,7 @@
     s.week = 0; s.post = null; s.flags.postBan = false; s.energy = clamp(s.energy + 40, 0, 100);
     s.form = []; s.injury = 0;
     if (isCollege(s)) collegeSchedule(s); else nflSchedule(s);
-    s.camp = { step: 0, pts: 0, log: [], drills: shuffle(s, [0, 1, 2, 3]).slice(0, 3), scrimDone: false };
+    s.camp = { step: 0, pts: 0, log: [], drills: shuffle(s, [0, 1, 2, 3, 4, 5]).slice(0, 3), scrimDone: false };
     s.phase = "camp";
     s.rival.injured = 0; s.rival.form = [];
   }
@@ -336,7 +374,9 @@
     { name: "Conditioning", attr: "sta" },
     { name: "Deep Ball", attr: "arm" },
     { name: "Two Minute Drill", attr: "acc" },
-    { name: "Scramble Drill", attr: "spd" }
+    { name: "Scramble Drill", attr: "spd" },
+    { name: "Read The Defense", attr: "iq" },
+    { name: "Goal Line Keeper", attr: "pow" }
   ];
   var APPROACH = { safe: { bonus: 0, spread: 3, name: "Play It Safe" }, normal: { bonus: 1, spread: 7, name: "Run The Offense" }, risk: { bonus: 2, spread: 14, name: "Go For It" } };
 
@@ -438,19 +478,23 @@
 
   /* ---------- games ---------- */
   /* Carries and yards by speed (1-7 pips). Dual threats get designed runs, most of all in college. */
-  function rushing(s, speed, dual, extra) {
+  function rushing(s, speed, dual, extra, power) {
     var college = isCollege(s);
     var plan = [0, 1, 1, 2, 3, 4, 5, 6][speed] + (dual ? 5 : 0);
     var att = Math.max(0, Math.round(plan * (college ? 1.15 : 0.9)) + ri(s, -1, 2));
-    var per = clamp((college ? 3.0 : 2.4) + (speed - 3) * 0.9 + (dual ? 0.8 : 0) + gauss(s) * 1.8, -1.5, 13);
+    var per = clamp((college ? 3.0 : 2.4) + (speed - 3) * 0.9 + (dual ? 0.8 : 0) + (power - 5) * 0.12 + gauss(s) * 1.8, -1.5, 13);
     var yds = Math.round(att * per * (per > 0 ? 1 + 0.08 * (extra || 0) : 1));
     var odds = att * (college ? 0.045 : 0.032) * speed / 6;
     var td = (chance(s, Math.min(0.7, odds)) ? 1 : 0) + (chance(s, clamp(odds - 0.35, 0, 0.45)) ? 1 : 0);
     return { att: att, yds: att ? yds : 0, td: att ? td : 0 };
   }
 
+  /* Strength and stamina keep a quarterback healthy: this scales every injury chance. */
+  function durability(s) { return clamp(1.55 - (s.rb.pow + s.rb.sta) * 0.05, 0.55, 1.45); }
+  function injuryRisk(s) { var d = durability(s); return d <= 0.75 ? "Low" : d <= 1.05 ? "Average" : d <= 1.25 ? "High" : "Very high"; }
+
   function simStats(s, qbOvr, spd, oppDef, off, energy, mine) {
-    var ref = isCollege(s) ? 72 : 78;
+    var ref = isCollege(s) ? 74 : 80;
     var week = (mine && s.wk) || { film: 0, run: 0 };
     var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + gauss(s) * 10, 15, 105);
     var dual = !!mine && s.arch === "dual";
@@ -459,11 +503,11 @@
     var cmp = Math.round(att * pct);
     var yds = Math.max(0, Math.round(att * clamp(2.8 + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5)));
     var tdRate = clamp((perf - 33) * 0.0013, 0.004, 0.11);
-    var intRate = clamp(0.078 - perf * 0.0008, 0.004, 0.09);
+    var intRate = clamp(0.078 - perf * 0.0008, 0.004, 0.09) * (mine ? clamp(1 - (s.rb.iq - 6) * 0.05, 0.75, 1.3) : 1);
     var td = 0, picks = 0, i;
     for (i = 0; i < att; i++) { if (chance(s, tdRate)) td++; else if (chance(s, intRate)) picks++; }
     td = Math.min(td, cmp);
-    var run = rushing(s, clamp(Math.round(spd * 7 / 99), 1, 7), dual, week.run);
+    var run = rushing(s, clamp(Math.round(spd * 7 / 99), 1, 7), dual, week.run, mine ? s.rb.pow : 5);
     var ratt = run.att, ryds = run.yds, rtd = run.td;
     return { perf: perf, q: { att: att, cmp: cmp, yds: yds, td: td, int: picks, ratt: ratt, ryds: ryds, rtd: rtd, fum: chance(s, 0.07) ? 1 : 0 } };
   }
@@ -555,6 +599,7 @@
 
     if (res.started) {
       var risk = (s.wk ? 1 - 0.2 * s.wk.lift : 1) * 0.016 + (s.energy < 30 ? 0.07 : 0) + (res.qb.ratt > 9 ? 0.012 : res.qb.ratt > 5 ? 0.006 : 0) + (isCollege(s) ? 0 : Math.max(0, s.age - 32) * 0.004);
+      risk *= durability(s);
       if (chance(s, risk)) {
         s.injury = ri(s, 1, 4);
         notes.push("INJURY: you will miss " + s.injury + " game" + (s.injury > 1 ? "s" : "") + ".");
@@ -720,6 +765,7 @@
     progressRoom(s);
     newClasses(s);
     s.queue.push({ k: "msg", title: "Spring Report", blocks: [{ t: "big", text: "Overall " + ovr(s) }, { t: "text", text: text }] });
+    breakout(s, focus === "ball" ? 0.05 : 0);
     startSeason(s);
   }
 
@@ -826,7 +872,7 @@
     /* IQ test questions, answers shuffled; index of the right one is stored. */
     s.draft.iq = shuffle(s, D.IQ_TEST.map(function (_, i) { return i; })).slice(0, 3).map(function (i) {
       var order = shuffle(s, [1, 2, 3]);
-      if (cumGpa(s) >= 3.3) { var wrong = order.filter(function (k) { return k !== 1; })[0]; order.splice(order.indexOf(wrong), 1); }
+      if (s.rb.iq >= 8) { var wrong = order.filter(function (k) { return k !== 1; })[0]; order.splice(order.indexOf(wrong), 1); }
       return { i: i, order: order };
     });
     s.phase = "combine";
@@ -980,10 +1026,11 @@
     s.age++; s.year++; s.calYear++;
     addXP(s, xp + ri(s, 0, 60));
     if (focus === "rest") { s.pop = clamp(s.pop + 5, 0, 100); s.energy = 100; }
+    breakout(s, focus === "rest" ? 0 : 0.02);
     var notes = [], soft = focus === "rest" ? 0.65 : focus === "body" ? 0.75 : 1;
     if (s.age >= 32) {
       var k = s.age - 31;
-      var wear = { spd: (0.9 + k * 0.65) / 14, str: k * 0.07, sta: k * 0.055, skill: Math.max(0, k - 2) * 0.07 };
+      var wear = { spd: (0.9 + k * 0.65) / 14, str: k * 0.1, sta: k * 0.09, pow: k * 0.09, iq: 0, skill: Math.max(0, k - 2) * 0.1 };
       ATTRS.forEach(function (a) { if (s.rb[a] > 1 && chance(s, wear[a] * soft)) s.rb[a]--; });
       ATTRS.forEach(function (a) { s.max[a] = Math.min(s.max[a], s.rb[a] + (k < 3 ? 1 : 0)); });
       sync(s);
@@ -1115,7 +1162,7 @@
       id: s.pending.id, kind: kind, level: s.level,
       difficulty: s.opts.difficulty, length: s.opts.length,
       qb: { first: s.name.first, last: s.name.last, age: clamp(s.age, 21, 40), energy: s.energy,
-        skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, ovr: ovr(s) },
+        skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, pow: s.rb.pow, iq: s.rb.iq, ovr: ovr(s) },
       label: g ? g.label : "Scrimmage",
       bigGame: !!(g && /Championship|Retro Bowl/.test(g.label)),
       postseason: !!(g && s.post),
@@ -1172,6 +1219,7 @@
     if (parts[0] === "level") {
       var head = s.queue[0], popup = head && head.k === "levelup";
       if (parts[1] === "later") { if (popup) { s.queue.shift(); s.spHold = s.xl; } }
+      else if (parts[1] === "auto") autoSpend(s);
       else upgrade(s, parts[1]);
       offerLevelUp(s);
       return null;
@@ -1353,8 +1401,8 @@
     if (q.k === "levelup") {
       return { title: "Level Up!", blocks: [
         { t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) },
-        { t: "text", text: "You reached XP level " + s.xl + ". Pick an attribute to improve (" + s.sp + " skill point" + (s.sp > 1 ? "s" : "") + ")." },
-        attrBlock(s), upgradeChoices(s)], actions: [btn("level:later", "Save for later")] };
+        { t: "text", text: "XP level " + s.xl + ". Pick an attribute to improve (" + s.sp + " skill point" + (s.sp > 1 ? "s" : "") + ")." },
+        attrBlock(s), upgradeChoices(s)], actions: [btn("level:later", "Save for later")].concat(s.sp > 1 ? [btn("level:auto", "Spend all for me")] : []) };
     }
     return { title: "...", blocks: [], actions: [btn("next", "Continue")] };
   }
@@ -1398,7 +1446,7 @@
         if (s.camp.step < 3) {
           var d = DRILLS[s.camp.drills[s.camp.step]];
           b.push({ t: "heading", text: "Drill " + (s.camp.step + 1) + " of 3: " + d.name });
-          var key = { acc: "skill", arm: "str" }[d.attr] || d.attr;
+          var key = { acc: "skill", arm: "str" }[d.attr] || d.attr; // drill names to rating names
           b.push({ t: "text", text: "Tests " + ATTR_NAMES[key] + " (yours: " + s.rb[key] + " of " + CAP[key] + ")" });
           b.push({ t: "choices", items: [
             btn("drill:safe", APPROACH.safe.name, { desc: "Steady, predictable score" }),
@@ -1441,7 +1489,7 @@
           var item = s.draft.iq[s.draft.step - 3], test = D.IQ_TEST[item.i];
           b.push({ t: "heading", text: "Whiteboard " + (s.draft.step - 2) + " of 3" });
           b.push({ t: "text", text: test[0] });
-          if (item.order.length < 3) b.push({ t: "text", text: "Your good grades ruled out one wrong answer." });
+          if (item.order.length < 3) b.push({ t: "text", text: "Your football IQ ruled out one wrong answer." });
           b.push({ t: "choices", items: item.order.map(function (k, i) { return btn("iq:" + i, test[k]); }) });
         }
         break;
@@ -1584,6 +1632,7 @@
     }) };
   }
 
+  function audibles(iq) { return clamp(Math.ceil(iq / 2), 1, 5); }
   function playerView(s) {
     var b = [];
     b.push({ t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) });
@@ -1594,7 +1643,7 @@
       b.push(upgradeChoices(s));
     }
     b.push({ t: "bars", rows: [["Energy", Math.round(s.energy), 100, ""], ["Coach trust", Math.round(s.trust || 0), 100, ""], ["Fans", Math.round(s.pop), 100, ""], ["Character", Math.round(s.char), 100, ""]] });
-    var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"]];
+    var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"], ["Injury risk", injuryRisk(s)], ["Audibles per half", String(audibles(s.rb.iq))]];
     if (s.level === "nfl") { rows.push(["Contract", s.contract.years + " yr, " + money(s.contract.salary) + "/yr"], ["Drafted", s.draftPick ? "Pick #" + s.draftPick : "Undrafted"]); }
     rows.push([s.level === "nfl" ? "Earnings" : "NIL money", money(s.money)]);
     b.push({ t: "kv", rows: rows });

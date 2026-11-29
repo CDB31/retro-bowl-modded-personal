@@ -12,12 +12,12 @@
 
   var BACKUP_KEY = "jaxqb_backup";
   var ROOM_MATCH = 17, ROOM_PRE_MATCH = 21;
-  var OBJ_CONTROLLER = 64, OBJ_MATCH = 71;
+  var OBJ_CONTROLLER = 64, OBJ_MATCH = 71, OBJ_PLAYER = 73;
   var QB = 1;
   /* Offense: 1 QB, 2 RB, 3 TE, 4 WR, 5 line. Defense: 6-9. Kicker: 10. */
   var ROSTER = [1, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10];
   var NEEDED = ["_si", "_wi", "_zi", "_Ai", "_Yi", "_4j", "_8j", "_bK", "_2N", "_ZX", "_zH", "_8p", "_jj", "_ik",
-    "_BD", "_yD", "_6k", "_Ev1", "__j", "_mf1", "_1d1", "_0p", "_Hj"];
+    "_BD", "_yD", "_6k", "_Ev1", "__j", "_mf1", "_1d1", "_0p", "_Hj", "_m51", "_b11"];
 
   var active = null; // { cfg, ended, qbMap, onResult, onAbort }
   var hooked = false;
@@ -117,6 +117,18 @@
     wrap("_Ev1", function (original) {
       return function () { return active ? active.cfg.label : original.apply(this, arguments); };
     });
+    /* s_get_num_audibles: per half, set by Football IQ */
+    wrap("_m51", function (original) {
+      return function () { return active ? clamp(Math.ceil(active.cfg.qb.iq / 2), 1, 5) : original.apply(this, arguments); };
+    });
+    /* s_qb_run: once the quarterback takes off, Strength decides how hard he is to bring down */
+    wrap("_b11", function (original) {
+      return function (ball) {
+        var r = original.apply(this, arguments);
+        if (active && ball) toughen(ball);
+        return r;
+      };
+    });
     /* s_savegame */
     wrap("__j", function (original) {
       return function () { if (!active) return original.apply(this, arguments); };
@@ -150,6 +162,21 @@
         return original.apply(this, arguments);
       };
     });
+  }
+
+  function toughen(ball) {
+    var players = window._si(OBJ_PLAYER);
+    for (var k in players) {
+      var man = players[k];
+      if (man.id !== ball._X_ || man._7j !== active.qbMap || Number(man._O01) === 1) continue;
+      var power = active.cfg.qb.pow;
+      man._i51 = 1.2 + 0.25 * power; // strength in a tackle
+      man._o51 = 18 + 2 * power;     // how much tackling it takes to drop him
+      var arms = power >= 9 ? 2 : power >= 6 ? 1 : 0;
+      if (Math.random() < power * 0.04) arms++;
+      man._p51 = Math.max(Number(man._p51) || 0, Math.min(2, arms)); // stiff arms
+      man._u51 = 2;
+    }
   }
 
   function finish(match) {

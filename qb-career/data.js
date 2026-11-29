@@ -86,10 +86,10 @@
   var LAST_NAMES = ["Carter", "Brooks", "Hayes", "Sutton", "Maddox", "Ellison", "Whitaker", "Boone", "Delgado", "Foster", "Granger", "Holloway", "Irving", "Jennings", "Kincaid", "Lowery", "Mercer", "Nash", "Ortega", "Prescott", "Ramsey", "Slater", "Thorne", "Underwood", "Vance", "Whitfield", "Yates", "Barlow", "Cross", "Dunn", "Easton", "Frazier"];
 
   var ARCHETYPES = [
-    { id: "pocket", name: "Pocket Passer", desc: "Accurate. Slow feet.", mod: { skill: 2, spd: -1 } },
-    { id: "gun", name: "Gunslinger", desc: "Huge arm. Takes chances.", mod: { str: 2, skill: -1 } },
-    { id: "dual", name: "Dual Threat", desc: "Runs like a back. Big rushing numbers.", mod: { spd: 2, skill: -1, str: -1 } },
-    { id: "general", name: "Field General", desc: "Accurate and durable. Average arm.", mod: { skill: 1, sta: 2, str: -1 } }
+    { id: "pocket", name: "Pocket Passer", desc: "Accurate and smart. Slow feet.", mod: { skill: 2, iq: 1, spd: -1, pow: -1 } },
+    { id: "gun", name: "Gunslinger", desc: "Huge arm. Takes chances.", mod: { str: 2, pow: 1, skill: -1, iq: -2 } },
+    { id: "dual", name: "Dual Threat", desc: "Runs like a back. Full run playbook.", mod: { spd: 2, pow: 1, skill: -1, str: -1 } },
+    { id: "general", name: "Field General", desc: "Reads everything. Most audibles.", mod: { iq: 2, skill: 1, str: -1, spd: -1 } }
   ];
 
   var RECRUIT = [
