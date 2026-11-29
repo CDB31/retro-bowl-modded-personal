@@ -86,15 +86,15 @@
   var LAST_NAMES = ["Carter", "Brooks", "Hayes", "Sutton", "Maddox", "Ellison", "Whitaker", "Boone", "Delgado", "Foster", "Granger", "Holloway", "Irving", "Jennings", "Kincaid", "Lowery", "Mercer", "Nash", "Ortega", "Prescott", "Ramsey", "Slater", "Thorne", "Underwood", "Vance", "Whitfield", "Yates", "Barlow", "Cross", "Dunn", "Easton", "Frazier"];
 
   var ARCHETYPES = [
-    { id: "pocket", name: "Pocket Passer", desc: "Accurate and smart. Slow feet.", mod: { acc: 7, iq: 4, spd: -10 } },
-    { id: "gun", name: "Gunslinger", desc: "Huge arm. Takes chances.", mod: { arm: 11, acc: -2, iq: -5 } },
-    { id: "dual", name: "Dual Threat", desc: "Runs like a back. Raw passer.", mod: { spd: 16, acc: -4, iq: -3 } },
-    { id: "general", name: "Field General", desc: "Reads everything. Average arm.", mod: { iq: 11, acc: 1, arm: -6 } }
+    { id: "pocket", name: "Pocket Passer", desc: "Accurate. Slow feet.", mod: { skill: 2, spd: -1 } },
+    { id: "gun", name: "Gunslinger", desc: "Huge arm. Takes chances.", mod: { str: 2, skill: -1 } },
+    { id: "dual", name: "Dual Threat", desc: "Runs like a back. Big rushing numbers.", mod: { spd: 2, skill: -1, str: -1 } },
+    { id: "general", name: "Field General", desc: "Accurate and durable. Average arm.", mod: { skill: 1, sta: 2, str: -1 } }
   ];
 
   var RECRUIT = [
-    { stars: 2, name: "2 Star Walk-On", base: 49, pot: [76, 92], desc: "Nobody wants you. Yet." },
-    { stars: 3, name: "3 Star Prospect", base: 57, pot: [78, 93], desc: "Solid. Must earn it." },
+    { stars: 2, name: "2 Star Walk-On", base: 49, pot: [72, 90], desc: "Nobody wants you. Yet." },
+    { stars: 3, name: "3 Star Prospect", base: 57, pot: [76, 92], desc: "Solid. Must earn it." },
     { stars: 4, name: "4 Star Recruit", base: 65, pot: [83, 95], desc: "Highly rated." },
     { stars: 5, name: "5 Star Phenom", base: 72, pot: [88, 99], desc: "The next big thing." }
   ];
@@ -104,10 +104,10 @@
   // Weekly planner activities.
   var ACTIVITIES = {
     study: { name: "Study", desc: "Raises class grades", energy: -5, college: true },
-    film: { name: "Film Room", desc: "Football IQ + coach trust", energy: -5 },
-    pass: { name: "Passing", desc: "Accuracy", energy: -9 },
-    lift: { name: "Weights", desc: "Arm + stamina", energy: -10 },
-    run: { name: "Speed", desc: "Speed + stamina", energy: -10 },
+    film: { name: "Film Room", desc: "XP, coach trust, sharper next game", energy: -5 },
+    pass: { name: "Passing", desc: "Most XP, coach trust", energy: -9 },
+    lift: { name: "Weights", desc: "XP, lower injury risk", energy: -10 },
+    run: { name: "Speed", desc: "XP, more rushing yards", energy: -10 },
     rest: { name: "Rest", desc: "Big energy boost", energy: 22 },
     media: { name: "Media", desc: "Popularity", energy: -3 }
   };

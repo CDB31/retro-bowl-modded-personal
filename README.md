@@ -8,6 +8,7 @@ A fan made version of Retro Bowl with a built in mod menu.
 
 - In game mod menu
 - [QB career mode](#qb-career-mode): college, the draft and the NFL
+- [Playbook](#playbook): call formations, pass plays and designed QB runs
 - Coaching credits editor
 - Salary cap editor
 - Fans editor
@@ -29,6 +30,15 @@ A fan made version of Retro Bowl with a built in mod menu.
 - **/** hides or shows the entire mod menu (and the QB CAREER button)
 - Apply a value, then the game reloads so changes stick
 
+## Playbook
+
+Before the snap, on offense, press **PLAYS** at the bottom of the screen. It works in coaching games and career games.
+
+- **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot and Pistol Sail.
+- **QB RUN**: QB Sneak, Draw, Power, Sweep and Counter. Snap as usual; your quarterback tucks the ball and you steer him.
+- Plays use seven formations: Spread, Trips, Bunch, Empty, I Form, Heavy and Pistol.
+- **COACH'S CALL**, the default, keeps the game's own random plays. A call lasts for one play.
+
 ## QB career mode
 
 Click **QB CAREER** (under **MOD MENU**) and create a quarterback.
@@ -39,6 +49,15 @@ Click **QB CAREER** (under **MOD MENU**) and create a quarterback.
 4. **Play 3 or 4 college seasons** with depth chart battles, exams, the transfer portal, bowls and a playoff.
 5. **Go to the draft**: mock drafts and projections, a combine, team interviews and draft day.
 6. **Live the NFL career**: camp battles, 18 week seasons, playoffs, training, free agency, trades and retirement.
+
+### Ratings and XP
+
+- Quarterbacks are rated like in Retro Bowl: Accuracy, Arm Strength and Stamina out of 10, and Speed out of 7.
+- The attributes add up to an overall out of 99, shown with a star rating out of 5.
+- Games, camp drills and weekly practice earn XP. Each XP level gives a skill point to spend on an attribute, up to your potential. Each level needs more XP than the last.
+- XP comes fastest when young. From age 32, attributes can drop in the offseason.
+- Dual Threat quarterbacks run far more, especially in college.
+- Careers saved with the older ratings are converted when opened.
 
 Each game can be simulated or played in the real Retro Bowl engine with your quarterback. **Auto sim ahead** skips through quiet weeks.
 

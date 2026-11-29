@@ -4,8 +4,11 @@
   "use strict";
   var D = root.QBData || (typeof require === "function" ? require("./data.js") : null);
 
-  var ATTRS = ["acc", "arm", "iq", "spd", "sta"];
-  var ATTR_NAMES = { acc: "Accuracy", arm: "Arm", iq: "Football IQ", spd: "Speed", sta: "Stamina" };
+  var ATTRS = ["skill", "str", "spd", "sta"];
+  var ATTR_NAMES = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina" };
+  /* Retro Bowl's quarterback ratings: pips per attribute, 37 in total. */
+  var CAP = { skill: 10, str: 10, spd: 7, sta: 10 };
+  var TOTAL = 37;
   var YEAR_NAMES = ["", "Freshman", "Sophomore", "Junior", "Senior"];
   var SLOTS = 3;
   var DIFFICULTY = ["Dynamic", "Easy", "Medium", "Hard", "Extreme"];
@@ -41,8 +44,71 @@
     }
     return table[table.length - 1][1];
   }
-  function ovrOf(a) { return a.acc * 0.34 + a.arm * 0.24 + a.iq * 0.24 + a.spd * 0.1 + a.sta * 0.08; }
-  function ovr(s) { return Math.round(ovrOf(s.attr)); }
+  function pips(a) { return ATTRS.reduce(function (n, k) { return n + a[k]; }, 0); }
+  function rawOvr(s) { return pips(s.rb) * 99 / TOTAL; }
+  function ovr(s) { return Math.round(rawOvr(s)); }
+  /* Half stars from 0.5 to 5, the way the game rates its players. */
+  function starRating(o) { return clamp(Math.round(o / 99 * 10), 1, 10) / 2; }
+  function starText(o) { var n = starRating(o); return new Array(Math.floor(n) + 1).join("\u2605") + (n % 1 ? "\u00bd" : ""); }
+  /* Keeps the 0-99 numbers the simulation reads in step with the pips. */
+  function sync(s) {
+    var r = s.rb;
+    s.attr = { acc: r.skill * 9.9, arm: r.str * 9.9, spd: r.spd * 99 / 7, sta: r.sta * 9.9 };
+    s.pot = Math.round(pips(s.max) * 99 / TOTAL);
+  }
+  /* Adds or removes pips one at a time until the total matches. */
+  function fitPips(s, values, floor, ceiling, total) {
+    total = clamp(total, pips(floor), pips(ceiling));
+    for (var guard = 0; guard < 80 && pips(values) !== total; guard++) {
+      var up = pips(values) < total;
+      var open = ATTRS.filter(function (k) { return up ? values[k] < ceiling[k] : values[k] > floor[k]; });
+      var k = pick(s, open);
+      values[k] += up ? 1 : -1;
+    }
+    return values;
+  }
+  var ONE = { skill: 1, str: 1, spd: 1, sta: 1 };
+  function makeRatings(s, base, potential, mod) {
+    var rb = {};
+    ATTRS.forEach(function (k) { rb[k] = clamp(Math.round(base / 99 * CAP[k]) + (mod[k] || 0), 1, CAP[k]); });
+    s.rb = fitPips(s, rb, ONE, CAP, Math.round(base / 99 * TOTAL));
+    var max = {};
+    ATTRS.forEach(function (k) { max[k] = s.rb[k]; });
+    s.max = fitPips(s, max, s.rb, CAP, Math.round(potential / 99 * TOTAL));
+  }
+  /* Higher rated players need more XP per level, as in the game. */
+  function startLevel(s) { return clamp(pips(s.rb) - 17, 1, 20); }
+  function xpNeeded(s) { return s.xl * 100; }
+  function canUpgrade(s) { return ATTRS.filter(function (k) { return s.rb[k] < s.max[k]; }); }
+  function addXP(s, amount) {
+    if (amount < 0) { s.xp = Math.max(0, s.xp + Math.round(amount)); return 0; }
+    if (!canUpgrade(s).length) return 0;
+    var age = isCollege(s) ? 1.9 : s.age <= 25 ? 1.35 : s.age <= 28 ? 1.05 : s.age <= 31 ? 0.75 : 0.3;
+    var tired = s.energy < 25 ? 0.4 : s.energy < 45 ? 0.75 : 1;
+    var got = Math.round(amount * age * tired);
+    s.xp += got;
+    while (s.xp >= xpNeeded(s)) { s.xp -= xpNeeded(s); s.xl++; s.sp++; }
+    return got;
+  }
+  function upgrade(s, k) {
+    if (!(s.sp > 0) || canUpgrade(s).indexOf(k) < 0) return false;
+    s.rb[k]++; s.sp--; sync(s);
+    return true;
+  }
+  /* Careers saved before the Retro Bowl style ratings: convert to pips at the same overall. */
+  function migrate(s) {
+    if (!s || s.rb || !s.attr) return s;
+    var a = s.attr, old = a.acc * 0.34 + a.arm * 0.24 + a.iq * 0.24 + a.spd * 0.1 + a.sta * 0.08, potential = s.pot;
+    var rb = { skill: clamp(Math.round(a.acc / 10), 1, 10), str: clamp(Math.round(a.arm / 10), 1, 10),
+      spd: clamp(Math.round((a.spd - 20) / 12.5) + 1, 1, 7), sta: clamp(Math.round(a.sta / 10), 1, 10) };
+    s.rb = fitPips(s, rb, ONE, CAP, Math.round(old / 99 * TOTAL));
+    var max = {};
+    ATTRS.forEach(function (k) { max[k] = s.rb[k]; });
+    s.max = fitPips(s, max, s.rb, CAP, Math.round(Math.max(potential, old) / 99 * TOTAL));
+    s.xp = 0; s.xl = startLevel(s); s.sp = 0;
+    sync(s);
+    return s;
+  }
   function stars(prestige) { var o = ""; for (var i = 0; i < 5; i++) o += i < prestige ? "★" : "·"; return o; }
   function money(k) { return k >= 1000 ? "$" + (k / 1000).toFixed(1) + "M" : "$" + Math.round(k) + "K"; }
   function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
@@ -58,7 +124,7 @@
     return ((a + b + c + d) / 6) * 100;
   }
   function gameGrade(q, won) {
-    var g = 12 + passerRating(q) * 0.55 + q.ryds * 0.08 + q.rtd * 5 - (q.fum || 0) * 5 + (won ? 7 : -2);
+    var g = 12 + passerRating(q) * 0.55 + q.ryds * 0.075 + q.rtd * 4 - (q.fum || 0) * 5 + (won ? 7 : -2);
     var w = clamp((q.att + (q.ratt || 0)) / 8, 0, 1);
     return Math.round(clamp(60 * (1 - w) + g * w, 0, 100));
   }
@@ -79,9 +145,9 @@
     s.name = { first: cleanName(p.first, "Johnny"), last: cleanName(p.last, "Retro") };
     s.arch = arch.id;
     s.stars = rec.stars;
-    s.attr = {};
-    ATTRS.forEach(function (k) { s.attr[k] = clamp(rec.base + ri(s, -2, 2) + (arch.mod[k] || 0), 25, 90); });
-    s.pot = ri(s, rec.pot[0], rec.pot[1]);
+    makeRatings(s, rec.base, ri(s, rec.pot[0], rec.pot[1]), arch.mod);
+    s.xp = 0; s.xl = startLevel(s); s.sp = 0;
+    sync(s);
     s.age = 18; s.energy = 90; s.pop = rec.stars * 7; s.char = 60; s.money = 0;
     s.level = "college"; s.year = 1; s.calYear = 2026;
     s.history = []; s.awards = []; s.news = [];
@@ -243,7 +309,7 @@
 
   /* ---------- depth chart ---------- */
   function formAdj(f) { return f.length ? (avg(f.slice(-3)) - 65) * 0.16 : 0; }
-  function myEval(s) { return ovrOf(s.attr) + (s.trust - 50) * 0.2 + formAdj(s.form); }
+  function myEval(s) { return rawOvr(s) + (s.trust - 50) * 0.2 + formAdj(s.form); }
   function rivalEval(r) { return r.ovr + (r.trust - 50) * 0.2 + formAdj(r.form); }
 
   function status(s) {
@@ -267,7 +333,7 @@
 
   /* ---------- camp ---------- */
   var DRILLS = [
-    { name: "Read The Defense", attr: "iq" },
+    { name: "Conditioning", attr: "sta" },
     { name: "Deep Ball", attr: "arm" },
     { name: "Two Minute Drill", attr: "acc" },
     { name: "Scramble Drill", attr: "spd" }
@@ -281,8 +347,7 @@
     c.pts += (you - him) * 0.17;
     c.log.push([d.name, String(you), String(him)]);
     c.step++;
-    var gain = a === APPROACH.risk ? 0.8 : 0.6;
-    train(s, d.attr, gain);
+    addXP(s, (you > him ? 30 : 16) + (a === APPROACH.risk ? 6 : 0));
   }
 
   function finishCamp(s) {
@@ -304,23 +369,15 @@
   }
 
   /* ---------- training and weekly plan ---------- */
-  function train(s, attr, base) {
-    var room = s.pot - ovrOf(s.attr);
-    var f = clamp(room / 12, 0.07, 1);
-    var af = isCollege(s) ? 1 : s.age <= 24 ? 0.75 : s.age <= 27 ? 0.5 : s.age <= 31 ? 0.28 : 0.1;
-    if (attr === "iq" && !isCollege(s)) af = Math.max(af, 0.5);
-    var ef = s.energy < 25 ? 0.4 : s.energy < 45 ? 0.75 : 1;
-    s.attr[attr] = clamp(s.attr[attr] + base * f * af * ef * 0.7, 20, 99);
-  }
-
   function applyActivity(s, id) {
     var a = D.ACTIVITIES[id];
     if (!a) return;
     if (id === "study") studyBlock(s);
-    if (id === "film") { train(s, "iq", 0.85); s.trust = clamp(s.trust + 1.8, 0, 100); }
-    if (id === "pass") { train(s, "acc", 0.85); s.trust = clamp(s.trust + 0.6, 0, 100); }
-    if (id === "lift") { train(s, "arm", 0.85); train(s, "sta", 0.5); s.trust = clamp(s.trust + 0.3, 0, 100); }
-    if (id === "run") { train(s, "spd", 0.85); train(s, "sta", 0.45); s.trust = clamp(s.trust + 0.3, 0, 100); }
+    if (id === "film") { addXP(s, 14); s.trust = clamp(s.trust + 1.8, 0, 100); }
+    if (id === "pass") { addXP(s, 24); s.trust = clamp(s.trust + 0.6, 0, 100); }
+    if (id === "lift") { addXP(s, 18); s.trust = clamp(s.trust + 0.3, 0, 100); }
+    if (id === "run") { addXP(s, 18); s.trust = clamp(s.trust + 0.3, 0, 100); }
+    if (s.wk && s.wk[id] !== undefined) s.wk[id]++; // this week's edge in the next game
     if (id === "media") { s.pop = clamp(s.pop + 3, 0, 100); if (!isCollege(s)) s.money += 40; }
     s.energy = clamp(s.energy + a.energy, 0, 100);
   }
@@ -337,6 +394,7 @@
 
   function advanceWeek(s, fast) {
     var plan = fast ? autoPlan(s) : s.plan.slice(0, SLOTS);
+    s.wk = { film: 0, lift: 0, run: 0 };
     plan.forEach(function (id) { applyActivity(s, id); });
     s.energy = clamp(s.energy + 20, 0, 100);
     if (isCollege(s)) {
@@ -361,10 +419,14 @@
     if (s.recentEvents.length > 6) s.recentEvents.shift();
     s.queue.push({ k: "event", id: e.id });
   }
+  /* Events describe football gains by skill; they all pay out as XP. */
+  var SKILL_FX = ["iq", "acc", "arm", "spd", "sta"];
+  function fxXP(fx) { return SKILL_FX.reduce(function (n, k) { return n + (fx[k] || 0) * 30; }, 0); }
   function applyFx(s, fx) {
     if (fx.grades && isCollege(s)) addGrades(s, fx.grades);
     ["energy", "pop", "trust", "char"].forEach(function (k) { if (fx[k]) s[k] = clamp(s[k] + fx[k], 0, 100); });
-    ATTRS.forEach(function (k) { if (fx[k]) s.attr[k] = clamp(s.attr[k] + fx[k] * (fx[k] > 0 ? 0.7 : 1), 20, 99); });
+    var xp = fxXP(fx);
+    if (xp) addXP(s, xp);
     if (fx.money) s.money = Math.max(0, s.money + fx.money);
     if (fx.char && fx.char <= -6) s.flags.scandal = true;
   }
@@ -375,10 +437,24 @@
   }
 
   /* ---------- games ---------- */
-  function simStats(s, qbOvr, spd, oppDef, off, energy) {
-    var ref = isCollege(s) ? 68 : 78;
-    var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + gauss(s) * 10, 15, 105);
-    var att = ri(s, 24, 38);
+  /* Carries and yards by speed (1-7 pips). Dual threats get designed runs, most of all in college. */
+  function rushing(s, speed, dual, extra) {
+    var college = isCollege(s);
+    var plan = [0, 1, 1, 2, 3, 4, 5, 6][speed] + (dual ? 5 : 0);
+    var att = Math.max(0, Math.round(plan * (college ? 1.15 : 0.9)) + ri(s, -1, 2));
+    var per = clamp((college ? 3.0 : 2.4) + (speed - 3) * 0.9 + (dual ? 0.8 : 0) + gauss(s) * 1.8, -1.5, 13);
+    var yds = Math.round(att * per * (per > 0 ? 1 + 0.08 * (extra || 0) : 1));
+    var odds = att * (college ? 0.045 : 0.032) * speed / 6;
+    var td = (chance(s, Math.min(0.7, odds)) ? 1 : 0) + (chance(s, clamp(odds - 0.35, 0, 0.45)) ? 1 : 0);
+    return { att: att, yds: att ? yds : 0, td: att ? td : 0 };
+  }
+
+  function simStats(s, qbOvr, spd, oppDef, off, energy, mine) {
+    var ref = isCollege(s) ? 72 : 78;
+    var week = (mine && s.wk) || { film: 0, run: 0 };
+    var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + gauss(s) * 10, 15, 105);
+    var dual = !!mine && s.arch === "dual";
+    var att = ri(s, 24, 38) - (dual ? 4 : 0);
     var pct = clamp(0.4 + perf * 0.0034 + gauss(s) * 0.04, 0.32, 0.84);
     var cmp = Math.round(att * pct);
     var yds = Math.max(0, Math.round(att * clamp(2.8 + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5)));
@@ -387,9 +463,8 @@
     var td = 0, picks = 0, i;
     for (i = 0; i < att; i++) { if (chance(s, tdRate)) td++; else if (chance(s, intRate)) picks++; }
     td = Math.min(td, cmp);
-    var ratt = ri(s, 1, 3) + (spd > 70 ? ri(s, 1, 5) : 0);
-    var ryds = Math.round(ratt * clamp((spd - 48) * 0.13 + gauss(s) * 1.8, -1.5, 10));
-    var rtd = chance(s, clamp((spd - 55) * 0.006, 0.02, 0.28)) ? 1 : 0;
+    var run = rushing(s, clamp(Math.round(spd * 7 / 99), 1, 7), dual, week.run);
+    var ratt = run.att, ryds = run.yds, rtd = run.td;
     return { perf: perf, q: { att: att, cmp: cmp, yds: yds, td: td, int: picks, ratt: ratt, ryds: ryds, rtd: rtd, fum: chance(s, 0.07) ? 1 : 0 } };
   }
 
@@ -406,7 +481,7 @@
   function simGame(s) {
     var g = currentGame(s), st = status(s), me = myStrength(s);
     if (st === "starter") {
-      var mine = simStats(s, ovrOf(s.attr), s.attr.spd, g.def, me.off, s.energy);
+      var mine = simStats(s, ovr(s), s.attr.spd, g.def, me.off, s.energy, true);
       var sc = simScore(s, g, mine.perf, mine.q);
       return { my: sc[0], opp: sc[1], qb: mine.q, started: true };
     }
@@ -417,7 +492,7 @@
     if (st === "backup") {
       var hurt = chance(s, 0.045);
       if (hurt || (res.my - res.opp >= 17 && chance(s, 0.75))) {
-        var relief = simStats(s, ovrOf(s.attr), s.attr.spd, g.def - (hurt ? 0 : 6), me.off, 90);
+        var relief = simStats(s, ovr(s), s.attr.spd, g.def - (hurt ? 0 : 6), me.off, 90, true);
         var frac = hurt ? 0.55 : 0.28;
         var q = relief.q;
         Object.keys(q).forEach(function (k) { q[k] = Math.round(q[k] * frac); });
@@ -439,7 +514,7 @@
     var g = currentGame(s), st = status(s), notes = [];
     var won = res.my > res.opp, tie = res.my === res.opp;
     addRecord(s.season, res.my, res.opp);
-    var grade = null;
+    var grade = null, xpGot = 0;
     var career = isCollege(s) ? s.college : s.nfl;
 
     if (res.qb) {
@@ -452,9 +527,8 @@
       var swing = clamp((grade - 63) * (res.started ? 0.18 : 0.28), res.started ? -8 : -3, 10);
       s.trust = clamp(s.trust + swing, 0, 100);
       s.pop = clamp(s.pop + (grade - 62) * 0.07 + (won && res.started ? 0.8 : 0), 0, 100);
-      var share = res.started ? 1 : 0.4;
-      train(s, "acc", 0.2 * share); train(s, "iq", 0.28 * share); train(s, "sta", 0.1 * share);
-      if (grade >= 80) { train(s, "arm", 0.3 * share); train(s, "acc", 0.2 * share); }
+      var earned = res.started ? clamp(Math.round((grade - 35) * 1.6), 15, 110) + (won ? 15 : 0) : 20;
+      xpGot = addXP(s, earned * (played ? 1.2 : 1));
       s.energy = clamp(s.energy - (res.started ? 10 : 3), 0, 100);
       if (res.relief === "injury") {
         s.rival.injured = ri(s, 1, 3);
@@ -462,7 +536,7 @@
       }
       if (res.relief === "mopup") notes.push("You got mop-up snaps late.");
     } else {
-      train(s, "iq", 0.15);
+      xpGot = addXP(s, 10);
       if (st === "banned") notes.push("You were ineligible.");
       else if (st === "injured") notes.push("You were out injured.");
       else notes.push("You watched from the sideline.");
@@ -480,7 +554,7 @@
     else if (s.rival.injured > 0 && res.relief !== "injury") s.rival.injured--;
 
     if (res.started) {
-      var risk = 0.016 + (s.energy < 30 ? 0.07 : 0) + (res.qb.ratt > 5 ? 0.012 : 0) + (isCollege(s) ? 0 : Math.max(0, s.age - 32) * 0.004);
+      var risk = (s.wk ? 1 - 0.2 * s.wk.lift : 1) * 0.016 + (s.energy < 30 ? 0.07 : 0) + (res.qb.ratt > 9 ? 0.012 : res.qb.ratt > 5 ? 0.006 : 0) + (isCollege(s) ? 0 : Math.max(0, s.age - 32) * 0.004);
       if (chance(s, risk)) {
         s.injury = ri(s, 1, 4);
         notes.push("INJURY: you will miss " + s.injury + " game" + (s.injury > 1 ? "s" : "") + ".");
@@ -496,6 +570,7 @@
       { t: "text", text: (g.home ? "vs " : "at ") + oppName(g) + (played ? " (you played it)" : "") }];
     if (res.qb) blocks.push({ t: "kv", rows: [["Your line", statLine(res.qb)], ["Passer rating", passerRating(res.qb).toFixed(1)], ["Game grade", letter(grade) + " (" + grade + ")"]] });
     else if (res.other) blocks.push({ t: "kv", rows: [["Starting QB", statLine(res.other)]] });
+    blocks.push({ t: "xp", level: s.xl, have: s.xp, need: xpNeeded(s), got: xpGot });
     if (notes.length) blocks.push({ t: "text", text: notes.join(" ") });
     if (!fast) {
       s.queue.push({ k: "msg", title: g.label + " Final", blocks: blocks });
@@ -636,7 +711,7 @@
   /* ---------- college offseason ---------- */
   function spring(s, focus) {
     var cfg = { books: { boost: 1.0, gpa: 0.55, text: "Hit the books" }, balanced: { boost: 2.0, gpa: 0, text: "Balanced" }, ball: { boost: 3.0, gpa: -0.55, text: "Football first" } }[focus];
-    ATTRS.forEach(function (k) { train(s, k, cfg.boost + rnd(s)); });
+    addXP(s, cfg.boost * 150);
     var g = clamp(gpa(s) + cfg.gpa + gauss(s) * 0.25, 0, 4);
     s.gpaHist.push(g);
     var text = "Spring semester GPA: " + g.toFixed(2) + ".";
@@ -693,7 +768,7 @@
       if (/Golden Arm/.test(a)) awards += 3.5; else if (/All-American/.test(a) && !/Academic/.test(a)) awards += 1.8;
       else if (/National Champion/.test(a)) awards += 1.5; else if (/All-Conference|Freshman|Academic/.test(a)) awards += 0.5;
     });
-    var v = ovrOf(s.attr) * 0.74 + s.pot * 0.18 + prod + exp + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
+    var v = rawOvr(s) * 0.74 + s.pot * 0.18 + prod + exp + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
       (college(s.school.name).prestige - 3) * 0.6 + (s.flags.stockAdj || 0);
     return v;
   }
@@ -751,7 +826,7 @@
     /* IQ test questions, answers shuffled; index of the right one is stored. */
     s.draft.iq = shuffle(s, D.IQ_TEST.map(function (_, i) { return i; })).slice(0, 3).map(function (i) {
       var order = shuffle(s, [1, 2, 3]);
-      if (s.attr.iq >= 76) { var wrong = order.filter(function (k) { return k !== 1; })[0]; order.splice(order.indexOf(wrong), 1); }
+      if (cumGpa(s) >= 3.3) { var wrong = order.filter(function (k) { return k !== 1; })[0]; order.splice(order.indexOf(wrong), 1); }
       return { i: i, order: order };
     });
     s.phase = "combine";
@@ -901,19 +976,17 @@
   }
 
   function nflOffseason(s, focus) {
-    var cfg = { mind: { iq: 2.4, acc: 1.8 }, body: { arm: 2, spd: 1.8, sta: 2.2 }, rest: { sta: 0.6 } }[focus];
+    var xp = { mind: 320, body: 260, rest: 60 }[focus];
     s.age++; s.year++; s.calYear++;
-    Object.keys(cfg).forEach(function (k) { train(s, k, cfg[k] + rnd(s)); });
+    addXP(s, xp + ri(s, 0, 60));
     if (focus === "rest") { s.pop = clamp(s.pop + 5, 0, 100); s.energy = 100; }
     var notes = [], soft = focus === "rest" ? 0.65 : focus === "body" ? 0.75 : 1;
     if (s.age >= 32) {
       var k = s.age - 31;
-      s.attr.spd = clamp(s.attr.spd - (0.9 + k * 0.65) * soft, 20, 99);
-      s.attr.arm = clamp(s.attr.arm - k * 0.7 * soft, 20, 99);
-      s.attr.sta = clamp(s.attr.sta - k * 0.55 * soft, 20, 99);
-      s.attr.acc = clamp(s.attr.acc - Math.max(0, k - 2) * 0.7 * soft, 20, 99);
-      s.attr.iq = clamp(s.attr.iq - Math.max(0, k - 6) * 0.5, 20, 99);
-      s.pot = Math.min(s.pot, Math.round(ovrOf(s.attr)) + 1);
+      var wear = { spd: (0.9 + k * 0.65) / 14, str: k * 0.07, sta: k * 0.055, skill: Math.max(0, k - 2) * 0.07 };
+      ATTRS.forEach(function (a) { if (s.rb[a] > 1 && chance(s, wear[a] * soft)) s.rb[a]--; });
+      ATTRS.forEach(function (a) { s.max[a] = Math.min(s.max[a], s.rb[a] + (k < 3 ? 1 : 0)); });
+      sync(s);
       notes.push("Age " + s.age + ": your body is slowing down.");
     }
     s.contract.years--;
@@ -1042,7 +1115,7 @@
       id: s.pending.id, kind: kind, level: s.level,
       difficulty: s.opts.difficulty, length: s.opts.length,
       qb: { first: s.name.first, last: s.name.last, age: clamp(s.age, 21, 40), energy: s.energy,
-        acc: s.attr.acc, arm: s.attr.arm, spd: s.attr.spd, sta: s.attr.sta, ovr: ovr(s) },
+        skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, ovr: ovr(s) },
       label: g ? g.label : "Scrimmage",
       bigGame: !!(g && /Championship|Retro Bowl/.test(g.label)),
       postseason: !!(g && s.post),
@@ -1094,6 +1167,28 @@
 
   /* ---------- actions ---------- */
   function act(s, id, payload) {
+    migrate(s);
+    var parts = String(id).split(":");
+    if (parts[0] === "level") {
+      var head = s.queue[0], popup = head && head.k === "levelup";
+      if (parts[1] === "later") { if (popup) { s.queue.shift(); s.spHold = s.xl; } }
+      else upgrade(s, parts[1]);
+      offerLevelUp(s);
+      return null;
+    }
+    var result = perform(s, id, payload);
+    offerLevelUp(s);
+    return result;
+  }
+  /* Shown after whatever else is waiting, so reports come first. */
+  function offerLevelUp(s) {
+    if (!s.rb) return;
+    if (!canUpgrade(s).length) s.sp = 0;
+    if (!s.sp) s.queue = s.queue.filter(function (q) { return q.k !== "levelup"; });
+    var waiting = s.queue.some(function (q) { return q.k === "levelup"; });
+    if (!waiting && s.sp > 0 && s.spHold !== s.xl && s.phase !== "retired") s.queue.push({ k: "levelup" });
+  }
+  function perform(s, id, payload) {
     var parts = String(id).split(":"), a = parts[0], b = parts[1];
     var head = s.queue[0];
     if (head) {
@@ -1141,7 +1236,7 @@
       case "scrim":
         if (s.phase === "camp" && s.camp.step >= 3) {
           if (b === "play") return startMatch(s, "scrimmage");
-          if (b === "sim") { var m = simStats(s, ovrOf(s.attr), s.attr.spd, myStrength(s).def - 5, myStrength(s).off, s.energy); Object.keys(m.q).forEach(function (k) { m.q[k] = Math.round(m.q[k] * 0.6); }); scrimmageDone(s, m.q, chance(s, 0.5), false); }
+          if (b === "sim") { var m = simStats(s, ovr(s), s.attr.spd, myStrength(s).def - 5, myStrength(s).off, s.energy, true); Object.keys(m.q).forEach(function (k) { m.q[k] = Math.round(m.q[k] * 0.6); }); scrimmageDone(s, m.q, chance(s, 0.5), false); }
           else finishCamp(s);
         }
         break;
@@ -1199,12 +1294,13 @@
   function btn(id, label, extra) { var o = { id: id, label: label }; if (extra) for (var k in extra) o[k] = extra[k]; return o; }
 
   function headerInfo(s) {
+    migrate(s);
     if (!s.name) return { name: "QB Career", info: "" };
     var info;
     if (s.phase === "commit") info = s.stars + " star recruit";
     else if (s.level === "college") info = YEAR_NAMES[s.year] + " | " + s.school.name;
     else info = (s.phase === "retired" ? "Retired" : "Age " + s.age) + " | " + nflTeam(s.teamUid).name;
-    return { name: s.name.first + " " + s.name.last, info: info, ovr: ovr(s) };
+    return { name: s.name.first + " " + s.name.last, info: info, ovr: ovr(s), stars: starRating(ovr(s)) };
   }
 
   function tabs(s) {
@@ -1217,6 +1313,7 @@
   }
 
   function view(s, tab) {
+    migrate(s);
     if (tab === "player") return playerView(s);
     if (tab === "season") return seasonView(s);
     if (tab === "draft") return draftView(s);
@@ -1253,15 +1350,23 @@
         { t: "text", text: "A " + nflTeam(q.team).name + " scout stopped by practice. \"" + D.INTERVIEW[q.q].q + "\"" },
         { t: "choices", items: D.INTERVIEW[q.q].a.map(function (x, i) { return btn("scout:" + i, x[0]); }) }], actions: [] };
     }
+    if (q.k === "levelup") {
+      return { title: "Level Up!", blocks: [
+        { t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) },
+        { t: "text", text: "You reached XP level " + s.xl + ". Pick an attribute to improve (" + s.sp + " skill point" + (s.sp > 1 ? "s" : "") + ")." },
+        attrBlock(s), upgradeChoices(s)], actions: [btn("level:later", "Save for later")] };
+    }
     return { title: "...", blocks: [], actions: [btn("next", "Continue")] };
   }
 
-  var FX_NAMES = { grades: "Grades", energy: "Energy", pop: "Fans", trust: "Coach", iq: "IQ", acc: "Accuracy", arm: "Arm", spd: "Speed", sta: "Stamina", char: "Character", money: "Money" };
+  var FX_NAMES = { grades: "Grades", energy: "Energy", pop: "Fans", trust: "Coach", char: "Character", money: "Money" };
   function fxText(s, fx) {
-    var out = Object.keys(fx).filter(function (k) { return !(k === "grades" && !isCollege(s)); }).map(function (k) {
+    var out = Object.keys(fx).filter(function (k) { return SKILL_FX.indexOf(k) < 0 && !(k === "grades" && !isCollege(s)); }).map(function (k) {
       if (k === "money") return (fx[k] > 0 ? "+" : "-") + money(Math.abs(fx[k]));
       return FX_NAMES[k] + " " + (fx[k] > 0 ? "+" : "") + fx[k];
     });
+    var xp = fxXP(fx);
+    if (xp) out.push("XP " + (xp > 0 ? "+" : "") + xp);
     return out.join(", ") || "Nothing changes";
   }
 
@@ -1269,8 +1374,8 @@
     return { t: "bars", rows: s.classes.map(function (c) { return [c.name, Math.round(c.grade), 100, letterClass(c.grade), c.grade < 70 ? "bad" : c.grade >= 85 ? "good" : ""]; }) };
   }
   function depthBlock(s) {
-    var me = ["You", Math.round(myEval(s)), 110, ovr(s) + " OVR", s.starter ? "good" : ""];
-    var him = [s.rival.name + (s.rival.injured ? " (hurt)" : ""), Math.round(rivalEval(s.rival)), 110, Math.round(s.rival.ovr) + " OVR", s.starter ? "" : "good"];
+    var me = ["You", Math.round(myEval(s)), 110, starText(ovr(s)) + " " + ovr(s), s.starter ? "good" : ""];
+    var him = [s.rival.name + (s.rival.injured ? " (hurt)" : ""), Math.round(rivalEval(s.rival)), 110, starText(s.rival.ovr) + " " + Math.round(s.rival.ovr), s.starter ? "" : "good"];
     return [{ t: "heading", text: "QB battle - coach's rating" }, { t: "bars", rows: s.starter ? [me, him] : [him, me] }];
   }
 
@@ -1293,7 +1398,8 @@
         if (s.camp.step < 3) {
           var d = DRILLS[s.camp.drills[s.camp.step]];
           b.push({ t: "heading", text: "Drill " + (s.camp.step + 1) + " of 3: " + d.name });
-          b.push({ t: "text", text: "Tests " + ATTR_NAMES[d.attr] + " (yours: " + Math.round(s.attr[d.attr]) + ")" });
+          var key = { acc: "skill", arm: "str" }[d.attr] || d.attr;
+          b.push({ t: "text", text: "Tests " + ATTR_NAMES[key] + " (yours: " + s.rb[key] + " of " + CAP[key] + ")" });
           b.push({ t: "choices", items: [
             btn("drill:safe", APPROACH.safe.name, { desc: "Steady, predictable score" }),
             btn("drill:normal", APPROACH.normal.name, { desc: "Some swing either way" }),
@@ -1335,7 +1441,7 @@
           var item = s.draft.iq[s.draft.step - 3], test = D.IQ_TEST[item.i];
           b.push({ t: "heading", text: "Whiteboard " + (s.draft.step - 2) + " of 3" });
           b.push({ t: "text", text: test[0] });
-          if (item.order.length < 3) b.push({ t: "text", text: "Your football IQ ruled out one wrong answer." });
+          if (item.order.length < 3) b.push({ t: "text", text: "Your good grades ruled out one wrong answer." });
           b.push({ t: "choices", items: item.order.map(function (k, i) { return btn("iq:" + i, test[k]); }) });
         }
         break;
@@ -1380,8 +1486,8 @@
         b.push({ t: "kv", rows: [["Age", String(s.age)], ["Overall", String(ovr(s))], ["Contract", Math.max(0, s.contract.years - 1) + " yr left after this, " + money(s.contract.salary) + "/yr"], ["Role", s.starter ? "Starter" : "Backup"], ["Career earnings", money(s.money)]] });
         b.push({ t: "heading", text: "Offseason training" });
         b.push({ t: "choices", items: [
-          btn("train:mind", "Film and footwork", { desc: "Football IQ and accuracy" }),
-          btn("train:body", "Strength program", { desc: "Arm, speed, stamina. Slows aging" }),
+          btn("train:mind", "Film and footwork", { desc: "The most XP" }),
+          btn("train:body", "Strength program", { desc: "Good XP. Slows aging" }),
           btn("train:rest", "Rest and recover", { desc: "Slows aging most, gains fans" })] });
         if (!s.starter && s.contract.years > 1 && !s.flags["trade" + s.year]) a.push(btn("trade", "Request trade"));
         if (s.age >= 29) a.push(btn("retire", "Retire", { confirm: "Retire for good?" }));
@@ -1469,10 +1575,24 @@
     v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Simulate ahead with an automatic weekly plan? It stops for exams, injuries, depth chart changes and the postseason." }));
   }
 
+  function attrBlock(s) { return { t: "attrs", rows: ATTRS.map(function (k) { return [ATTR_NAMES[k], s.rb[k], s.max[k], CAP[k]]; }) }; }
+  function upgradeChoices(s) {
+    var open = canUpgrade(s);
+    return { t: "choices", items: ATTRS.map(function (k) {
+      var can = open.indexOf(k) >= 0;
+      return btn("level:" + k, ATTR_NAMES[k] + (can ? " " + s.rb[k] + " > " + (s.rb[k] + 1) : " " + s.rb[k]), { desc: can ? "Spend 1 skill point" : "At your potential", disabled: !can });
+    }) };
+  }
+
   function playerView(s) {
     var b = [];
-    b.push({ t: "big", text: ovr(s) + " Overall" });
-    b.push({ t: "bars", rows: ATTRS.map(function (k) { return [ATTR_NAMES[k], Math.round(s.attr[k]), 99, ""]; }) });
+    b.push({ t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) });
+    b.push(attrBlock(s));
+    b.push({ t: "xp", level: s.xl, have: s.xp, need: xpNeeded(s), got: 0 });
+    if (s.sp > 0 && s.phase !== "retired") {
+      b.push({ t: "heading", text: "Skill points to spend: " + s.sp });
+      b.push(upgradeChoices(s));
+    }
     b.push({ t: "bars", rows: [["Energy", Math.round(s.energy), 100, ""], ["Coach trust", Math.round(s.trust || 0), 100, ""], ["Fans", Math.round(s.pop), 100, ""], ["Character", Math.round(s.char), 100, ""]] });
     var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"]];
     if (s.level === "nfl") { rows.push(["Contract", s.contract.years + " yr, " + money(s.contract.salary) + "/yr"], ["Drafted", s.draftPick ? "Pick #" + s.draftPick : "Undrafted"]); }

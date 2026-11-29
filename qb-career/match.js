@@ -206,8 +206,7 @@
       if (pos === QB) qbMap = p;
     });
     var q = cfg.qb;
-    var skill = clamp(Math.round(q.acc / 10), 1, 10), arm = clamp(Math.round(q.arm / 10), 1, 10);
-    var speed = clamp(Math.round((q.spd - 20) / 12.5) + 1, 1, 7), stamina = clamp(Math.round(q.sta / 10), 1, 10);
+    var skill = clamp(q.skill, 1, 10), arm = clamp(q.str, 1, 10), speed = clamp(q.spd, 1, 7), stamina = clamp(q.sta, 1, 10);
     setAll(qbMap, {
       fname: q.first, lname: q.last, age: q.age, randnum: lookNumber(q.first + q.last),
       skill: skill, max_skill: skill, strength: arm, max_strength: arm,

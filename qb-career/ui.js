@@ -153,7 +153,12 @@
     who.appendChild(el("div", "qbc-name", info.name));
     if (info.info) who.appendChild(el("div", "qbc-info", info.info));
     head.appendChild(who);
-    if (info.ovr) head.appendChild(el("div", "qbc-ovr", info.ovr + " OVR"));
+    if (info.ovr) {
+      var badge = el("div", "qbc-ovr");
+      badge.appendChild(el("div", "", info.ovr + " OVR"));
+      badge.appendChild(starRow(info.stars));
+      head.appendChild(badge);
+    }
     if (state.phase !== "create") head.appendChild(button("NEW", "qbc-x wide", function () {
       ask("Delete this career and start a new one?", function () { state = E.newState(); persist(); tab = "career"; notice = ""; render(); });
     }));
@@ -190,7 +195,44 @@
     return b;
   }
 
+  /* Five stars, filled to the nearest half. */
+  function starRow(n) {
+    var row = el("span", "qbc-stars");
+    for (var i = 1; i <= 5; i++) row.appendChild(el("span", "qbc-star" + (n >= i ? " full" : n >= i - 0.5 ? " half" : ""), "\u2605"));
+    row.title = n + " stars";
+    return row;
+  }
+
   var BLOCKS = {
+    rating: function (b) {
+      var d = el("div", "qbc-rating");
+      d.appendChild(starRow(b.stars));
+      d.appendChild(el("div", "qbc-rating-ovr", b.ovr + " Overall"));
+      return d;
+    },
+    /* rows: [name, value, potential, cap], one box per pip. */
+    attrs: function (b) {
+      var d = el("div", "qbc-attrs");
+      b.rows.forEach(function (r) {
+        var row = el("div", "qbc-attr");
+        row.appendChild(el("span", "qbc-bar-label", r[0]));
+        var boxes = el("span", "qbc-pips");
+        for (var i = 1; i <= 10; i++) boxes.appendChild(el("span", "qbc-pip" + (i <= r[1] ? " on" : i <= r[2] ? " pot" : i <= r[3] ? "" : " none")));
+        row.appendChild(boxes);
+        row.appendChild(el("span", "qbc-bar-value", r[1] + "/" + r[3]));
+        d.appendChild(row);
+      });
+      d.appendChild(el("div", "qbc-key", "Yellow: now. Outlined: your potential."));
+      return d;
+    },
+    xp: function (b) {
+      var d = el("div", "qbc-xp");
+      d.appendChild(el("div", "qbc-xp-text", "XP Level " + b.level + "   " + b.have + "/" + b.need + (b.got > 0 ? "   +" + b.got + " XP" : "")));
+      var track = el("span", "qbc-track"), fill = el("span", "qbc-fill");
+      fill.style.width = Math.max(0, Math.min(100, (b.have / b.need) * 100)) + "%";
+      track.appendChild(fill); d.appendChild(track);
+      return d;
+    },
     text: function (b) { return el("p", "qbc-text " + (b.tone || ""), b.text); },
     big: function (b) { return el("div", "qbc-big " + (b.tone || ""), b.text); },
     heading: function (b) { return el("h3", "qbc-heading", b.text); },

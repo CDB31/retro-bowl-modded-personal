@@ -21,7 +21,7 @@
 .qbc-who{flex:1;min-width:0}
 .qbc-name{font-size:13px;overflow-wrap:anywhere}
 .qbc-info{font-size:8px;color:#ffe14d;margin-top:2px}
-.qbc-ovr{font-size:10px;background:#fff;color:#163db0;border-radius:4px;padding:5px 7px;white-space:nowrap}
+.qbc-ovr{font-size:10px;background:#fff;color:#163db0;border-radius:4px;padding:5px 7px;white-space:nowrap;text-align:center;line-height:1.7}
 .qbc-x{background:transparent;border:2px solid #fff;color:#fff;border-radius:4px;min-width:30px;height:30px;font:10px "Press Start 2P",monospace;cursor:pointer;padding:0}
 .qbc-x.wide{padding:0 8px}
 .qbc-tabs{display:flex;gap:4px;padding:8px 10px 0;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
@@ -74,6 +74,27 @@
 .qbc-bar.good .qbc-fill{background:#5ce65c}
 .qbc-bar.bad .qbc-fill{background:#ff5c6c}
 .qbc-bar-value{text-align:right;white-space:pre}
+.qbc-stars{display:inline-block;white-space:nowrap;letter-spacing:2px;line-height:1}
+.qbc-star{color:rgba(255,255,255,.28)}
+.qbc-star.full{color:#ffd21a;text-shadow:1px 1px 0 #7a5a00}
+.qbc-star.half{background:linear-gradient(90deg,#ffd21a 50%,rgba(255,255,255,.28) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.qbc-ovr .qbc-stars{font-size:11px}
+.qbc-ovr .qbc-star:not(.full):not(.half){color:#c3cbe6}
+.qbc-ovr .qbc-star.half{background-image:linear-gradient(90deg,#ffb300 50%,#c3cbe6 50%)}
+.qbc-ovr .qbc-star.full{color:#ffb300;text-shadow:none}
+.qbc-rating{text-align:center;margin:2px 0 14px}
+.qbc-rating .qbc-stars{font-size:28px;letter-spacing:5px}
+.qbc-rating-ovr{font-size:15px;margin-top:8px;line-height:1.6}
+.qbc-attrs{margin:0 0 12px}
+.qbc-attr{display:grid;grid-template-columns:minmax(90px,30%) 1fr minmax(40px,auto);gap:8px;align-items:center;margin-bottom:7px;font-size:8px;line-height:1.5}
+.qbc-pips{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.qbc-pip{height:13px;background:#0f2f8f;border:2px solid rgba(255,255,255,.25);box-sizing:border-box}
+.qbc-pip.pot{border-color:#fff}
+.qbc-pip.on{background:#ffe14d;border-color:#fff}
+.qbc-pip.none{visibility:hidden}
+.qbc-key{font-size:7px;color:#cfdcff;line-height:1.7}
+.qbc-xp{margin:0 0 12px}
+.qbc-xp-text{font-size:8px;line-height:1.7;margin-bottom:5px;white-space:pre-wrap}
 .qbc-tablewrap{overflow-x:auto;margin:0 0 12px;border:2px solid rgba(255,255,255,.35);border-radius:6px}
 .qbc-tablewrap table{width:100%;border-collapse:collapse;font-size:8px;line-height:1.6}
 .qbc-tablewrap th{text-align:left;color:#ffe14d;font-weight:400;padding:7px 6px;background:#163db0}
