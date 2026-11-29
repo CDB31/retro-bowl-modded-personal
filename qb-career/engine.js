@@ -3,6 +3,7 @@
 (function (root) {
   "use strict";
   var D = root.QBData || (typeof require === "function" ? require("./data.js") : null);
+  var L = root.QBLeague || (typeof require === "function" ? require("./league.js") : null);
 
   var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
   var ATTR_NAMES = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina", pow: "Strength", iq: "Football IQ" };
@@ -287,6 +288,7 @@
     s.week = 0; s.post = null; s.flags.postBan = false; s.energy = clamp(s.energy + 40, 0, 100);
     s.form = []; s.injury = 0;
     if (isCollege(s)) collegeSchedule(s); else nflSchedule(s);
+    L.fresh(s);
     s.camp = { step: 0, pts: 0, log: [], drills: shuffle(s, [0, 1, 2, 3, 4, 5]).slice(0, 3), scrimDone: false };
     s.phase = "camp";
     s.rival.injured = 0; s.rival.form = [];
@@ -305,11 +307,8 @@
     });
   }
   function collegeGame(s, name, label, rivalry) {
-    var c = college(name);
-    return {
-      opp: name, label: label, rivalry: !!rivalry, home: chance(s, 0.5),
-      off: 50 + c.prestige * 8 + ri(s, -6, 5), def: 50 + c.prestige * 8 + ri(s, -6, 5)
-    };
+    var them = L.strength(s, name);
+    return { opp: name, label: label, rivalry: !!rivalry, home: chance(s, 0.5), off: them.off + ri(s, -2, 2), def: them.def + ri(s, -2, 2) };
   }
 
   function initNflTeams(s) {
@@ -607,6 +606,10 @@
       }
     }
 
+    if (!s.post) {
+      L.ensure(s);
+      L.playWeek(s, { game: g, my: res.my, their: res.opp, qb: res.qb, other: res.other });
+    }
     var line = [g.label, (g.home ? "vs " : "at ") + oppName(g), (won ? "W " : tie ? "T " : "L ") + res.my + "-" + res.opp, grade === null ? "-" : letter(grade)];
     s.season.results.push(line);
 
@@ -642,58 +645,62 @@
 
   /* ---------- postseason ---------- */
   function startCollegePostseason(s) {
-    if (s.season.l <= 2) {
-      var opp = strongCollege(s, 4);
+    L.ensure(s);
+    var conf = college(s.school.name).conf, top = L.groupTable(s, conf).slice(0, 2).map(function (t) { return t.id; });
+    if (top.indexOf(s.school.name) >= 0 && s.season.l <= 4) {
+      var opp = top.filter(function (n) { return n !== s.school.name; })[0];
       s.post = { type: "conf", game: collegeGame(s, opp, "Conference Title") };
       s.phase = "week";
-      s.queue.push({ k: "msg", title: "Title Game Bound", blocks: [{ t: "text", text: s.school.name + " is headed to the conference championship against " + opp + "." }] });
+      s.queue.push({ k: "msg", title: "Title Game Bound", blocks: [{ t: "text", text: s.school.name + " is headed to the " + conf + " championship against " + opp + "." }] });
     } else selection(s);
   }
-  function strongCollege(s, minPrestige) {
-    var played = s.schedule.map(function (g) { return g.opp; });
-    var pool = D.COLLEGES.filter(function (c) { return c.name !== s.school.name && c.prestige >= minPrestige && played.indexOf(c.name) < 0; });
-    if (!pool.length) pool = D.COLLEGES.filter(function (c) { return c.name !== s.school.name && c.prestige >= minPrestige; });
-    return pick(s, pool).name;
-  }
-  function teamRank(s) {
-    var p = college(s.school.name).prestige, g = s.season.w + s.season.l;
-    if (!g) return clamp(34 - p * 6, 3, 40);
-    var score = s.season.l * 7 + (5 - p) * 3 + (s.season.confChamp ? -4 : 0) - Math.max(0, s.season.w - 8) * 0.8;
-    return Math.max(1, Math.round(1 + score));
+  function teamRank(s) { L.ensure(s); return L.rankOf(s); }
+  /* A ranked opponent for the postseason, from a slice of the poll. */
+  function rankedOpp(s, from, to, beaten) {
+    var pool = L.rankings(s).slice(from, to).map(function (t) { return t.id; })
+      .filter(function (n) { return n !== s.school.name && (beaten || []).indexOf(n) < 0; });
+    return pool.length ? pick(s, pool) : L.rankings(s).filter(function (t) { return t.id !== s.school.name; })[0].id;
   }
   function selection(s) {
     var rank = teamRank(s);
     if (rank <= 12) {
       var rounds = ["Playoff First Round", "Playoff Quarterfinal", "Playoff Semifinal", "National Championship"];
       var idx = rank <= 4 ? 1 : 0;
-      s.post = { type: "playoff", rounds: rounds, idx: idx, game: collegeGame(s, strongCollege(s, 3), rounds[idx]) };
+      s.post = { type: "playoff", rounds: rounds, idx: idx, beaten: [], game: collegeGame(s, rankedOpp(s, 0, 12), rounds[idx]) };
       s.phase = "week";
       s.queue.push({ k: "msg", title: "Playoff Selection", blocks: [{ t: "big", text: "Ranked #" + rank }, { t: "text", text: idx ? "You earned a first round bye. Win three and you're national champions." : "You're in the playoff field. Win four and you're national champions." }] });
     } else if (s.season.w >= 6) {
       var bowl = pick(s, ["Sunshine Bowl", "Pioneer Bowl", "Liberty Lake Bowl", "Copper Canyon Bowl", "Harbor Bowl"]);
-      s.post = { type: "bowl", game: collegeGame(s, strongCollege(s, Math.max(1, college(s.school.name).prestige - 1)), bowl) };
+      s.post = { type: "bowl", game: collegeGame(s, rankedOpp(s, Math.max(12, rank - 8), Math.max(24, rank + 8)), bowl) };
       s.phase = "week";
-      s.queue.push({ k: "msg", title: "Bowl Bound", blocks: [{ t: "text", text: "You're going to the " + bowl + "." }] });
+      s.queue.push({ k: "msg", title: "Bowl Bound", blocks: [{ t: "text", text: "You're ranked #" + rank + " and going to the " + bowl + "." }] });
     } else endSeason(s);
   }
   function startNflPlayoffs(s) {
-    var w = s.season.w;
-    if (w >= 11 || (w === 10 && chance(s, 0.85)) || (w === 9 && chance(s, 0.4))) {
+    L.ensure(s);
+    var conf = nflTeam(s.teamUid).conf, field = L.seeds(s, conf).slice(0, 7).map(function (t) { return t.id; });
+    var seed = field.indexOf(s.teamUid) + 1;
+    if (seed) {
       var rounds = ["Wild Card", "Divisional Round", "Conference Title", "Retro Bowl"];
-      var idx = w >= 13 ? 1 : 0;
-      s.post = { type: "nfl", rounds: rounds, idx: idx, game: playoffOpp(s, rounds, idx, []), beaten: [] };
+      var idx = seed === 1 ? 1 : 0;
+      s.post = { type: "nfl", rounds: rounds, idx: idx, seed: seed, field: field, beaten: [] };
+      s.post.game = playoffOpp(s, rounds, idx, []);
       s.phase = "week";
-      s.queue.push({ k: "msg", title: "Playoffs!", blocks: [{ t: "text", text: idx ? "You clinched a first round bye. Three wins from a ring." : "You're in. Four wins from a ring." }] });
+      s.queue.push({ k: "msg", title: "Playoffs!", blocks: [{ t: "big", text: "No. " + seed + " seed" }, { t: "text", text: idx ? "You clinched a first round bye. Three wins from a ring." : "You're in. Four wins from a ring." }] });
     } else endSeason(s);
   }
   function playoffOpp(s, rounds, idx, beaten) {
-    var me = nflTeam(s.teamUid);
-    var pool = D.NFL.filter(function (t) {
-      if (t.uid === me.uid || beaten.indexOf(t.uid) >= 0) return false;
-      return idx === 3 ? t.conf !== me.conf : t.conf === me.conf;
-    });
-    pool.sort(function (a, b) { return (s.teams[b.uid].off + s.teams[b.uid].def) - (s.teams[a.uid].off + s.teams[a.uid].def); });
-    return nflGame(s, pick(s, pool.slice(0, 8)).uid, rounds[idx]);
+    L.ensure(s);
+    var conf = nflTeam(s.teamUid).conf, pool;
+    if (idx === 3) pool = L.seeds(s, 1 - conf).slice(0, 5).map(function (t) { return t.id; });
+    else {
+      var field = s.post && s.post.field || L.seeds(s, conf).slice(0, 7).map(function (t) { return t.id; });
+      var seed = field.indexOf(s.teamUid) + 1;
+      pool = idx === 0 && seed > 1 ? [field[8 - seed]] : field.slice();
+      pool = pool.filter(function (u) { return u !== s.teamUid && beaten.indexOf(u) < 0; });
+      if (!pool.length) pool = field.filter(function (u) { return u !== s.teamUid && beaten.indexOf(u) < 0; });
+    }
+    return nflGame(s, pick(s, pool), rounds[idx]);
   }
   function advancePostseason(s, won) {
     var p = s.post;
@@ -713,7 +720,7 @@
     }
     p.idx++;
     if (p.type === "nfl") { p.beaten.push(p.game.opp); p.game = playoffOpp(s, p.rounds, p.idx, p.beaten); }
-    else p.game = collegeGame(s, strongCollege(s, 4), p.rounds[p.idx]);
+    else { p.beaten = (p.beaten || []).concat(p.game.opp); p.game = collegeGame(s, rankedOpp(s, 0, 8, p.beaten), p.rounds[p.idx]); }
     s.phase = "week";
   }
 
@@ -1149,6 +1156,8 @@
     if (rows.length) s.queue.unshift({ k: "msg", title: "Sim Report", blocks: [{ t: "table", head: ["Game", "Opponent", "Result", "You"], rows: rows }] });
   }
   function byeWeek(s) {
+    L.ensure(s);
+    L.playWeek(s, null);
     s.energy = clamp(s.energy + 30, 0, 100);
     if (s.injury > 0) s.injury--;
     s.season.results.push([currentGame(s).label, "Bye week", "-", "-"]);
@@ -1172,15 +1181,17 @@
       var c = college(name);
       return { name: name, tla: c ? c.tla : "SCT", c1: c ? c.c1 : "#555555", c2: c ? c.c2 : "#ffffff", off: off, def: def, record: rec };
     }
+    L.ensure(s);
+    var table = L.records(s);
+    function record(id) { var t = table[id]; return t ? [t.w, t.l] : [0, 0]; }
+    cfg.mates = L.lineup(s);
     if (isCollege(s)) {
       cfg.my = side(s.school.name, me.off, me.def, [s.season.w, s.season.l]);
-      var played = Math.min(s.week, 12), ow = ri(s, 0, played);
-      cfg.opp = g ? side(g.opp, g.off, g.def, [ow, played - ow]) : side("Scout Team", me.off - 5, me.def - 5, [0, 0]);
+      cfg.opp = g ? side(g.opp, g.off, g.def, record(g.opp)) : side("Scout Team", me.off - 5, me.def - 5, [0, 0]);
     } else {
       cfg.my = { uid: s.teamUid, off: me.off, def: me.def, record: [s.season.w, s.season.l] };
       var opp = g ? g.opp : (s.teamUid + 1) % 32;
-      var pw = ri(s, 0, Math.min(s.week, 17));
-      cfg.opp = { uid: opp, off: g ? g.off : me.off - 4, def: g ? g.def : me.def - 4, record: [pw, Math.max(0, Math.min(s.week, 17) - pw)] };
+      cfg.opp = { uid: opp, off: g ? g.off : me.off - 4, def: g ? g.def : me.def - 4, record: record(opp) };
     }
     return cfg;
   }
@@ -1216,6 +1227,12 @@
   function act(s, id, payload) {
     migrate(s);
     var parts = String(id).split(":");
+    if (parts[0] === "lg") { // looking around the league changes nothing in the career
+      var value = parts.slice(2).join(":");
+      if (parts[1] === "open") { leagueAct(s, "team", parts[2]); leagueAct(s, "player", parts.slice(3).join(":")); }
+      else leagueAct(s, parts[1], value);
+      return null;
+    }
     if (parts[0] === "level") {
       var head = s.queue[0], popup = head && head.k === "levelup";
       if (parts[1] === "later") { if (popup) { s.queue.shift(); s.spHold = s.xl; } }
@@ -1354,7 +1371,7 @@
   function tabs(s) {
     if (!s.name || s.phase === "commit") return [];
     var t = [["career", "Career"], ["player", "Player"]];
-    if (s.season) t.push(["season", "Season"]);
+    if (s.season) t.push(["season", "Season"], ["league", "League"]);
     if (s.level === "college" && s.school) t.push(["draft", "Draft"]);
     t.push(["history", "History"]);
     return t;
@@ -1364,6 +1381,7 @@
     migrate(s);
     if (tab === "player") return playerView(s);
     if (tab === "season") return seasonView(s);
+    if (tab === "league") return leagueView(s);
     if (tab === "draft") return draftView(s);
     if (tab === "history") return historyView(s);
     var q = s.queue[0];
@@ -1603,6 +1621,13 @@
     return [btn("opt:difficulty", "Difficulty: " + DIFFICULTY[s.opts.difficulty]), btn("opt:length", "Quarter: " + LENGTHS[s.opts.length])];
   }
 
+  function rankTag(s, id) {
+    if (!isCollege(s) || !s.season || !(s.season.w + s.season.l)) return "";
+    L.ensure(s);
+    var r = L.rankOf(s, id);
+    return r <= 25 ? " #" + r : "";
+  }
+  function recordText(s, id) { L.ensure(s); var t = L.records(s)[id]; return t ? t.w + "-" + t.l + (t.t ? "-" + t.t : "") : ""; }
   function gamedayView(s, v) {
     var g = currentGame(s), b = v.blocks, st = status(s);
     if (g.bye) { v.title = "Bye Week"; b.push({ t: "text", text: "No game. Heal up." }); v.actions.push(btn("bye", "Continue", { primary: true })); return; }
@@ -1610,8 +1635,8 @@
     var me = myStrength(s);
     b.push({ t: "big", text: (g.home ? "vs " : "at ") + oppName(g) });
     b.push({ t: "table", head: ["Team", "Record", "Off", "Def"], rows: [
-      [myTeamName(s) + (isCollege(s) && teamRank(s) <= 25 && s.season.w + s.season.l ? " #" + teamRank(s) : ""), s.season.w + "-" + s.season.l, String(me.off), String(me.def)],
-      [oppName(g), "", String(g.off), String(g.def)]] });
+      [myTeamName(s) + rankTag(s, L.myId(s)), s.season.w + "-" + s.season.l, String(me.off), String(me.def)],
+      [oppName(g) + rankTag(s, g.opp), recordText(s, g.opp), String(g.off), String(g.def)]] });
     if (st === "starter") {
       b.push({ t: "text", text: "You're starting. Play the game yourself or sim it." });
       b.push({ t: "options", items: optionButtons(s) });
@@ -1664,6 +1689,110 @@
       b.push({ t: "table", head: ["Game", "Opponent"], rows: s.schedule.slice(s.week).map(function (g) { return [g.label, g.bye ? "Bye week" : (g.home ? "vs " : "at ") + oppName(g)]; }) });
     }
     return { title: s.calYear + " Season", blocks: b, actions: [] };
+  }
+
+  /* ---------- the rest of the league ---------- */
+  function lg(s) {
+    if (!s.lg || s.lg.level !== s.level) s.lg = { level: s.level, page: "standings", group: null, team: null, player: null, cat: "pass" };
+    return s.lg;
+  }
+  function leagueAct(s, what, value) {
+    var v = lg(s);
+    if (what === "page") { v.page = value; v.player = null; if (value === "teams") v.team = null; }
+    else if (what === "group") v.group = value;
+    else if (what === "cat") v.cat = value;
+    else if (what === "team") { v.page = "teams"; v.team = value; v.player = null; }
+    else if (what === "player") v.player = value === "" ? null : value;
+  }
+  function chips(prefix, list, current) {
+    return { t: "options", items: list.map(function (c) { return btn(prefix + c[0], c[1], { on: String(c[0]) === String(current) }); }) };
+  }
+  function teamFromKey(s, key) { return isCollege(s) ? key : Number(key); }
+  function recText(t) { return t.w + "-" + t.l + (t.t ? "-" + t.t : ""); }
+  function leagueView(s) {
+    L.ensure(s);
+    var v = lg(s), b = [chips("lg:page:", [["standings", "Standings"], ["leaders", "Leaders"], ["teams", "Teams"]], v.page)];
+    if (v.page === "leaders") leadersPage(s, v, b);
+    else if (v.page === "teams") teamsPage(s, v, b);
+    else standingsPage(s, v, b);
+    return { title: (isCollege(s) ? "College " : "NFL ") + s.calYear, blocks: b, actions: [] };
+  }
+  function standingsPage(s, v, b) {
+    var mine = L.myId(s), table = L.records(s);
+    function rows(list, cells) {
+      return { rows: list.map(cells), act: list.map(function (t) { return "lg:team:" + t.id; }), hi: list.map(function (t) { return t.id; }).indexOf(mine) };
+    }
+    function grid(head, list, cells) { var r = rows(list, cells); return { t: "table", head: head, rows: r.rows, act: r.act, hi: r.hi }; }
+    var options = isCollege(s) ? [["top", "Top 25"]].concat(L.groups(s).map(function (g) { return [g, g]; })) : [["div", "Divisions"], ["AFC", "AFC seeds"], ["NFC", "NFC seeds"]];
+    var group = options.some(function (o) { return o[0] === v.group; }) ? v.group : options[0][0];
+    b.push(chips("lg:group:", options, group));
+    if (group === "top") {
+      var poll = L.rankings(s), top = poll.slice(0, 25), at = poll.map(function (t) { return t.id; }).indexOf(mine);
+      var list = at >= 25 ? top.concat(poll[at]) : top;
+      b.push(grid(["Rank", "Team", "W-L", "Conf"], list, function (t) { return [String(poll.indexOf(t) + 1), t.id, recText(t), L.groupOf(s, t.id)]; }));
+    } else if (group === "div") {
+      var my = L.groupOf(s, mine);
+      L.groups(s).sort(function (a, c) { return a === my ? -1 : c === my ? 1 : a < c ? -1 : 1; }).forEach(function (name) {
+        b.push({ t: "heading", text: name });
+        b.push(grid(["Team", "W", "L", "T", "PF", "PA"], L.groupTable(s, name, table), function (t) { return [L.teamName(s, t.id), String(t.w), String(t.l), String(t.t), String(t.pf), String(t.pa)]; }));
+      });
+    } else if (!isCollege(s)) {
+      var seeds = L.seeds(s, L.CONFERENCES.indexOf(group));
+      b.push(grid(["Seed", "Team", "W-L", "Division"], seeds, function (t) { var i = seeds.indexOf(t); return [(i + 1) + (i < 7 ? " *" : ""), L.teamName(s, t.id), recText(t), L.groupOf(s, t.id)]; }));
+      b.push({ t: "text", text: "* In the playoffs if the season ended today." });
+    } else {
+      b.push(grid(["Team", "Conf", "Overall", "Rank"], L.groupTable(s, group, table), function (t) { var r = L.rankOf(s, t.id); return [t.id, t.cw + "-" + t.cl, recText(t), r <= 25 ? "#" + r : "-"]; }));
+    }
+    b.push({ t: "text", text: "Tap a team to see its roster." });
+  }
+  function leadersPage(s, v, b) {
+    var cat = L.CATEGORIES.filter(function (c) { return c[0] === v.cat; })[0] || L.CATEGORIES[0];
+    b.push(chips("lg:cat:", L.CATEGORIES.map(function (c) { return [c[0], c[1]]; }), cat[0]));
+    var all = L.leaders(s, cat);
+    if (!all.length) { b.push({ t: "text", text: "No games played yet this season." }); return; }
+    var show = all.slice(0, 15), mineAt = all.map(function (x) { return !!x.p.me; }).indexOf(true);
+    if (mineAt >= 15) show.push(all[mineAt]);
+    var extra = cat[3];
+    b.push({ t: "table", head: ["#", "Player", "Team", L.STAT_NAMES[cat[2]]].concat(extra.map(function (k) { return L.STAT_NAMES[k]; })),
+      rows: show.map(function (x) { return [String(all.indexOf(x) + 1), x.p.name + " (" + x.p.pos + ")", L.teamName(s, x.id), String(x.st[cat[2]])].concat(extra.map(function (k) { return String(x.st[k]); })); }),
+      act: show.map(function (x) { return "lg:open:" + x.id + ":" + x.p.key; }),
+      hi: show.map(function (x) { return !!x.p.me; }).indexOf(true) });
+  }
+  function teamsPage(s, v, b) {
+    if (v.team === null) {
+      var mine = L.myId(s);
+      b.push(chips("lg:team:", [[mine, "My team: " + L.teamName(s, mine)]], null));
+      L.groups(s).forEach(function (name) {
+        b.push({ t: "heading", text: name });
+        b.push(chips("lg:team:", L.teamIds(s).filter(function (id) { return L.groupOf(s, id) === name; }).map(function (id) { return [id, L.teamName(s, id)]; }), null));
+      });
+      return;
+    }
+    var id = teamFromKey(s, v.team), roster = L.roster(s, id);
+    var man = v.player && roster.filter(function (p) { return p.key === v.player; })[0];
+    if (man) return playerPage(s, id, man, b);
+    var st = L.strength(s, id), t = L.records(s)[id];
+    b.push({ t: "options", items: [btn("lg:page:teams", "All teams")] });
+    b.push({ t: "big", text: L.teamName(s, id) + rankTag(s, id) });
+    b.push({ t: "kv", rows: [["Record", recText(t)], [isCollege(s) ? "Conference" : "Division", L.groupOf(s, id)], ["Offense / Defense", st.off + " / " + st.def]] });
+    b.push({ t: "table", head: ["Pos", "Name", isCollege(s) ? "Yr" : "Age", "Ovr", "Stars"],
+      rows: roster.map(function (p) { return [p.pos, p.name + (p.me ? " (you)" : "") + (p.breakout ? " ^" : ""), isCollege(s) ? (YEAR_NAMES[Math.min(p.year, 4)] || "").slice(0, 2) : String(p.age), String(p.ovr), starText(p.ovr)]; }),
+      act: roster.map(function (p) { return "lg:player:" + p.key; }),
+      hi: roster.map(function (p) { return !!p.me; }).indexOf(true) });
+    b.push({ t: "text", text: "Tap a player for ratings and stats. ^ marks a breakout this offseason." });
+  }
+  function playerPage(s, id, p, b) {
+    b.push({ t: "options", items: [btn("lg:player:", "Back to " + L.teamName(s, id))] });
+    b.push({ t: "big", text: p.name });
+    b.push({ t: "text", text: p.pos + " | " + L.teamName(s, id) + " | " + (isCollege(s) ? YEAR_NAMES[Math.min(p.year, 4)] || "" : "Age " + p.age) + (p.breakout ? " | Breakout season" : "") });
+    b.push({ t: "rating", ovr: p.ovr, stars: starRating(p.ovr) });
+    b.push({ t: "attrs", nokey: true, rows: L.KITS[p.pos].map(function (a) { return [L.LABELS[a[0]], p.rb[a[0]], p.rb[a[0]], a[2]]; }) });
+    var line = (L.seasonStats(s)[id] || []).filter(function (x) { return x.p.key === p.key; })[0];
+    if (line && line.st.g) {
+      var rows = Object.keys(L.STAT_NAMES).filter(function (k) { return line.st[k]; }).map(function (k) { return [L.STAT_NAMES[k], String(line.st[k])]; });
+      b.push({ t: "heading", text: "This season" });
+      b.push({ t: "kv", rows: [["Games", String(line.st.g)]].concat(rows) });
+    }
   }
 
   function draftView(s) {

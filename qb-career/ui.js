@@ -96,7 +96,7 @@
       state = JSON.parse(snapshot);
       notice = "Something went wrong with that step. Nothing was changed.";
     }
-    tab = "career";
+    if (String(id).indexOf("lg:") !== 0) tab = "career"; // browsing the league stays on its tab
     render();
     body.scrollTop = 0;
   }
@@ -218,7 +218,7 @@
         row.appendChild(el("span", "qbc-bar-value", r[1] + "/" + r[3]));
         d.appendChild(row);
       });
-      d.appendChild(el("div", "qbc-key", "Yellow: now. Outlined: your potential."));
+      if (!b.nokey) d.appendChild(el("div", "qbc-key", "Yellow: now. Outlined: your potential."));
       return d;
     },
     xp: function (b) {
@@ -258,6 +258,11 @@
       b.rows.forEach(function (r, i) {
         var row = el("tr", i === b.hi ? "hi" : "");
         r.forEach(function (c) { row.appendChild(el("td", "", c)); });
+        if (b.act) { // a row that opens something
+          row.className += " tap";
+          row.dataset.action = b.act[i];
+          row.onclick = function () { send({ id: b.act[i] }); };
+        }
         t.appendChild(row);
       });
       wrap.appendChild(t);
@@ -266,7 +271,7 @@
     choices: function (b) { var d = el("div", "qbc-choices"); b.items.forEach(function (i) { d.appendChild(choice(i)); }); return d; },
     options: function (b) {
       var d = el("div", "qbc-row");
-      b.items.forEach(function (i) { var x = button(i.label, "qbc-btn small", function () { send(i); }); x.dataset.action = i.id; d.appendChild(x); });
+      b.items.forEach(function (i) { var x = button(i.label, "qbc-btn small" + (i.on ? " primary" : ""), function () { send(i); }); x.dataset.action = i.id; d.appendChild(x); });
       return d;
     },
     cards: function (b) {

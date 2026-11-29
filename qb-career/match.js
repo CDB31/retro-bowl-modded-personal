@@ -223,12 +223,20 @@
 
   function buildRoster(c, cfg) {
     var talent = to10(cfg.my.off), dtalent = to10(cfg.my.def);
-    var list = window._4j(), qbMap = null;
+    var list = window._4j(), qbMap = null, used = {};
     ROSTER.forEach(function (pos) {
       var t = pos >= 6 && pos <= 9 ? dtalent : talent;
       var p = window._zH(c, c, pos, 22, clamp(t - 1, 1, 10), clamp(t, 1, 10));
       window._Yi(p, "condition", 100);
       window._Yi(p, "attitude", 80);
+      /* teammates come from the career's roster, with their names and ratings */
+      var mate = cfg.mates && cfg.mates[pos] && cfg.mates[pos][used[pos] = (used[pos] || 0)];
+      if (mate) {
+        used[pos]++;
+        setAll(p, { fname: mate.first, lname: mate.last, age: mate.age, randnum: lookNumber(mate.first + mate.last),
+          skill: mate.skill, max_skill: mate.skill, strength: mate.strength, max_strength: mate.strength,
+          speed: mate.speed, max_speed: mate.speed, stamina: mate.stamina, max_stamina: mate.stamina });
+      }
       window._8j(list, p);
       if (pos === QB) qbMap = p;
     });

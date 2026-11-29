@@ -1,0 +1,436 @@
+/* The rest of the league: every team's roster, weekly results, standings, rankings and
+   stat leaders. No DOM and no game-engine calls, so it also runs in Node.
+
+   Only the scores (and your own passing lines) are saved. Rosters and everyone else's
+   statistics are worked out from the career's seed, so they stay the same each time. */
+(function (root) {
+  "use strict";
+  var D = root.QBData || (typeof require === "function" ? require("./data.js") : null);
+
+  var LABELS = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina", pow: "Strength", iq: "Football IQ",
+    cat: "Catching", blk: "Blocking", tck: "Tackling", cov: "Coverage", kac: "Kick Accuracy", leg: "Leg Strength" };
+  /* Rating attributes by position: [attribute, weight in the overall, pips]. */
+  var KITS = {
+    QB: [["skill", 0.28, 10], ["str", 0.22, 10], ["iq", 0.18, 10], ["spd", 0.12, 7], ["sta", 0.1, 10], ["pow", 0.1, 10]],
+    RB: [["spd", 0.35, 10], ["pow", 0.3, 10], ["cat", 0.2, 10], ["sta", 0.15, 10]],
+    WR: [["cat", 0.4, 10], ["spd", 0.4, 10], ["pow", 0.1, 10], ["sta", 0.1, 10]],
+    TE: [["cat", 0.35, 10], ["pow", 0.3, 10], ["blk", 0.2, 10], ["spd", 0.15, 10]],
+    OL: [["blk", 0.55, 10], ["pow", 0.3, 10], ["sta", 0.15, 10]],
+    DL: [["pow", 0.4, 10], ["tck", 0.35, 10], ["spd", 0.15, 10], ["sta", 0.1, 10]],
+    LB: [["tck", 0.45, 10], ["pow", 0.25, 10], ["spd", 0.2, 10], ["sta", 0.1, 10]],
+    CB: [["cov", 0.5, 10], ["spd", 0.35, 10], ["tck", 0.1, 10], ["sta", 0.05, 10]],
+    S: [["cov", 0.35, 10], ["tck", 0.35, 10], ["spd", 0.2, 10], ["pow", 0.1, 10]],
+    K: [["kac", 0.65, 10], ["leg", 0.35, 10]]
+  };
+  var DEPTH = [["QB", 2], ["RB", 2], ["WR", 4], ["TE", 1], ["OL", 5], ["DL", 4], ["LB", 3], ["CB", 3], ["S", 2], ["K", 1]];
+  var DEFENSE = { DL: 1, LB: 1, CB: 1, S: 1 };
+  var DIVISIONS = ["East", "West", "North", "South"];
+  var CONFERENCES = ["AFC", "NFC"];
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* A repeatable random stream for any piece of text. */
+  function stream(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return function () {
+      h = (h + 0x6d2b79f5) | 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function between(r, a, b) { return a + Math.floor(r() * (b - a + 1)); }
+  function bell(r) { return (r() + r() + r() + r() - 2) * 1.73; }
+  function shuffled(r, list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function seed(s) {
+    if (s.lseed === undefined) s.lseed = Math.abs((s.rs | 0) ^ 0x5a17) % 1000000007;
+    return s.lseed;
+  }
+
+  /* ---------- teams ---------- */
+  function isCollege(s) { return s.level === "college"; }
+  function college(name) { return D.COLLEGES.filter(function (c) { return c.name === name; })[0]; }
+  /* College teams are known by name, NFL teams by their uniform number. */
+  function teamIds(s) { return isCollege(s) ? D.COLLEGES.map(function (c) { return c.name; }) : D.NFL.map(function (t) { return t.uid; }); }
+  function teamName(s, id) { return isCollege(s) ? id : D.NFL[id].name; }
+  function myId(s) { return isCollege(s) ? s.school.name : s.teamUid; }
+  function groupOf(s, id) { return isCollege(s) ? college(id).conf : CONFERENCES[D.NFL[id].conf] + " " + DIVISIONS[D.NFL[id].div]; }
+  function groups(s) {
+    var out = [];
+    teamIds(s).forEach(function (id) { var g = groupOf(s, id); if (out.indexOf(g) < 0) out.push(g); });
+    return out;
+  }
+  function strength(s, id) {
+    if (isCollege(s)) {
+      if (s.school && id === s.school.name) return { off: s.school.off, def: s.school.def };
+      var r = stream(seed(s) + "|team|" + id + "|" + s.calYear), base = 50 + college(id).prestige * 8;
+      return { off: base + between(r, -5, 5), def: base + between(r, -5, 5) };
+    }
+    var t = s.teams ? s.teams[id] : D.NFL[id];
+    return { off: Math.round(58 + t.off * 3.5), def: Math.round(58 + t.def * 3.5) };
+  }
+
+  /* ---------- rosters ---------- */
+  function overall(kit, rb) { return kit.reduce(function (n, a) { return n + a[1] * rb[a[0]] / a[2]; }, 0) * 99; }
+  /* Pips for a position that add up to (about) the wanted overall. */
+  function pipsFor(pos, target, r) {
+    var kit = KITS[pos], rb = {};
+    kit.forEach(function (a) { rb[a[0]] = clamp(Math.round(target / 99 * a[2] + (r() - 0.5) * 3), 1, a[2]); });
+    for (var guard = 0; guard < 80; guard++) {
+      var diff = target - overall(kit, rb), up = diff > 0;
+      var open = kit.filter(function (a) { return (up ? rb[a[0]] < a[2] : rb[a[0]] > 1) && a[1] * 99 / a[2] < 2 * Math.abs(diff); });
+      if (!open.length) break;
+      rb[open[Math.floor(r() * open.length)][0]] += up ? 1 : -1;
+    }
+    return rb;
+  }
+  function finishPlayer(p, target, key) {
+    p.rb = pipsFor(p.pos, clamp(target, 30, 99), stream(key + "|pips"));
+    p.ovr = Math.round(overall(KITS[p.pos], p.rb));
+    return p;
+  }
+  /* Who holds one roster spot this year, and how good he is. */
+  function slotPlayer(s, id, pos, slot, starters) {
+    var key = seed(s) + "|" + s.level + "|" + id + "|" + pos + slot, r0 = stream(key), year = s.calYear;
+    var start, number, length;
+    if (isCollege(s)) {
+      var offset = between(r0, 0, 3), since = year - 2000 - offset;
+      number = Math.floor(since / 4); start = year - ((since % 4) + 4) % 4; length = 4;
+    } else {
+      start = 2000 - between(r0, 0, 7); number = 0;
+      for (;;) {
+        length = between(stream(key + "|len" + number), 3, 12);
+        if (start + length > year) break;
+        start += length; number++;
+      }
+    }
+    var who = key + "|" + number, r = stream(who), n = year - start;
+    var name = D.FIRST_NAMES[between(r, 0, D.FIRST_NAMES.length - 1)] + " " + D.LAST_NAMES[between(r, 0, D.LAST_NAMES.length - 1)];
+    var startAge = isCollege(s) ? 18 : between(r, 21, 23), age = startAge + n;
+    var talent = bell(r) * 4.5, curve;
+    if (isCollege(s)) curve = [-5, -2, 1, 3][Math.min(n, 3)];
+    else curve = age <= 23 ? -4 : age <= 25 ? -1 : age <= 30 ? 2 : age <= 32 ? 0 : -(age - 32) * 2;
+    /* Breakouts: some players take a big leap in one offseason and keep it. */
+    var jump = 0, broke = false;
+    for (var y = 1; y <= n; y++) {
+      var b = stream(who + "|break" + y);
+      if (!jump && startAge + y <= 27 && b() < 0.07) { jump = between(b, 7, 12); broke = y === n; }
+    }
+    var side = DEFENSE[pos] ? "def" : "off";
+    var target = strength(s, id)[side] + (slot < starters ? 2 : -7) + talent + curve + jump;
+    return finishPlayer({ key: who, name: name, pos: pos, age: age, year: isCollege(s) ? Math.min(n + 1, 4) : n + 1, breakout: broke }, Math.round(target), who + "|" + year);
+  }
+  var STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1 };
+  var cache = {}, cacheTag = "";
+  function roster(s, id) {
+    var mine = id === myId(s), st = strength(s, id);
+    var tag = [seed(s), s.level, s.calYear].join("|");
+    if (tag !== cacheTag) { cache = {}; cacheTag = tag; }
+    var key = [id, st.off, st.def].join("|"), list = cache[key];
+    if (!list) {
+      list = [];
+      DEPTH.forEach(function (d) {
+        var men = [];
+        for (var i = 0; i < d[1]; i++) men.push(slotPlayer(s, id, d[0], i, STARTERS[d[0]]));
+        men.sort(function (a, b) { return b.ovr - a.ovr; });
+        list = list.concat(men);
+      });
+      cache[key] = list;
+    }
+    if (!isCollege(s) && !mine && s.teams) { // the starting quarterbacks the career already knows
+      var t = s.teams[id];
+      var qb = finishPlayer({ key: "qb|" + id + "|" + t.qb, name: t.qb, pos: "QB", age: t.qbAge, year: Math.max(1, t.qbAge - 21), breakout: false }, t.qbOvr, "qb|" + t.qb + t.qbOvr);
+      list = [qb].concat(list.filter(function (p, i) { return i !== 0; }));
+    }
+    if (mine) { // your own quarterback room
+      var room = [{ key: "me", me: true, name: s.name.first + " " + s.name.last, pos: "QB", age: s.age, year: s.year, rb: s.rb, ovr: Math.round(overall(KITS.QB, s.rb)) }];
+      [s.rival, s.third].forEach(function (q, i) {
+        if (!q) return;
+        room.push(finishPlayer({ key: i ? "third" : "rival", name: q.name, pos: "QB", age: isCollege(s) ? 17 + (q.yr || 1) : 24 + (i ? 0 : 3), year: q.yr || 1 }, Math.round(q.ovr), "room|" + q.name + Math.round(q.ovr)));
+      });
+      var depth = s.starter ? room : [room[1], room[0]].concat(room.slice(2));
+      list = depth.filter(Boolean).concat(list.filter(function (p) { return p.pos !== "QB"; }));
+    }
+    return list;
+  }
+
+  /* ---------- the season ---------- */
+  function fresh(s) {
+    seed(s);
+    s.league = { year: s.calYear, level: s.level, weeks: [], qb: [] };
+  }
+  /* Careers saved before the league existed: replay the weeks already played. */
+  function ensure(s) {
+    if (!s.season || (isCollege(s) ? !s.school : s.teamUid === undefined)) return null;
+    if (s.league && s.league.year === s.calYear && s.league.level === s.level) return s.league;
+    fresh(s);
+    var done = Math.min(s.week || 0, (s.schedule || []).length);
+    if (s.post || s.season.done) done = (s.schedule || []).length;
+    for (var w = 0; w < done; w++) {
+      var line = s.season.results[w], m = line && /^[WLT] (\d+)-(\d+)/.exec(line[2]);
+      playWeek(s, m ? { game: s.schedule[w], my: Number(m[1]), their: Number(m[2]), qb: null } : null);
+    }
+    return s.league;
+  }
+
+  function records(s) {
+    var table = {};
+    teamIds(s).forEach(function (id) { table[id] = { id: id, w: 0, l: 0, t: 0, pf: 0, pa: 0, cw: 0, cl: 0, played: {}, beat: [] }; });
+    var weeks = s.league ? s.league.weeks : [];
+    weeks.forEach(function (games) {
+      games.forEach(function (g) {
+        [[g[0], g[1], g[2], g[3]], [g[1], g[0], g[3], g[2]]].forEach(function (v) {
+          var me = table[v[0]], them = table[v[1]];
+          if (!me || !them) return;
+          me.pf += v[2]; me.pa += v[3];
+          var conf = isCollege(s) ? college(v[0]).conf === college(v[1]).conf : groupOf(s, v[0]) === groupOf(s, v[1]);
+          if (v[2] > v[3]) { me.w++; me.beat.push(v[1]); if (conf) me.cw++; }
+          else if (v[2] < v[3]) { me.l++; if (conf) me.cl++; }
+          else me.t++;
+          me.played[v[1]] = (me.played[v[1]] || 0) + 1;
+        });
+      });
+    });
+    return table;
+  }
+
+  /* The week (counted from 0) each NFL team sits out: weeks 5-12, four at a time, never
+     in a week it is due to play you. */
+  function byeWeeks(s) {
+    var me = myId(s), busy = {}, mine = -1;
+    (s.schedule || []).forEach(function (g, w) {
+      if (g.bye) mine = w; else (busy[g.opp] = busy[g.opp] || {})[w] = true;
+    });
+    var r = stream(seed(s) + "|byes|" + s.calYear), others = teamIds(s).filter(function (id) { return id !== me; });
+    for (var attempt = 0; ; attempt++) {
+      var room = {}, out = {};
+      for (var w = 4; w <= 11; w++) room[w] = w === mine ? 3 : 4;
+      var order = shuffled(r, others).sort(function (a, b) { return Object.keys(busy[b] || {}).length - Object.keys(busy[a] || {}).length; });
+      var ok = order.every(function (id) {
+        var open = Object.keys(room).filter(function (w) { return room[w] > 0 && !(busy[id] && busy[id][w]); });
+        if (!open.length) return false;
+        var pickWeek = open[Math.floor(r() * open.length)];
+        room[pickWeek]--; out[id] = Number(pickWeek);
+        return true;
+      });
+      if (ok || attempt > 50) return out;
+    }
+  }
+
+  /* Who plays whom among the teams not already taken this week. */
+  function pairings(s, week, table, taken, r) {
+    var ids = teamIds(s).filter(function (id) { return !taken[id]; });
+    ids = shuffled(r, ids);
+    if (!isCollege(s)) {
+      var byes = byeWeeks(s);
+      ids = ids.filter(function (id) { return byes[id] !== week; });
+      ids.sort(function (a, b) { return (table[a].w + table[a].l + table[a].t) - (table[b].w + table[b].l + table[b].t); });
+    }
+    var inGroup = isCollege(s) ? week >= 3 : week >= 11;
+    if (inGroup) ids.sort(function (a, b) { var x = groupOf(s, a), y = groupOf(s, b); return x < y ? -1 : x > y ? 1 : 0; });
+    var games = [];
+    while (ids.length > 1) {
+      var a = ids.shift(), at = 0;
+      for (var i = 0; i < ids.length; i++) if (!table[a].played[ids[i]]) { at = i; break; }
+      var b = ids.splice(at, 1)[0];
+      games.push(r() < 0.5 ? [a, b] : [b, a]);
+    }
+    return games;
+  }
+
+  /* mine: { game, my, their, qb, other } for your game, or null on a bye. */
+  function playWeek(s, mine) {
+    var lg = s.league;
+    if (!lg || lg.year !== s.calYear || lg.level !== s.level) { fresh(s); lg = s.league; }
+    var week = lg.weeks.length, table = records(s), me = myId(s), r = stream(seed(s) + "|week|" + lg.year + "|" + week);
+    var taken = {}, games = [], line = null;
+    taken[me] = true;
+    if (mine) {
+      var opp = mine.game.opp, home = mine.game.home;
+      taken[opp] = true;
+      games.push(home ? [me, opp, mine.my, mine.their] : [opp, me, mine.their, mine.my]);
+      if (mine.qb || mine.other) line = [pack(mine.qb), pack(mine.other)];
+    }
+    pairings(s, week, table, taken, r).forEach(function (g) {
+      var h = strength(s, g[0]), a = strength(s, g[1]);
+      var hs = score(r, h.off - a.def, 1.5), as = score(r, a.off - h.def, -1.5);
+      if (hs === as) { if (r() < 0.5) hs += 3; else as += 3; }
+      games.push([g[0], g[1], hs, as]);
+    });
+    lg.weeks.push(games);
+    lg.qb.push(line);
+  }
+  function score(r, edge, home) { return clamp(Math.round(23.5 + edge * 0.6 + home + bell(r) * 8.5), 0, 63); }
+  var QB_KEYS = ["att", "cmp", "yds", "td", "int", "ratt", "ryds", "rtd"];
+  function pack(q) { return q ? QB_KEYS.map(function (k) { return q[k] || 0; }) : null; }
+
+  /* ---------- standings ---------- */
+  function pct(t) { var n = t.w + t.l + t.t; return n ? (t.w + t.t / 2) / n : 0; }
+  function byRecord(a, b) { return pct(b) - pct(a) || b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa); }
+  function groupTable(s, group, table) {
+    table = table || records(s);
+    var list = teamIds(s).filter(function (id) { return groupOf(s, id) === group; }).map(function (id) { return table[id]; });
+    if (isCollege(s)) list.sort(function (a, b) { return (b.cw - b.cl) - (a.cw - a.cl) || byRecord(a, b); });
+    else list.sort(byRecord);
+    return list;
+  }
+  /* Poll order: record first, with credit for strong programs and good wins. */
+  function rankings(s) {
+    var table = records(s), power = {};
+    teamIds(s).forEach(function (id) { var st = strength(s, id); power[id] = (st.off + st.def) / 2; });
+    return teamIds(s).map(function (id) {
+      var t = table[id];
+      var wins = t.beat.reduce(function (n, o) { return n + Math.max(0, power[o] - 66) * 0.12; }, 0);
+      t.score = t.w * 8 - t.l * 10 + power[id] * 0.75 + wins + (id === myId(s) && s.season && s.season.confChamp ? 8 : 0);
+      return t;
+    }).sort(function (a, b) { return b.score - a.score; });
+  }
+  function rankOf(s, id) {
+    var list = rankings(s);
+    for (var i = 0; i < list.length; i++) if (list[i].id === (id === undefined ? myId(s) : id)) return i + 1;
+    return list.length;
+  }
+  /* NFL seeding for one conference: division winners first, then the best of the rest. */
+  function seeds(s, conf) {
+    var table = records(s), winners = [], rest = [];
+    DIVISIONS.forEach(function (d) {
+      var list = groupTable(s, CONFERENCES[conf] + " " + d, table);
+      winners.push(list[0]); rest = rest.concat(list.slice(1));
+    });
+    return winners.sort(byRecord).concat(rest.sort(byRecord));
+  }
+
+  /* ---------- statistics ---------- */
+  /* Splits a total between players in proportion to their ratings. */
+  function split(r, total, men) {
+    var share = men.map(function (p, i) { return Math.max(0.05, (p.ovr - 35) * (0.5 + r()) / (1 + i * 0.45)); });
+    var sum = share.reduce(function (a, b) { return a + b; }, 0), left = total;
+    return share.map(function (v, i) { var n = i === share.length - 1 ? left : Math.round(total * v / sum); n = Math.min(n, left); left -= n; return n; });
+  }
+  /* One at a time, to whoever the weighted draw picks: for touchdowns, sacks and the like. */
+  function deal(r, count, men, weight, give) {
+    var total = men.reduce(function (n, p, i) { return n + weight(p, i); }, 0);
+    for (var c = 0; c < count; c++) {
+      var x = r() * total;
+      for (var i = 0; i < men.length; i++) { x -= weight(men[i], i); if (x <= 0) { give(men[i]); break; } }
+    }
+  }
+  function blank() { return { g: 0, att: 0, cmp: 0, yds: 0, td: 0, int: 0, ryds: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, tkl: 0, sck: 0, picks: 0, fg: 0 }; }
+  /* Season totals for every player in the league, keyed by team. */
+  function seasonStats(s) {
+    var lg = ensure(s);
+    var out = {};
+    if (!lg) return out;
+    var rosters = {};
+    function squad(id) {
+      if (!rosters[id]) rosters[id] = roster(s, id).map(function (p) { return { p: p, id: id, st: blank() }; });
+      return rosters[id];
+    }
+    lg.weeks.forEach(function (games, w) {
+      games.forEach(function (g) {
+        teamGame(s, squad, lg, w, g[0], g[1], g[2], g[3]);
+        teamGame(s, squad, lg, w, g[1], g[0], g[3], g[2]);
+      });
+    });
+    teamIds(s).forEach(function (id) { out[id] = squad(id); });
+    return out;
+  }
+  function teamGame(s, squad, lg, w, id, oppId, points, against) {
+    var r = stream(seed(s) + "|stats|" + lg.year + "|" + w + "|" + id);
+    var list = squad(id), me = strength(s, id), them = strength(s, oppId);
+    function at(pos, n) { return list.filter(function (x) { return x.p.pos === pos; }).slice(0, n); }
+    var tds = Math.max(0, Math.round(points / 7.4 + (r() - 0.5)));
+    var passTd = 0, i;
+    for (i = 0; i < tds; i++) if (r() < 0.62) passTd++;
+    var runTd = tds - passTd;
+    var passYds = clamp(Math.round(215 + (me.off - them.def) * 3 + (points - 23) * 3.5 + bell(r) * 45), 60, 480);
+    var passers = at("QB", 3), mineLine = id === myId(s) ? lg.qb[w] : null;
+    var rushers = at("RB", 2);
+    if (mineLine) {
+      /* Your game: use the lines you and the other quarterback actually put up. */
+      passYds = 0; passTd = 0; var qbRunTd = 0;
+      list.forEach(function (x) {
+        var q = x.p.key === "me" ? mineLine[0] : x.p.key === "rival" ? mineLine[1] : null;
+        if (!q) return;
+        var st = x.st;
+        st.g++; st.att += q[0]; st.cmp += q[1]; st.yds += q[2]; st.td += q[3]; st.int += q[4]; st.ryds += q[6]; st.rtd += q[7];
+        passYds += q[2]; passTd += q[3]; qbRunTd += q[7];
+      });
+      runTd = Math.max(0, tds - passTd - qbRunTd);
+    } else if (passers[0]) {
+      var q = passers[0], st = q.st, att = between(r, 25, 40);
+      st.g++; st.att += att; st.cmp += Math.round(att * clamp(0.62 + (q.p.ovr - 75) * 0.004 + bell(r) * 0.05, 0.4, 0.82));
+      st.yds += passYds; st.td += passTd;
+      var picks = 0; for (i = 0; i < 3; i++) if (r() < clamp(0.27 - (q.p.ovr - 75) * 0.006, 0.08, 0.45)) picks++;
+      st.int += picks;
+      var runner = q.p.rb.spd >= 5;
+      st.ryds += Math.max(-8, Math.round((runner ? (q.p.rb.spd - 3) * 14 : 6) + bell(r) * 12));
+      if (runTd && runner && r() < 0.3) { runTd--; st.rtd++; }
+    }
+    var ground = clamp(Math.round(100 + (me.off - them.def) * 2 + (points - 23) * 1.5 + bell(r) * 30), 25, 280);
+    split(r, ground, rushers.map(function (x) { return x.p; })).forEach(function (n, k) { rushers[k].st.g++; rushers[k].st.ryds += n; });
+    deal(r, runTd, rushers, function (x, k) { return k ? 1 : 3; }, function (x) { x.st.rtd++; });
+    var targets = at("WR", 3).concat(at("TE", 1)).concat(rushers.slice(0, 1));
+    var ordered = targets.map(function (x) { return x.p; });
+    split(r, Math.max(0, passYds), ordered).forEach(function (n, k) { var x = targets[k]; if (x.p.pos !== "RB") x.st.g++; x.st.recy += n; x.st.rec += Math.round(n / (9 + r() * 6)); });
+    deal(r, passTd, targets, function (x) { return Math.max(1, x.p.ovr - 45) * (x.p.pos === "RB" ? 0.35 : 1); }, function (x) { x.st.rectd++; });
+    var kicker = at("K", 1)[0];
+    if (kicker) { kicker.st.g++; kicker.st.fg += Math.max(0, Math.floor((points - tds * 7) / 3)); }
+    /* Defense: tackles, sacks and interceptions of the other quarterback. */
+    var front = at("DL", 4).concat(at("LB", 3)), back = at("CB", 2).concat(at("S", 2)), all = front.concat(back);
+    all.forEach(function (x) { x.st.g++; });
+    deal(r, between(r, 52, 68), all, function (x) { return x.p.pos === "LB" ? 3 : x.p.pos === "S" ? 2 : 1.2; }, function (x) { x.st.tkl++; });
+    var sacks = clamp(Math.round(2.3 + (me.def - them.off) * 0.08 + bell(r) * 1.2), 0, 8);
+    deal(r, sacks, front, function (x) { return Math.max(1, x.p.ovr - 45) * (x.p.pos === "DL" ? 1.6 : 1); }, function (x) { x.st.sck++; });
+    var theirLine = oppId === myId(s) ? lg.qb[w] : null;
+    var takes = theirLine ? (theirLine[0] ? theirLine[0][4] : 0) + (theirLine[1] ? theirLine[1][4] : 0) : (r() < 0.45 ? 1 : 0) + (r() < 0.2 ? 1 : 0);
+    deal(r, takes, back.concat(front.filter(function (x) { return x.p.pos === "LB"; })), function (x) { return x.p.pos === "LB" ? 0.4 : Math.max(1, x.p.ovr - 50); }, function (x) { x.st.picks++; });
+  }
+
+  var CATEGORIES = [
+    ["pass", "Passing yards", "yds", ["td", "int"]],
+    ["ptd", "Passing TD", "td", ["yds", "int"]],
+    ["rush", "Rushing yards", "ryds", ["rtd"]],
+    ["rtd", "Rushing TD", "rtd", ["ryds"]],
+    ["recv", "Receiving yards", "recy", ["rec", "rectd"]],
+    ["rectd", "Receiving TD", "rectd", ["recy"]],
+    ["tkl", "Tackles", "tkl", ["sck"]],
+    ["sck", "Sacks", "sck", ["tkl"]],
+    ["int", "Interceptions", "picks", ["tkl"]]
+  ];
+  var STAT_NAMES = { att: "Att", cmp: "Cmp", yds: "Pass yds", td: "Pass TD", int: "INT", ryds: "Rush yds", rtd: "Rush TD", rec: "Rec", recy: "Rec yds", rectd: "Rec TD", tkl: "Tackles", sck: "Sacks", picks: "Picks", fg: "FG" };
+  function leaders(s, cat) {
+    var stats = seasonStats(s), all = [];
+    Object.keys(stats).forEach(function (k) { all = all.concat(stats[k]); });
+    return all.filter(function (x) { return x.st[cat[2]] > 0; }).sort(function (a, b) { return b.st[cat[2]] - a.st[cat[2]] || b.p.ovr - a.p.ovr; });
+  }
+
+  /* Teammates for a game in the engine, best first at each position. */
+  var ENGINE_POSITIONS = { 2: "RB", 3: "TE", 4: "WR", 5: "OL", 6: "DL", 7: "LB", 8: "CB", 9: "S", 10: "K" };
+  function lineup(s) {
+    var list = roster(s, myId(s)), out = {};
+    Object.keys(ENGINE_POSITIONS).forEach(function (n) {
+      out[n] = list.filter(function (p) { return p.pos === ENGINE_POSITIONS[n]; }).map(function (p) {
+        var a = p.rb, name = p.name.split(" ");
+        return { first: name[0], last: name.slice(1).join(" "), age: clamp(p.age, 18, 40),
+          skill: clamp(a.cat || a.blk || a.tck || a.cov || a.kac || 5, 1, 10),
+          strength: clamp(a.pow || a.leg || a.tck || 5, 1, 10),
+          speed: clamp(a.spd || 5, 1, 10), stamina: clamp(a.sta || 7, 1, 10) };
+      });
+    });
+    return out;
+  }
+
+  var QBLeague = {
+    KITS: KITS, LABELS: LABELS, CATEGORIES: CATEGORIES, STAT_NAMES: STAT_NAMES, CONFERENCES: CONFERENCES, DIVISIONS: DIVISIONS,
+    teamIds: teamIds, teamName: teamName, myId: myId, groups: groups, groupOf: groupOf, strength: strength, roster: roster,
+    fresh: fresh, ensure: ensure, playWeek: playWeek, records: records, groupTable: groupTable, rankings: rankings, rankOf: rankOf,
+    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup
+  };
+  root.QBLeague = QBLeague;
+  if (typeof module !== "undefined" && module.exports) module.exports = QBLeague;
+})(typeof window !== "undefined" ? window : globalThis);

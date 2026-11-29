@@ -124,3 +124,5 @@
 #qbc .qbc-head,#qbc .qbc-tabs,#qbc .qbc-body,#qbc .qbc-foot{padding-left:max(14px,calc((100% - 980px) / 2));padding-right:max(14px,calc((100% - 980px) / 2))}
 #qbc .qbc-head{background:#163db0}
 #qbc-wait{position:fixed;inset:0;z-index:10040;display:flex;align-items:center;justify-content:center;background:#1a4fd6;color:#fff;font:12px "Press Start 2P",monospace}
+.qbc-tablewrap tr.tap{cursor:pointer}
+.qbc-tablewrap tr.tap:hover td{background:#2a5fe6}

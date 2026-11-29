@@ -58,6 +58,18 @@
     return { name: c[0], tla: c[1], prestige: c[2], academics: c[3], c1: c[4], c2: c[5] };
   });
 
+  var CONFERENCES = {
+    "SEC": ["Alabama", "Georgia", "LSU", "Tennessee", "Auburn", "Ole Miss", "Texas A&M", "Texas", "Oklahoma", "Vanderbilt"],
+    "Big Ten": ["Ohio State", "Michigan", "Penn State", "Wisconsin", "Iowa", "Northwestern", "Purdue", "Oregon", "Washington", "UCLA", "USC"],
+    "ACC": ["Clemson", "Florida State", "Miami", "Virginia Tech", "Louisville", "Duke", "Syracuse", "Stanford", "Notre Dame"],
+    "Big 12": ["Utah", "TCU", "Kansas State", "Baylor", "Houston", "Memphis"],
+    "Mountain": ["Boise State", "San Diego State", "Fresno State", "Wyoming", "Idaho", "Eastern Washington"],
+    "Eastern": ["Toledo", "Western Michigan", "Marshall", "James Madison", "North Dakota State", "Harvard", "Samford", "Maine"]
+  };
+  Object.keys(CONFERENCES).forEach(function (conf) {
+    COLLEGES.forEach(function (c) { if (CONFERENCES[conf].indexOf(c.name) >= 0) c.conf = conf; });
+  });
+
   var RIVALS = {
     "Alabama": "Auburn", "Auburn": "Alabama", "Michigan": "Ohio State", "Ohio State": "Michigan",
     "Texas": "Oklahoma", "Oklahoma": "Texas", "USC": "Notre Dame", "Notre Dame": "USC",
