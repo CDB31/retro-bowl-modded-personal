@@ -13,7 +13,7 @@ Contributions are welcome. Please keep changes focused, follow the existing proj
 
 ### UI and Design
 
-The mod menu should remain consistent with the existing Retro Bowl visual style.
+Added screens should remain consistent with the existing Retro Bowl visual style.
 
 - Keep the pixel-style typography.
 - Keep the blue panel and white borders.
@@ -40,17 +40,17 @@ Keep the project organized and avoid adding unnecessary files to the repository 
 Changes involving saves should be handled carefully.
 
 - Preserve compatibility with existing saves whenever possible.
-- Validate imported save data before modifying it.
+- Validate save data before modifying it.
 - Do not overwrite unrelated save data.
 - Test changes with both existing saves and included starter saves.
 - Avoid changing the save format unless necessary.
 
 ## Project Structure
 
-`index.html` — Main page and mod menu entry point  
-`mod-menu.js` — Mod menu logic and save modifications  
-`qb-career/` — QB career mode: `data.js` (schools, teams, text), `engine.js` (career rules, no browser code), `match.js` (runs a career game in the game engine), `ui.js` and `style.css` (career screens)  
-`playbook/` — Play calling: `plays.js` (formations, routes and plays), `playbook.js` (applies a call in a game) and `playbook.css`  
+`index.html` — Main page  
+`boot.js` — Starts the game, offers the starter save and hides achievement pop-ups  
+`qb-career/` — QB career mode: `data.js` (schools, teams, text), `league.js` (rosters, standings and stats, no browser code), `engine.js` (career rules, no browser code), `match.js` (runs a career game in the game engine), `ui.js` and `style.css` (career screens)  
+`playbook/` — Play calling: `plays.js` (formations, routes, plays and QB styles), `defense.js` (how the defense lines up), `playbook.js` (applies a call in a game) and `playbook.css`  
 `html5game/` — Game code and assets  
 `saves/` — Included starter save data
 
@@ -71,7 +71,7 @@ For larger changes, open an issue first to discuss the approach before implement
 
 ## Issues
 
-Use GitHub Issues to report bugs, broken features, or problems caused by browser updates or save imports.
+Use GitHub Issues to report bugs, broken features, or problems caused by browser updates or older saves.
 
 When reporting a bug, include:
 
@@ -79,6 +79,6 @@ When reporting a bug, include:
 - What you expected to happen
 - Steps to reproduce the problem
 - Browser and version
-- Whether the problem involves an existing save or an imported save
+- Whether the problem involves an existing save or the starter save
 
 Feature requests should explain what you want changed and why it would be useful to the project.

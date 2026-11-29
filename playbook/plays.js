@@ -3,11 +3,19 @@
    Units are game pixels (20 = one yard). A formation spot is [side, split, depth]:
    side +1 is the wide side of the field and -1 the short side, split is the distance
    from the ball across the field, depth is the distance behind the line.
-   A route is a list of [downfield, across] points from where the player lines up;
-   positive "across" is toward the middle of the field, negative toward his sideline.
+   A path is a list of [downfield, across] points from where the player lines up.
+   In ROUTES, positive "across" is toward the middle of the field and negative toward his
+   sideline. In a play's own run paths, positive "across" is toward the wide side.
 
    Slots: x = wide receiver (short side), z = wide receiver (wide side),
-          y = inner receiver (short side), h = tight end (wide side), rb = running back. */
+          y = inner receiver (short side), h = tight end (wide side), rb = running back.
+
+   A play's routes give each slot a route id, "block", "lead" (pulling blocker) or
+   "run" (follow the play's own path in `paths`).
+   type "handoff": the running back gets the ball at the snap.
+   type "qbrun": the quarterback tucks it and goes after `qb.after` ms.
+   type "option": the quarterback runs and chooses to give or pitch while the play is live.
+   styles: which quarterback styles have the play (leave it out for everyone). */
 (function (root) {
   "use strict";
 
@@ -40,11 +48,10 @@
     bunch: { name: "Bunch", qb: 100, spots: { x: [-1, 112, 20], h: [1, 50, 14], y: [1, 70, 40], z: [1, 92, 22], rb: [-1, 36, 100] } },
     empty: { name: "Empty", qb: 100, spots: { x: [-1, 112, 20], y: [-1, 60, 28], h: [1, 60, 28], rb: [1, 102, 28], z: [1, 145, 20] } },
     iform: { name: "I Form", qb: 42, spots: { x: [-1, 112, 20], y: [1, 0, 86], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 134] } },
-    heavy: { name: "Heavy", qb: 32, spots: { x: [-1, 112, 20], y: [-1, 46, 12], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 100] } },
+    heavy: { name: "Heavy", qb: 32, heavy: true, spots: { x: [-1, 112, 20], y: [-1, 46, 12], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 100] } },
     pistol: { name: "Pistol", qb: 68, spots: { x: [-1, 112, 20], y: [-1, 66, 28], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 120] } }
   };
 
-  /* routes: slot -> route id, or "block". */
   var PASS = [
     { id: "slants", name: "Quick Slants", formation: "spread", tip: "Fast throws inside", routes: { x: "slant", y: "flat", h: "slant", z: "slant", rb: "check" } },
     { id: "verts", name: "Four Verts", formation: "spread", tip: "Attack deep", routes: { x: "go", y: "seam", h: "seam", z: "fade", rb: "check" } },
@@ -54,21 +61,48 @@
     { id: "bunch", name: "Bunch Cross", formation: "bunch", tip: "Free a man in traffic", routes: { x: "dig", h: "drag", y: "corner", z: "flat", rb: "wheel" } },
     { id: "stick", name: "Empty Wheel", formation: "empty", tip: "Five out, no help", routes: { x: "hitch", y: "whip", h: "dig", rb: "wheel", z: "curl" } },
     { id: "shot", name: "Deep Shot", formation: "iform", tip: "Max protect, go long", routes: { x: "post", y: "block", h: "deepDrag", z: "sluggo", rb: "block" } },
-    { id: "sail", name: "Pistol Sail", formation: "pistol", tip: "Double move outside", routes: { x: "outUp", y: "dig", h: "corner", z: "curl", rb: "leak" } }
+    { id: "sail", name: "Pistol Sail", formation: "pistol", tip: "Double move outside", routes: { x: "outUp", y: "dig", h: "corner", z: "curl", rb: "leak" } },
+    { id: "levels", name: "Levels", formation: "spread", tip: "Pick the open depth", styles: ["pocket", "general"], routes: { x: "dig", y: "drag", h: "deepDrag", z: "curl", rb: "check" } },
+    { id: "bomb", name: "Bomb", formation: "trips", tip: "For the big arm", styles: ["gun"], routes: { x: "go", y: "post", h: "seam", z: "go", rb: "block" } }
   ];
 
-  /* qb: where the quarterback goes after the snap, and when he tucks the ball and runs (ms). */
   var RUN = [
-    { id: "sneak", name: "QB Sneak", formation: "heavy", tip: "Short yardage", qb: { after: 60, pts: null },
+    /* handoffs */
+    { id: "dive", name: "HB Dive", type: "handoff", formation: "iform", tip: "Straight up the gut",
+      routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [130, 6], [250, 6]] } },
+    { id: "offtackle", name: "Off Tackle", type: "handoff", formation: "heavy", tip: "Behind the tight ends",
+      routes: { x: "block", y: "block", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [70, 30], [150, 60], [260, 66]] } },
+    { id: "zone", name: "Outside Zone", type: "handoff", formation: "pistol", tip: "Pick a lane outside",
+      routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [60, 55], [115, 105], [240, 120]] } },
+    { id: "toss", name: "HB Toss", type: "handoff", formation: "trips", tip: "Get to the edge",
+      routes: { x: "go", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [16, 70], [65, 125], [230, 140]] } },
+    { id: "hbcounter", name: "HB Counter", type: "handoff", formation: "pistol", tip: "Cut back short side", runSide: -1,
+      routes: { x: "block", y: "lead", h: "block", z: "go", rb: "run" }, paths: { rb: [[0, 0], [50, 20], [110, -40], [240, -70]] } },
+    { id: "hbdraw", name: "HB Draw", type: "handoff", formation: "spread", tip: "Run at a spread out defense",
+      routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "run" }, paths: { rb: [[0, 0], [40, 0], [80, -26], [240, -34]] } },
+    /* quarterback runs */
+    { id: "sneak", name: "QB Sneak", type: "qbrun", formation: "heavy", tip: "A yard or two", qb: { after: 60, pts: null },
       routes: { x: "block", y: "block", h: "block", z: "block", rb: "block" } },
-    { id: "draw", name: "QB Draw", formation: "spread", tip: "Fake pass, then go", qb: { after: 750, pts: [[0, 0], [-52, 0]] },
+    { id: "draw", name: "QB Draw", type: "qbrun", formation: "spread", tip: "Fake pass, then go", styles: ["dual", "general"], qb: { after: 750, pts: [[0, 0], [-52, 0]] },
       routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "block" } },
-    { id: "power", name: "QB Power", formation: "iform", tip: "Follow the lead blockers", qb: { after: 330, pts: [[0, 0], [8, 48]] },
+    { id: "power", name: "QB Power", type: "qbrun", formation: "iform", tip: "Follow the lead blockers", styles: ["dual"], qb: { after: 330, pts: [[0, 0], [8, 48]] },
       routes: { x: "go", y: "lead", h: "block", z: "block", rb: "lead" } },
-    { id: "sweep", name: "QB Sweep", formation: "trips", tip: "Race to the wide side", qb: { after: 520, pts: [[0, 0], [-14, 62], [-6, 118]] },
+    { id: "sweep", name: "QB Sweep", type: "qbrun", formation: "trips", tip: "Race to the wide side", styles: ["dual"], qb: { after: 520, pts: [[0, 0], [-14, 62], [-6, 118]] },
       routes: { x: "go", y: "block", h: "block", z: "block", rb: "lead" } },
-    { id: "counter", name: "QB Counter", formation: "pistol", tip: "Hit the short side", qb: { after: 500, pts: [[0, 0], [-16, 20], [-2, -66]] },
+    { id: "counter", name: "QB Counter", type: "qbrun", formation: "pistol", tip: "Hit the short side", styles: ["dual"], runSide: -1, qb: { after: 500, pts: [[0, 0], [-16, 20], [-2, -66]] },
       routes: { x: "block", y: "lead", h: "block", z: "go", rb: "lead" } }
+  ];
+
+  var OPTION = [
+    { id: "zoneread", name: "Zone Read", type: "option", formation: "spread", tip: "Give it or keep it", styles: ["dual", "general"],
+      option: { give: "rb", window: 1500 }, qb: { pts: [[0, 0], [-6, 32], [24, 80], [190, 96]] },
+      routes: { x: "block", y: "block", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [70, -40], [220, -55]] } },
+    { id: "speed", name: "Speed Option", type: "option", formation: "pistol", tip: "Keep it or pitch it", styles: ["dual"],
+      option: { pitch: "rb" }, qb: { pts: [[0, 0], [12, 62], [50, 110], [220, 128]] },
+      routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [4, 90], [60, 170], [250, 190]] } },
+    { id: "triple", name: "Triple Option", type: "option", formation: "iform", tip: "Give, keep or pitch", styles: ["dual"],
+      option: { give: "y", pitch: "rb", window: 1300 }, qb: { pts: [[0, 0], [-4, 40], [34, 92], [220, 112]] },
+      routes: { x: "block", y: "run", h: "block", z: "block", rb: "run" }, paths: { y: [[0, 0], [110, 8], [240, 10]], rb: [[0, 0], [0, 70], [40, 145], [240, 172]] } }
   ];
 
   /* Blocking paths, in the same units as routes. */
@@ -77,7 +111,18 @@
     lead: [[0, 0], [60, 20], [150, 40]]
   };
 
-  var QBPlays = { ROUTES: ROUTES, FORMATIONS: FORMATIONS, PASS: PASS, RUN: RUN, BLOCKS: BLOCKS };
+  var STYLES = { dual: "Dual Threat", general: "Field General", pocket: "Pocket Passer", gun: "Gunslinger" };
+  /* A career quarterback brings his archetype; otherwise his ratings (1-10) decide. */
+  function styleOf(arch, speed, arm) {
+    if (STYLES[arch]) return arch !== "dual" && speed >= 7 ? "general" : arch;
+    if (speed >= 7) return "dual";
+    if (speed >= 4) return "general";
+    return arm >= 8 ? "gun" : "pocket";
+  }
+  function forStyle(list, style) { return list.filter(function (p) { return !p.styles || p.styles.indexOf(style) >= 0; }); }
+
+  var QBPlays = { ROUTES: ROUTES, FORMATIONS: FORMATIONS, PASS: PASS, RUN: RUN, OPTION: OPTION, BLOCKS: BLOCKS,
+    STYLES: STYLES, styleOf: styleOf, forStyle: forStyle };
   root.QBPlays = QBPlays;
   if (typeof module !== "undefined" && module.exports) module.exports = QBPlays;
 })(typeof window !== "undefined" ? window : globalThis);

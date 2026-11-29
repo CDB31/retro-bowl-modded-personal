@@ -1,50 +1,54 @@
-# Retro Bowl Modded
+# Better Retro Bowl
 
-A fan made version of Retro Bowl with a built in mod menu.
+A fan made version of Retro Bowl with a QB career mode and a playbook.
 > [!NOTE]
 > If you fork this repository, please consider giving it a star! It helps support the project. Thank you!
 
 ## Features
 
-- In game mod menu
 - [QB career mode](#qb-career-mode): college, the draft and the NFL
-- [Playbook](#playbook): call formations, pass plays and designed QB runs
-- Coaching credits editor
-- Salary cap editor
-- Fans editor
-- Roster limit control
-- Draft picks for all rounds
-- Facilities max / reset
-- Export and import saves as JSON
+- [League](#league): rosters, standings, Top 25 and stat leaders
+- [Playbook](#playbook): pass, run and option plays, field goals and punts
+- Faster players
 - Optional starter save on first launch
+- No achievement pop-ups
 - Unlocked full version / no nag walls in the web build
 
 ## Preview
 
-![Retro Bowl Modded Preview](img/preview.png)
-
-## Controls
-
-- Click **MOD MENU** to open the mod menu
-- **X** closes it
-- **/** hides or shows the entire mod menu (and the QB CAREER button)
-- Apply a value, then the game reloads so changes stick
+![The playbook before a snap](img/preview.png)
 
 ## Playbook
 
 Before the snap, on offense, press **PLAYS** at the bottom of the screen. It works in coaching games and career games.
 
-- **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot and Pistol Sail.
-- **QB RUN**: QB Sneak, Draw, Power, Sweep and Counter. Snap as usual; your quarterback tucks the ball and you steer him.
-- Plays use seven formations: Spread, Trips, Bunch, Empty, I Form, Heavy and Pistol.
+- **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot, Pistol Sail, plus Levels or Bomb for some styles.
+- **RUN**: HB Dive, Off Tackle, Outside Zone, HB Toss, HB Counter and HB Draw (touch the field to snap and hand off), and the quarterback runs below.
+- **OPTION**: Zone Read, Speed Option and Triple Option. Touch the field to snap, then press **GIVE**, **PITCH** or **KEEP**.
+- **FIELD GOAL** and **PUNT** send out the kicking team on any down.
 - **COACH'S CALL**, the default, keeps the game's own random plays. A call lasts for one play.
+
+Your first call before a snap is free. Changing it costs an audible, the same as the game's **Change Play** button.
+
+The playbook depends on the starting quarterback's style:
+
+| Style | Quarterback runs | Option plays | Extra pass |
+| --- | --- | --- | --- |
+| Dual Threat | Sneak, Draw, Power, Sweep, Counter | Zone Read, Speed, Triple | |
+| Field General | Sneak, Draw | Zone Read | Levels |
+| Pocket Passer | Sneak | | Levels |
+| Gunslinger | Sneak | | Bomb |
+
+In a career your style is the one you picked (a quarterback who builds top speed becomes a Field General). In coaching games it comes from the quarterback's ratings.
+
+The defense reacts to what it can see: it stacks the line against heavy formations and teams that keep running, backs off teams that keep throwing, watches a Dual Threat with a linebacker, and crowds the middle on a sneak. A sneak usually gains 0 to 3 yards; once in a while a strong quarterback breaks through.
 
 ## QB career mode
 
-Click **QB CAREER** (under **MOD MENU**) and create a quarterback.
+Click **QB CAREER** and create a quarterback.
 
 1. **Commit** to a college. Your recruit star rating and style decide your starting ratings and which schools make offers.
-2. **Win the job** in fall camp with three drills and a scrimmage. A low overall can mean starting as a backup.
+2. **Win the job** in fall camp with drills and a scrimmage. A low overall can mean starting as a backup.
 3. **Plan each week**: classes, film, passing, weights, running, rest and media. Grades matter. A GPA under 2.0 makes you ineligible.
 4. **Play 3 or 4 college seasons** with depth chart battles, exams, the transfer portal, bowls and a playoff.
 5. **Go to the draft**: mock drafts and projections, a combine, team interviews and draft day.
@@ -52,21 +56,34 @@ Click **QB CAREER** (under **MOD MENU**) and create a quarterback.
 
 ### Ratings and XP
 
-- Quarterbacks are rated like in Retro Bowl: Accuracy, Arm Strength and Stamina out of 10, and Speed out of 7.
-- The attributes add up to an overall out of 99, shown with a star rating out of 5.
+- Quarterbacks have six ratings: Accuracy, Arm Strength, Football IQ, Stamina and Strength out of 10, and Speed out of 7.
+- They add up to an overall out of 99, shown with a star rating out of 5.
+- **Football IQ** sets your audibles per half (1 to 5) and helps you avoid interceptions.
+- **Strength** makes you harder to bring down and gives stiff arms. Together with Stamina it lowers your injury risk.
 - Games, camp drills and weekly practice earn XP. Each XP level gives a skill point to spend on an attribute, up to your potential. Each level needs more XP than the last.
 - XP comes fastest when young. From age 32, attributes can drop in the offseason.
+- Young players can have a **breakout** offseason: a big jump in ratings and potential.
 - Dual Threat quarterbacks run far more, especially in college.
-- Careers saved with the older ratings are converted when opened.
+- Careers saved with older ratings are converted when opened.
+
+### League
+
+The **League** tab shows the season around you.
+
+- **Standings**: college Top 25 and conference tables; NFL divisions and playoff seeding.
+- **Leaders**: passing, rushing, receiving, tackles, sacks and interceptions.
+- **Teams**: every roster, rated on the same scale as you, with a card for each player.
+
+Postseason fields come from these standings, and your teammates in played games are the ones on your roster.
 
 Each game can be simulated or played in the real Retro Bowl engine with your quarterback. **Auto sim ahead** skips through quiet weeks.
 
 Good to know:
 
 - Your coaching save is backed up before a career game and restored afterwards. The page reloads after each career game.
-- In played games, teammates are generated for that game and injuries are off. Mod menu changes still apply.
+- Injuries inside played career games are off; the career handles them.
 - The back arrow on the pre game screen abandons a game with nothing recorded.
-- The career is stored in this browser under `jaxqb_career_v1`, and the mod menu export includes it.
+- The career is stored in this browser under `jaxqb_career_v1`.
 
 ## Starter save
 

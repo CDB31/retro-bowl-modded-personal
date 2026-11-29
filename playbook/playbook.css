@@ -1,8 +1,8 @@
-/* Playbook: same pixel type, blue panels and white borders as the mod menu. */
+/* Playbook: pixel type, blue panels and white borders. */
 #pb{display:none;font-family:"Press Start 2P",monospace;color:#fff;line-height:1.6}
 #pb.show{display:block}
 #pb *{box-sizing:border-box}
-.pb-open,.pb-tab,.pb-btn,.pb-card{font-family:"Press Start 2P",monospace;color:#fff;background:#1a4fd6;border:2px solid #fff;border-radius:8px;cursor:pointer}
+.pb-open,.pb-tab,.pb-btn,.pb-card,.pb-choice{font-family:"Press Start 2P",monospace;color:#fff;background:#1a4fd6;border:2px solid #fff;border-radius:8px;cursor:pointer}
 .pb-open{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9980;font-size:10px;padding:12px 14px;border-width:3px;white-space:nowrap;box-shadow:#101010 4px 4px 0}
 .pb-panel{
   position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10002;display:none;flex-direction:column;gap:8px;
@@ -33,3 +33,13 @@
   .pb-diagram{max-height:70px}
   .pb-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 }
+.pb-info,.pb-none{font-size:7px;text-align:center;color:#ffe14d;flex-shrink:0;margin:0}
+.pb-none{grid-column:1/-1;color:#fff;padding:24px 8px}
+.pb-btn:disabled{opacity:.45;cursor:default}
+.pb-foot:empty{display:none}
+.pb-hand{stroke:#ffe14d;stroke-width:4;stroke-dasharray:3 6;opacity:.8}
+/* Give, pitch or keep while an option play is live. */
+#pb-live{display:none;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9981;gap:28px}
+#pb-live.show{display:flex}
+.pb-choice{font-size:14px;line-height:1.6;min-width:130px;padding:16px;border-width:3px;background:#d6781a;box-shadow:#101010 4px 4px 0;touch-action:manipulation}
+.pb-choice.keep{background:#1a4fd6}

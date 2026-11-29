@@ -303,5 +303,6 @@
     return "";
   }
 
-  window.QBMatch = { launch: launch, leave: leave, problem: problem, inMatch: inMatch, running: function () { return !!active && !active.ended; } };
+  window.QBMatch = { launch: launch, leave: leave, problem: problem, inMatch: inMatch, running: function () { return !!active && !active.ended; },
+    qb: function () { return active && !active.ended ? active.cfg.qb : null; } }; // the playbook reads his style
 })();

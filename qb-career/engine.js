@@ -1170,7 +1170,7 @@
     var cfg = {
       id: s.pending.id, kind: kind, level: s.level,
       difficulty: s.opts.difficulty, length: s.opts.length,
-      qb: { first: s.name.first, last: s.name.last, age: clamp(s.age, 21, 40), energy: s.energy,
+      qb: { first: s.name.first, last: s.name.last, arch: s.arch, age: clamp(s.age, 21, 40), energy: s.energy,
         skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, pow: s.rb.pow, iq: s.rb.iq, ovr: ovr(s) },
       label: g ? g.label : "Scrimmage",
       bigGame: !!(g && /Championship|Retro Bowl/.test(g.label)),
