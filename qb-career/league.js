@@ -122,6 +122,7 @@
     }
     var side = DEFENSE[pos] ? "def" : "off";
     var target = strength(s, id)[side] + (slot < starters ? 2 : -7) + talent + curve + jump;
+    if (isCollege(s) && target > 80) target = 80 + (target - 80) * 0.55; // few college players are finished
     return finishPlayer({ key: who, name: name, pos: pos, age: age, year: isCollege(s) ? Math.min(n + 1, 4) : n + 1, breakout: broke }, Math.round(target), who + "|" + year);
   }
   var STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1 };
@@ -278,14 +279,31 @@
     else list.sort(byRecord);
     return list;
   }
-  /* Poll order: record first, with credit for strong programs and good wins. */
+  /* Average prestige of each conference: how much the voters respect its schedule. */
+  var respect = {};
+  function conferenceRespect(conf) {
+    if (respect[conf] === undefined) {
+      var list = D.COLLEGES.filter(function (c) { return c.conf === conf; });
+      respect[conf] = list.reduce(function (n, c) { return n + c.prestige; }, 0) / list.length;
+    }
+    return respect[conf];
+  }
+  /* Poll order. In college, as in real polls, the name on the helmet counts: big programs
+     start higher (a head start that fades as results come in), gain more from wins, lose
+     less ground for losses, and get credit for their conference. */
   function rankings(s) {
-    var table = records(s), power = {};
+    var table = records(s), power = {}, played = s.league ? s.league.weeks.length : 0;
+    var hype = Math.max(0.3, 1 - played * 0.065);
     teamIds(s).forEach(function (id) { var st = strength(s, id); power[id] = (st.off + st.def) / 2; });
     return teamIds(s).map(function (id) {
       var t = table[id];
       var wins = t.beat.reduce(function (n, o) { return n + Math.max(0, power[o] - 66) * 0.12; }, 0);
-      t.score = t.w * 8 - t.l * 10 + power[id] * 0.75 + wins + (id === myId(s) && s.season && s.season.confChamp ? 8 : 0);
+      if (isCollege(s)) {
+        var c = college(id), p = c.prestige, buzz = stream(seed(s) + "|poll|" + id + "|" + s.calYear)() - 0.5;
+        t.score = t.w * (10 + p * 0.2) - t.l * (11.5 - p * 0.6) + power[id] * 0.25 + wins * 0.6 +
+          (p - 1) * (0.4 + 5.5 * hype) + (conferenceRespect(c.conf) - 3) * 2 + buzz * 8 * hype;
+      } else t.score = t.w * 8 - t.l * 10 + power[id] * 0.75 + wins;
+      if (id === myId(s) && s.season && s.season.confChamp) t.score += 8;
       return t;
     }).sort(function (a, b) { return b.score - a.score; });
   }

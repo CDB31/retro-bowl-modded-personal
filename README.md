@@ -63,6 +63,7 @@ Click **QB CAREER** and create a quarterback.
 - **Football IQ** sets your audibles per half (1 to 5) and helps you avoid interceptions.
 - **Strength** makes you harder to bring down and gives stiff arms. Together with Stamina it lowers your injury risk.
 - Games, camp drills and weekly practice earn XP. Each XP level gives a skill point to spend on an attribute, up to your potential. Each level needs more XP than the last.
+- College coaching only takes you so far. Every career has a **college ceiling** below your full potential, and the top level of each attribute is locked. Those levels (striped on the player card) open when you turn pro.
 - XP comes fastest when young. From age 32, attributes can drop in the offseason.
 - Young players can have a **breakout** offseason: a big jump in ratings and potential.
 - Dual Threat quarterbacks run far more, especially in college.
@@ -73,6 +74,7 @@ Click **QB CAREER** and create a quarterback.
 The **League** tab shows the season around you.
 
 - **Standings**: college Top 25 and conference tables; NFL divisions and playoff seeding.
+- **Top 25**: as in real polls, prestige counts. Big programs start higher in the preseason poll, gain more from wins and drop less after losses. Results matter more as the season goes on, and an unbeaten smaller school can still climb near the top.
 - **Leaders**: passing, rushing, receiving, tackles, sacks and interceptions.
 - **Teams**: every roster, rated on the same scale as you, with a card for each player.
 

@@ -206,19 +206,20 @@
       d.appendChild(el("div", "qbc-rating-ovr", b.ovr + " Overall"));
       return d;
     },
-    /* rows: [name, value, potential, cap], one box per pip. */
+    /* rows: [name, value, potential, cap, reachable now], one box per pip. */
     attrs: function (b) {
       var d = el("div", "qbc-attrs");
       b.rows.forEach(function (r) {
         var row = el("div", "qbc-attr");
         row.appendChild(el("span", "qbc-bar-label", r[0]));
         var boxes = el("span", "qbc-pips");
-        for (var i = 1; i <= 10; i++) boxes.appendChild(el("span", "qbc-pip" + (i <= r[1] ? " on" : i <= r[2] ? " pot" : i <= r[3] ? "" : " none")));
+        var now = r[4] === undefined ? r[2] : r[4];
+        for (var i = 1; i <= 10; i++) boxes.appendChild(el("span", "qbc-pip" + (i <= r[1] ? " on" : i <= now ? " pot" : i <= r[2] ? " lock" : i <= r[3] ? "" : " none")));
         row.appendChild(boxes);
         row.appendChild(el("span", "qbc-bar-value", r[1] + "/" + r[3]));
         d.appendChild(row);
       });
-      if (!b.nokey) d.appendChild(el("div", "qbc-key", "Yellow: now. Outlined: your potential."));
+      if (!b.nokey) d.appendChild(el("div", "qbc-key", b.locked ? "Yellow: now. Outlined: open in college. Striped: unlocks in the NFL." : "Yellow: now. Outlined: your potential."));
       return d;
     },
     xp: function (b) {

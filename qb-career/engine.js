@@ -10,6 +10,8 @@
   /* Pips per attribute, and how much each one counts toward the overall. */
   var CAP = { skill: 10, str: 10, spd: 7, sta: 10, pow: 10, iq: 10 };
   var WEIGHT = { skill: 0.28, str: 0.22, iq: 0.18, spd: 0.12, sta: 0.1, pow: 0.1 };
+  /* College programs stop short of the top level of every attribute. */
+  var COLLEGE_CAP = { skill: 9, str: 9, spd: 6, sta: 9, pow: 9, iq: 9 };
   var YEAR_NAMES = ["", "Freshman", "Sophomore", "Junior", "Senior"];
   var SLOTS = 3;
   var DIFFICULTY = ["Dynamic", "Easy", "Medium", "Hard", "Extreme"];
@@ -82,11 +84,31 @@
   /* Higher rated players need more XP per level, as in the game. */
   function startLevel(s) { return clamp(Math.round(rawOvr(s) * 0.37) - 17, 1, 20); }
   function xpNeeded(s) { return s.xl * 85; }
-  function canUpgrade(s) { return ATTRS.filter(function (k) { return s.rb[k] < s.max[k]; }); }
+  /* How far college coaching can take you: short of your potential. The rest unlocks in the NFL. */
+  function setCeiling(s) {
+    var lim = {}, c = copy(s.rb);
+    ATTRS.forEach(function (k) { lim[k] = Math.max(s.rb[k], Math.min(s.max[k], COLLEGE_CAP[k])); });
+    var potential = rate(s.max), gap = 7 + (Math.round(potential) * 7 + (s.stars || 3)) % 4;
+    var goal = Math.max(potential - gap, rawOvr(s) + 5);
+    var room = function (k) { return (lim[k] - c[k]) / CAP[k]; };
+    while (rate(c) < goal) {
+      var open = ATTRS.filter(function (k) { return c[k] < lim[k]; });
+      if (!open.length) break;
+      c[open.sort(function (a, b) { return room(b) - room(a) || WEIGHT[b] - WEIGHT[a]; })[0]]++;
+    }
+    s.cmax = c;
+  }
+  /* The most each attribute can reach right now. */
+  function limits(s) {
+    if (!isCollege(s)) return s.max;
+    if (!s.cmax) setCeiling(s);
+    return s.cmax;
+  }
+  function canUpgrade(s) { var top = limits(s); return ATTRS.filter(function (k) { return s.rb[k] < top[k]; }); }
   function addXP(s, amount) {
     if (amount < 0) { s.xp = Math.max(0, s.xp + Math.round(amount)); return 0; }
     if (!canUpgrade(s).length) return 0;
-    var age = isCollege(s) ? 1.9 : s.age <= 25 ? 0.95 : s.age <= 28 ? 0.7 : s.age <= 31 ? 0.45 : 0.2;
+    var age = isCollege(s) ? 1.5 : s.age <= 25 ? 0.95 : s.age <= 28 ? 0.7 : s.age <= 31 ? 0.45 : 0.2;
     var tired = s.energy < 25 ? 0.4 : s.energy < 45 ? 0.75 : 1;
     var got = Math.round(amount * age * tired);
     s.xp += got;
@@ -107,13 +129,19 @@
   function breakout(s, extra) {
     var odds = isCollege(s) ? 0.15 : s.age <= 25 ? 0.1 : s.age <= 28 ? 0.06 : s.age <= 31 ? 0.02 : 0;
     if (!odds || !chance(s, odds + extra)) return false;
-    var gain = isCollege(s) ? ri(s, 4, 7) : ri(s, 3, 5);
+    var gain = ri(s, 3, 5), top = limits(s);
     for (var guard = 0; guard < 60 && pips(s.max) - pips(s.rb) < gain + 2; guard++) {
       var open = ATTRS.filter(function (k) { return s.max[k] < CAP[k]; });
       if (!open.length) break;
       s.max[pick(s, open)]++;
     }
-    gain = Math.min(gain, pips(s.max) - pips(s.rb));
+    /* In college the ceiling moves up with you, still short of the top level. */
+    for (var more = 0; isCollege(s) && more < 60 && pips(top) - pips(s.rb) < gain; more++) {
+      var higher = ATTRS.filter(function (k) { return top[k] < Math.min(s.max[k], COLLEGE_CAP[k]); });
+      if (!higher.length) break;
+      top[pick(s, higher)]++;
+    }
+    gain = Math.min(gain, pips(top) - pips(s.rb));
     if (gain < 1) return false;
     s.sp += gain; s.spHold = undefined; sync(s);
     s.pop = clamp(s.pop + 8, 0, 100); s.trust = clamp((s.trust || 50) + 6, 0, 100);
@@ -185,7 +213,7 @@
     s.arch = arch.id;
     s.stars = rec.stars;
     makeRatings(s, rec.base, ri(s, rec.pot[0], rec.pot[1]), arch.mod);
-    s.xp = 0; s.xl = startLevel(s); s.sp = 0;
+    s.xp = 0; s.xl = startLevel(s); s.sp = 0; s.cmax = undefined;
     sync(s);
     s.age = 18; s.energy = 90; s.pop = rec.stars * 7; s.char = 60; s.money = 0;
     s.level = "college"; s.year = 1; s.calYear = 2026;
@@ -193,6 +221,7 @@
     s.college = emptyStats(); s.nfl = emptyStats();
     s.flags = {}; s.ban = 0; s.injury = 0; s.plan = ["study", "film", "pass"]; s.recentEvents = [];
     s.gpaHist = []; s.gameSeq = 0;
+    setCeiling(s);
     s.offers = makeOffers(s);
     s.phase = "commit";
   }
@@ -222,7 +251,7 @@
   function joinSchool(s, offer, transfer) {
     var c = college(offer.school);
     s.school = { name: c.name, off: offer.off, def: offer.def };
-    var starter = { name: offer.starter.name, ovr: offer.starter.ovr, yr: offer.starter.yr, trust: 66, form: [], injured: 0, pot: offer.starter.ovr + ri(s, 3, 9) };
+    var starter = { name: offer.starter.name, ovr: offer.starter.ovr, yr: offer.starter.yr, trust: 66, form: [], injured: 0, pot: Math.min(88, offer.starter.ovr + ri(s, 3, 9)) };
     s.rival = starter;
     s.third = makeRecruit(s, starter.ovr - ri(s, 6, 12));
     s.starter = false;
@@ -232,7 +261,7 @@
     newClasses(s);
   }
   function makeRecruit(s, o) {
-    return { name: randomName(s), ovr: clamp(o, 42, 92), yr: 1, trust: 45, form: [], injured: 0, pot: clamp(o + ri(s, 6, 18), 55, 96) };
+    return { name: randomName(s), ovr: clamp(o, 42, 84), yr: 1, trust: 45, form: [], injured: 0, pot: clamp(o + ri(s, 6, 16), 55, 89) };
   }
   function newClasses(s) {
     s.classes = shuffle(s, D.CLASSES).slice(0, 3).map(function (n) { return { name: n, grade: ri(s, 76, 84) }; });
@@ -821,7 +850,7 @@
       if (/Golden Arm/.test(a)) awards += 3.5; else if (/All-American/.test(a) && !/Academic/.test(a)) awards += 1.8;
       else if (/National Champion/.test(a)) awards += 1.5; else if (/All-Conference|Freshman|Academic/.test(a)) awards += 0.5;
     });
-    var v = rawOvr(s) * 0.74 + s.pot * 0.18 + prod + exp + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
+    var v = rawOvr(s) * 0.58 + s.pot * 0.36 + prod + exp + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
       (college(s.school.name).prestige - 3) * 0.6 + (s.flags.stockAdj || 0);
     return v;
   }
@@ -1013,6 +1042,7 @@
   /* ---------- NFL ---------- */
   function joinNfl(s, uid, contract, pickNo) {
     var rookie = s.level === "college";
+    var unlocked = rookie ? pips(s.max) - pips(limits(s)) : 0;
     if (rookie) { s.level = "nfl"; s.year = 1; s.calYear++; s.age++; s.flags = {}; s.gpaHist = []; s.ban = 0; s.injury = 0; s.draftPick = pickNo || 0; s.energy = 90; s.plan = ["film", "pass", "lift"]; s.recentEvents = []; }
     s.teamUid = uid; s.contract = contract;
     var t = s.teams[uid];
@@ -1026,6 +1056,10 @@
       s.rival = { name: randomName(s), ovr: Math.min(ovr(s) - ri(s, 5, 12), 76), age: ri(s, 23, 34), trust: 45, form: [], injured: 0, pot: 78 };
     }
     startSeason(s);
+    if (unlocked > 0) {
+      s.queue.push({ k: "msg", title: "Pro Coaching", blocks: [{ t: "big", text: unlocked + " NEW LEVELS", tone: "gold" },
+        { t: "text", text: "NFL coaches can take you further than college could. Your full potential is now open: earn XP to reach it." }] });
+    }
   }
 
   function nflOffseason(s, focus) {
@@ -1248,10 +1282,12 @@
   /* Shown after whatever else is waiting, so reports come first. */
   function offerLevelUp(s) {
     if (!s.rb) return;
-    if (!canUpgrade(s).length) s.sp = 0;
-    if (!s.sp) s.queue = s.queue.filter(function (q) { return q.k !== "levelup"; });
+    var open = canUpgrade(s).length > 0;
+    /* Points left over at the college ceiling wait for the NFL. */
+    if (!open && !isCollege(s)) s.sp = 0;
+    if (!s.sp || !open) s.queue = s.queue.filter(function (q) { return q.k !== "levelup"; });
     var waiting = s.queue.some(function (q) { return q.k === "levelup"; });
-    if (!waiting && s.sp > 0 && s.spHold !== s.xl && s.phase !== "retired") s.queue.push({ k: "levelup" });
+    if (!waiting && open && s.sp > 0 && s.spHold !== s.xl && s.phase !== "retired") s.queue.push({ k: "levelup" });
   }
   function perform(s, id, payload) {
     var parts = String(id).split(":"), a = parts[0], b = parts[1];
@@ -1385,6 +1421,7 @@
     if (tab === "draft") return draftView(s);
     if (tab === "history") return historyView(s);
     var q = s.queue[0];
+    if (q && q.k === "levelup" && !canUpgrade(s).length) { s.queue.shift(); q = s.queue[0]; }
     if (q) return queueView(s, q);
     return phaseView(s);
   }
@@ -1622,7 +1659,7 @@
   }
 
   function rankTag(s, id) {
-    if (!isCollege(s) || !s.season || !(s.season.w + s.season.l)) return "";
+    if (!isCollege(s) || !s.season) return "";
     L.ensure(s);
     var r = L.rankOf(s, id);
     return r <= 25 ? " #" + r : "";
@@ -1648,12 +1685,16 @@
     v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Simulate ahead with an automatic weekly plan? It stops for exams, injuries, depth chart changes and the postseason." }));
   }
 
-  function attrBlock(s) { return { t: "attrs", rows: ATTRS.map(function (k) { return [ATTR_NAMES[k], s.rb[k], s.max[k], CAP[k]]; }) }; }
+  function attrBlock(s) {
+    var top = limits(s), locked = pips(s.max) - pips(top);
+    return { t: "attrs", locked: locked > 0, rows: ATTRS.map(function (k) { return [ATTR_NAMES[k], s.rb[k], s.max[k], CAP[k], top[k]]; }) };
+  }
   function upgradeChoices(s) {
     var open = canUpgrade(s);
     return { t: "choices", items: ATTRS.map(function (k) {
       var can = open.indexOf(k) >= 0;
-      return btn("level:" + k, ATTR_NAMES[k] + (can ? " " + s.rb[k] + " > " + (s.rb[k] + 1) : " " + s.rb[k]), { desc: can ? "Spend 1 skill point" : "At your potential", disabled: !can });
+      var why = s.rb[k] < s.max[k] ? "Unlocks in the NFL" : "At your potential";
+      return btn("level:" + k, ATTR_NAMES[k] + (can ? " " + s.rb[k] + " > " + (s.rb[k] + 1) : " " + s.rb[k]), { desc: can ? "Spend 1 skill point" : why, disabled: !can });
     }) };
   }
 
@@ -1663,7 +1704,9 @@
     b.push({ t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) });
     b.push(attrBlock(s));
     b.push({ t: "xp", level: s.xl, have: s.xp, need: xpNeeded(s), got: 0 });
-    if (s.sp > 0 && s.phase !== "retired") {
+    if (isCollege(s) && !canUpgrade(s).length && pips(s.max) > pips(s.rb)) b.push({ t: "text", text: "You've gone as far as college can take you. XP counts again in the NFL, or after a breakout." });
+    if (s.sp > 0 && !canUpgrade(s).length && isCollege(s)) b.push({ t: "text", text: "Skill points saved for the NFL: " + s.sp });
+    if (s.sp > 0 && canUpgrade(s).length && s.phase !== "retired") {
       b.push({ t: "heading", text: "Skill points to spend: " + s.sp });
       b.push(upgradeChoices(s));
     }
@@ -1729,6 +1772,9 @@
     if (group === "top") {
       var poll = L.rankings(s), top = poll.slice(0, 25), at = poll.map(function (t) { return t.id; }).indexOf(mine);
       var list = at >= 25 ? top.concat(poll[at]) : top;
+      var preseason = !s.league || !s.league.weeks.length;
+      b.push({ t: "heading", text: preseason ? "Preseason Poll" : "Top 25" });
+      if (preseason) b.push({ t: "text", text: "Voters start with reputations. Results take over as the season goes." });
       b.push(grid(["Rank", "Team", "W-L", "Conf"], list, function (t) { return [String(poll.indexOf(t) + 1), t.id, recText(t), L.groupOf(s, t.id)]; }));
     } else if (group === "div") {
       var my = L.groupOf(s, mine);
