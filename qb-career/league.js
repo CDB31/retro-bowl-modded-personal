@@ -258,14 +258,23 @@
     }
     pairings(s, week, table, taken, r).forEach(function (g) {
       var h = strength(s, g[0]), a = strength(s, g[1]);
-      var hs = score(r, h.off - a.def, 1.5), as = score(r, a.off - h.def, -1.5);
+      var hs = score(r, s.level, h.off - a.def, 1.5), as = score(r, s.level, a.off - h.def, -1.5);
       if (hs === as) { if (r() < 0.5) hs += 3; else as += 3; }
       games.push([g[0], g[1], hs, as]);
     });
     lg.weeks.push(games);
     lg.qb.push(line);
   }
-  function score(r, edge, home) { return clamp(Math.round(23.5 + edge * 0.6 + home + bell(r) * 8.5), 0, 63); }
+  /* Season averages the simulation aims for, per team and game, from the 2025 college and
+     NFL seasons. rb: yards by running backs (quarterback runs come on top). */
+  var REAL = {
+    college: { pts: 26, swing: 0.7, spread: 9.5, pass: 226, passSwing: 2.7, passNoise: 52, rb: 112, rbSwing: 2.4, rbNoise: 40, fg: 1.2, passTd: 0.55, backup: 1.7, lead: 4, qbRun: 0.2, rush: 1.6 },
+    nfl: { pts: 23, swing: 0.55, spread: 8.5, pass: 222, passSwing: 1.8, passNoise: 36, rb: 90, rbSwing: 1.4, rbNoise: 26, fg: 1.7, passTd: 0.58, backup: 0.9, lead: 2.2, qbRun: 0.13, rush: 1.9 }
+  };
+  function score(r, level, edge, home) {
+    var n = REAL[level];
+    return clamp(Math.round(n.pts + edge * n.swing + home + bell(r) * n.spread), 0, level === "college" ? 70 : 55);
+  }
   var QB_KEYS = ["att", "cmp", "yds", "td", "int", "ratt", "ryds", "rtd"];
   function pack(q) { return q ? QB_KEYS.map(function (k) { return q[k] || 0; }) : null; }
 
@@ -324,8 +333,8 @@
 
   /* ---------- statistics ---------- */
   /* Splits a total between players in proportion to their ratings. */
-  function split(r, total, men) {
-    var share = men.map(function (p, i) { return Math.max(0.05, (p.ovr - 35) * (0.5 + r()) / (1 + i * 0.45)); });
+  function split(r, total, men, steep) {
+    var share = men.map(function (p, i) { return Math.max(0.05, (p.ovr - 35) * (0.5 + r()) / (1 + i * (steep || 0.45))); });
     var sum = share.reduce(function (a, b) { return a + b; }, 0), left = total;
     return share.map(function (v, i) { var n = i === share.length - 1 ? left : Math.round(total * v / sum); n = Math.min(n, left); left -= n; return n; });
   }
@@ -361,11 +370,13 @@
     var r = stream(seed(s) + "|stats|" + lg.year + "|" + w + "|" + id);
     var list = squad(id), me = strength(s, id), them = strength(s, oppId);
     function at(pos, n) { return list.filter(function (x) { return x.p.pos === pos; }).slice(0, n); }
-    var tds = Math.max(0, Math.round(points / 7.4 + (r() - 0.5)));
+    var n = REAL[s.level], starterQb = at("QB", 1)[0], arm = starterQb ? starterQb.p.ovr - 78 : 0;
+    var fgs = clamp(Math.round(n.fg + bell(r)), 0, Math.floor(points / 3));
+    var tds = Math.max(0, Math.round((points - fgs * 3) / 7 + (r() - 0.5) * 0.6));
     var passTd = 0, i;
-    for (i = 0; i < tds; i++) if (r() < 0.62) passTd++;
+    for (i = 0; i < tds; i++) if (r() < clamp(n.passTd + arm * 0.005, 0.4, 0.75)) passTd++;
     var runTd = tds - passTd;
-    var passYds = clamp(Math.round(215 + (me.off - them.def) * 3 + (points - 23) * 3.5 + bell(r) * 45), 60, 480);
+    var passYds = clamp(Math.round(n.pass + (me.off - them.def) * n.passSwing + (points - n.pts) * 3 + arm + bell(r) * n.passNoise), 55, 520);
     var passers = at("QB", 3), mineLine = id === myId(s) ? lg.qb[w] : null;
     var rushers = at("RB", 2);
     if (mineLine) {
@@ -386,24 +397,24 @@
       var picks = 0; for (i = 0; i < 3; i++) if (r() < clamp(0.27 - (q.p.ovr - 75) * 0.006, 0.08, 0.45)) picks++;
       st.int += picks;
       var runner = q.p.rb.spd >= 5;
-      st.ryds += Math.max(-8, Math.round((runner ? (q.p.rb.spd - 3) * 14 : 6) + bell(r) * 12));
-      if (runTd && runner && r() < 0.3) { runTd--; st.rtd++; }
+      st.ryds += Math.max(-8, Math.round((runner ? (q.p.rb.spd - 3) * (isCollege(s) ? 18 : 11) : 4) + bell(r) * 14));
+      if (runner) for (i = runTd; i > 0; i--) if (r() < (q.p.rb.spd - 4) * n.qbRun) { runTd--; st.rtd++; }
     }
-    var ground = clamp(Math.round(100 + (me.off - them.def) * 2 + (points - 23) * 1.5 + bell(r) * 30), 25, 280);
-    split(r, ground, rushers.map(function (x) { return x.p; })).forEach(function (n, k) { rushers[k].st.g++; rushers[k].st.ryds += n; });
-    deal(r, runTd, rushers, function (x, k) { return k ? 1 : 3; }, function (x) { x.st.rtd++; });
+    var ground = clamp(Math.round(n.rb + (me.off - them.def) * n.rbSwing + (points - n.pts) * 1.7 + bell(r) * n.rbNoise), 15, 340);
+    split(r, ground, rushers.map(function (x) { return x.p; }), n.backup).forEach(function (yards, k) { rushers[k].st.g++; rushers[k].st.ryds += yards; });
+    deal(r, runTd, rushers, function (x, k) { return k ? 1 : n.lead; }, function (x) { x.st.rtd++; });
     var targets = at("WR", 3).concat(at("TE", 1)).concat(rushers.slice(0, 1));
     var ordered = targets.map(function (x) { return x.p; });
     split(r, Math.max(0, passYds), ordered).forEach(function (n, k) { var x = targets[k]; if (x.p.pos !== "RB") x.st.g++; x.st.recy += n; x.st.rec += Math.round(n / (9 + r() * 6)); });
     deal(r, passTd, targets, function (x) { return Math.max(1, x.p.ovr - 45) * (x.p.pos === "RB" ? 0.35 : 1); }, function (x) { x.st.rectd++; });
     var kicker = at("K", 1)[0];
-    if (kicker) { kicker.st.g++; kicker.st.fg += Math.max(0, Math.floor((points - tds * 7) / 3)); }
+    if (kicker) { kicker.st.g++; kicker.st.fg += fgs; }
     /* Defense: tackles, sacks and interceptions of the other quarterback. */
     var front = at("DL", 4).concat(at("LB", 3)), back = at("CB", 2).concat(at("S", 2)), all = front.concat(back);
     all.forEach(function (x) { x.st.g++; });
     deal(r, between(r, 52, 68), all, function (x) { return x.p.pos === "LB" ? 3 : x.p.pos === "S" ? 2 : 1.2; }, function (x) { x.st.tkl++; });
     var sacks = clamp(Math.round(2.3 + (me.def - them.off) * 0.08 + bell(r) * 1.2), 0, 8);
-    deal(r, sacks, front, function (x) { return Math.max(1, x.p.ovr - 45) * (x.p.pos === "DL" ? 1.6 : 1); }, function (x) { x.st.sck++; });
+    deal(r, sacks, front, function (x) { return Math.pow(Math.max(1, x.p.ovr - 52), n.rush) * (x.p.pos === "DL" ? 1.7 : 0.8); }, function (x) { x.st.sck++; });
     var theirLine = oppId === myId(s) ? lg.qb[w] : null;
     var takes = theirLine ? (theirLine[0] ? theirLine[0][4] : 0) + (theirLine[1] ? theirLine[1][4] : 0) : (r() < 0.45 ? 1 : 0) + (r() < 0.2 ? 1 : 0);
     deal(r, takes, back.concat(front.filter(function (x) { return x.p.pos === "LB"; })), function (x) { return x.p.pos === "LB" ? 0.4 : Math.max(1, x.p.ovr - 50); }, function (x) { x.st.picks++; });

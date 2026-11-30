@@ -190,8 +190,9 @@
     var d = clamp(2.375 - (q.int / q.att) * 25, 0, 2.375);
     return ((a + b + c + d) / 6) * 100;
   }
-  function gameGrade(q, won) {
-    var g = 12 + passerRating(q) * 0.55 + q.ryds * 0.075 + q.rtd * 4 - (q.fum || 0) * 5 + (won ? 7 : -2);
+  function gameGrade(q, won, college) {
+    /* College offenses score more, so the same line earns a little less there. */
+    var g = (college ? 8 : 12) + passerRating(q) * 0.55 + q.ryds * 0.075 + q.rtd * 4 - (q.fum || 0) * 5 + (won ? 7 : -2);
     var w = clamp((q.att + (q.ratt || 0)) / 8, 0, 1);
     return Math.round(clamp(60 * (1 - w) + g * w, 0, 100));
   }
@@ -509,10 +510,10 @@
   function rushing(s, speed, dual, extra, power) {
     var college = isCollege(s);
     var plan = [0, 1, 1, 2, 3, 4, 5, 6][speed] + (dual ? 5 : 0);
-    var att = Math.max(0, Math.round(plan * (college ? 1.15 : 0.9)) + ri(s, -1, 2));
-    var per = clamp((college ? 3.0 : 2.4) + (speed - 3) * 0.9 + (dual ? 0.8 : 0) + (power - 5) * 0.12 + gauss(s) * 1.8, -1.5, 13);
+    var att = Math.max(0, Math.round(plan * (college ? 1.05 : 0.72)) + ri(s, -1, 2));
+    var per = clamp((college ? 2.4 : 2.5) + (speed - 3) * 0.65 + (dual ? 0.5 : 0) + (power - 5) * 0.12 + gauss(s) * 1.8, -1.5, 12);
     var yds = Math.round(att * per * (per > 0 ? 1 + 0.08 * (extra || 0) : 1));
-    var odds = att * (college ? 0.045 : 0.032) * speed / 6;
+    var odds = att * (college ? 0.036 : 0.032) * speed / 6;
     var td = (chance(s, Math.min(0.7, odds)) ? 1 : 0) + (chance(s, clamp(odds - 0.35, 0, 0.45)) ? 1 : 0);
     return { att: att, yds: att ? yds : 0, td: att ? td : 0 };
   }
@@ -522,15 +523,15 @@
   function injuryRisk(s) { var d = durability(s); return d <= 0.75 ? "Low" : d <= 1.05 ? "Average" : d <= 1.25 ? "High" : "Very high"; }
 
   function simStats(s, qbOvr, spd, oppDef, off, energy, mine) {
-    var ref = isCollege(s) ? 74 : 80;
+    var ref = isCollege(s) ? 70 : 80;
     var week = (mine && s.wk) || { film: 0, run: 0 };
     var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + gauss(s) * 10, 15, 105);
     var dual = !!mine && s.arch === "dual";
     var att = ri(s, 24, 38) - (dual ? 4 : 0);
     var pct = clamp(0.4 + perf * 0.0034 + gauss(s) * 0.04, 0.32, 0.84);
     var cmp = Math.round(att * pct);
-    var yds = Math.max(0, Math.round(att * clamp(2.8 + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5)));
-    var tdRate = clamp((perf - 33) * 0.0013, 0.004, 0.11);
+    var yds = Math.max(0, Math.round(att * clamp((isCollege(s) ? 3 : 2.8) + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5)));
+    var tdRate = clamp((perf - 33) * (isCollege(s) ? 0.0018 : 0.0014), 0.004, 0.115);
     var intRate = clamp(0.078 - perf * 0.0008, 0.004, 0.09) * (mine ? clamp(1 - (s.rb.iq - 6) * 0.05, 0.75, 1.3) : 1);
     var td = 0, picks = 0, i;
     for (i = 0; i < att; i++) { if (chance(s, tdRate)) td++; else if (chance(s, intRate)) picks++; }
@@ -542,9 +543,10 @@
 
   function simScore(s, g, perf, q) {
     var me = myStrength(s);
-    var my = Math.round(19.5 + (me.off - g.def) * 0.45 + (perf - 65) * 0.3 + gauss(s) * 6);
+    var base = isCollege(s) ? 3 : 0;
+    var my = Math.round(19.5 + base + (me.off - g.def) * 0.45 + (perf - 65) * 0.3 + gauss(s) * 6);
     my = Math.max(my, (q.td + q.rtd) * 7 + (chance(s, 0.5) ? 3 : 0), 0);
-    var their = Math.max(0, Math.round(23.5 + (g.off - me.def) * 0.6 + (q.int - 1) * 2 + gauss(s) * 8));
+    var their = Math.max(0, Math.round(23 + base + (g.off - me.def) * 0.6 + (q.int - 1) * 2 + gauss(s) * 8));
     if (my === their) { if (chance(s, 0.5)) my += 3; else their += 3; }
     return [my, their];
   }
@@ -590,7 +592,7 @@
     var career = isCollege(s) ? s.college : s.nfl;
 
     if (res.qb) {
-      grade = gameGrade(res.qb, won);
+      grade = gameGrade(res.qb, won, isCollege(s));
       [s.season.stats, career].forEach(function (t) {
         t.g++; addStats(t, res.qb);
         if (res.started) { t.gs++; addRecord(t, res.my, res.opp); }
@@ -616,7 +618,7 @@
 
     /* The other quarterback's week. */
     if (!res.started && res.other) {
-      var rg = gameGrade(res.other, won);
+      var rg = gameGrade(res.other, won, isCollege(s));
       s.rival.form.push(rg); if (s.rival.form.length > 5) s.rival.form.shift();
       s.rival.trust = clamp(s.rival.trust + (rg - 63) * 0.15, 20, 90);
     }
