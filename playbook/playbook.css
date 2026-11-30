@@ -43,3 +43,4 @@
 #pb-live.show{display:flex}
 .pb-choice{font-size:14px;line-height:1.6;min-width:130px;padding:16px;border-width:3px;background:#d6781a;box-shadow:#101010 4px 4px 0;touch-action:manipulation}
 .pb-choice.keep{background:#1a4fd6}
+@media (pointer:coarse){.pb-key{display:none}}

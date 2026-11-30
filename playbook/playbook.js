@@ -4,6 +4,9 @@
    Your first call at the line is free; changing it costs an audible. The plays on offer
    depend on the starting quarterback's style.
 
+   Quarterback runs and options snap on an arrow key (a tap on touch screens). The
+   quarterback takes a couple of steps by himself, then he is yours. E gives or pitches.
+
    The short _names are minified identifiers in html5game/RetroBowl.js; the comment
    beside each gives the original GameMaker name. */
 (function () {
@@ -16,11 +19,12 @@
   var OBJ_OFFENSE = 74, OBJ_DEFENSE = 75;
   var STUFFABLE = 5, HANDOFF = 19; // ball states: carried by a runner, being handed off
   var BUTTON_ROW = 90; // taps above this (screen units) belong to the game's own audible and kick buttons
-  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01"];
+  var AUTO_STEPS = 44; // pixels (about two steps) the quarterback moves before you take over
+  var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71"];
 
   var current = null;  // play being applied to the formation on the field
   var ownCall = false; // true while this file is the one rebuilding the play
-  var snapAt = 0;      // when the current run play was snapped
   var tab = "pass";
   var called = false;    // a play has already been called for this snap
   var audibling = false; // the game's own audible button is rebuilding the play
@@ -30,6 +34,9 @@
   var notice = "";
   var lined = {};        // player id by shirt slot (1 = QB), noted while lining up
   var touching = false, liftedAt = 0; // the finger or mouse button on the game
+  var pointer = "";      // "mouse", "touch" or "pen": what last touched the screen
+  var held = {};         // arrow keys held down
+  var keySnap = false;   // an arrow key asked for the snap
 
   function first(list) {
     for (var k in list) if (Object.prototype.hasOwnProperty.call(list, k)) return list[k];
@@ -127,7 +134,7 @@
     };
     window._eb1 = function () { // s_set_up_play: any play the game sets up itself is the coach's call
       if (!ownCall) { current = null; if (!audibling) called = false; }
-      snapAt = 0; snapped = false; live = null; notice = ""; lined = {};
+      snapped = false; live = null; notice = ""; lined = {}; keySnap = false;
       var r = setUpPlay.apply(this, arguments);
       if (current) {
         try { lineUpDefense(); }
@@ -136,16 +143,34 @@
       return r;
     };
     var swipes = window._681;
-    window._681 = function () { // the runner's swipes: the touch that snapped the ball isn't one
+    window._681 = function () { // the runner's controls: the input that snapped the ball isn't one
       if (live && live.guard) {
-        if (touching || performance.now() - liftedAt < 220) { window.global._J41 = 0; window.global._K41 = 0; }
-        else live.guard = false;
+        var busy = live.auto || touching || performance.now() - liftedAt < 220 || Object.keys(held).length > 0;
+        if (busy) { window.global._J41 = 0; window.global._K41 = 0; return; }
+        live.guard = false;
       }
       return swipes.apply(this, arguments);
     };
     [["pointerdown", true], ["touchstart", true], ["pointerup", false], ["pointercancel", false], ["touchend", false], ["touchcancel", false]].forEach(function (e) {
-      window.addEventListener(e[0], function () { if (touching && !e[1]) liftedAt = performance.now(); touching = e[1]; }, { capture: true, passive: true });
+      window.addEventListener(e[0], function (event) {
+        if (event.pointerType) pointer = event.pointerType;
+        else if (e[0] === "touchstart") pointer = "touch";
+        if (touching && !e[1]) liftedAt = performance.now();
+        touching = e[1];
+      }, { capture: true, passive: true });
     });
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", function (e) { delete held[e.key]; }, true);
+    window.addEventListener("blur", function () { held = {}; });
+    var movement = window._281;
+    window._281 = function (p) { // moving with the ball in play: the quarterback's first steps
+      if (live && live.auto && p && p.id === live.qb.id && window._V01(p._W01)) {
+        p._o71 = 1; // force
+        p._541 = window._a71(p, p); // direction along the path
+        return;
+      }
+      return movement.apply(this, arguments);
+    };
     window._bg1 = function () { // s_do_audible
       audibling = true;
       try { return audible.apply(this, arguments); }
@@ -223,11 +248,24 @@
       b._X_ > 0 && !window._cg4 && !first(window._si(OBJ_DIALOG)));
   }
 
+  /* ---------- keys ---------- */
+  function keyed() { return !!current && (current.type === "qbrun" || current.type === "option"); }
+  function onKey(e) {
+    var m = match(), b = m && ball();
+    if (ARROWS[e.key]) {
+      held[e.key] = true;
+      if (b && !e.repeat && keyed() && !panel.classList.contains("open") && preSnap(m, b)) { keySnap = true; e.preventDefault(); }
+    } else if ((e.key === "e" || e.key === "E") && live && live.phase && !e.repeat) {
+      choose("ball");
+      e.preventDefault();
+    }
+  }
+
   /* ---------- while the play runs ---------- */
   function dropPath(p) {
     if (p && p._W01 !== undefined && window._V01(p._W01)) { window._a11(p._W01); p._W01 = -4; }
   }
-  /* A handoff or option snaps with one touch: once the finger is down on the field. */
+  /* A snap by touch: a finger down on the field (or a gamepad aiming). */
   function touchedField(state) {
     if (state === 2 || state === LIVE_LAST) return true;
     return state === 1 && Number(window._o01(0)) > BUTTON_ROW;
@@ -241,10 +279,15 @@
     window._cr(back, 87); window._cr(back, 89); // the audible and field goal buttons
     live = { carrier: back, release: 650, time: 0, guard: true };
   }
-  function startOption(b, qb) {
+  /* A quarterback run or option: he takes off along the play's path by himself for a couple
+     of steps, then he is yours. */
+  function startRun(m, b, qb) {
     window._b11(b, b, 1); // s_qb_run, keeping the path he was given
+    window._cr(qb, 87); window._cr(qb, 89);
     var o = current.option;
-    live = { play: current, qb: qb, carrier: qb, phase: o.give ? "give" : "pitch", release: 700, time: 0, guard: true };
+    live = { play: current, qb: qb, carrier: qb, phase: o ? (o.give ? "give" : "pitch") : null,
+      auto: { x: qb.x, y: qb.y }, release: 0, time: 0, guard: true };
+    if (current.id === "sneak") live.sneak = D.sneakTarget(quarterback().power, Math.random);
   }
   /* The ball changes hands: a give or a pitch. */
   function transfer(slot) {
@@ -256,14 +299,13 @@
     window._221(man, b);
     live.qb._O01 = 5; // the quarterback turns blocker
     dropPath(live.qb);
-    live.carrier = man; live.phase = null; live.release = live.time + 550;
+    live.carrier = man; live.phase = null; live.auto = null; live.guard = false; live.release = live.time + 550;
     return true;
   }
   function keep() {
     if (!live || !live.phase) return;
     var o = live.play.option;
-    if (live.phase === "give" && o.pitch) live.phase = "pitch";
-    else { live.phase = null; live.release = Math.min(live.release, live.time + 150); }
+    live.phase = live.phase === "give" && o.pitch ? "pitch" : null;
   }
   function choose(what) {
     if (!live || !live.phase) return;
@@ -271,46 +313,59 @@
     else transfer(live.play.option[live.phase]);
   }
 
+  /* A pitch stays on until the pitch man is gone, or has fallen behind the play downfield. */
+  function canPitch(m) {
+    var man = onOffense(NUMBER_BY_SLOT[live.play.option.pitch]), way = facingOf(live.qb);
+    if (!man || Number(man._k31) || live.time > 5000) return false;
+    var past = (live.qb.x - Number(m._B01)) * way > 4, ahead = (man.x - live.qb.x) * way > 10;
+    return !(past && ahead);
+  }
+
   var last = 0;
   function watch(m, b) {
     var now = performance.now(), step = Math.min(now - (last || now), 100);
     last = now;
-    var state = Number(b._kp);
-    if (state === 0) { snapAt = 0; live = null; return; }
-    if (window._cg4) { snapAt = 0; return; }
+    var state = Number(b._kp), holder = holderOf(b), underCenter = holder && Number(holder._O01) === 1;
+    if (state === 0) {
+      live = null;
+      if (keySnap && keyed() && underCenter && preSnap(m, b)) startRun(m, b, holder);
+      keySnap = false;
+      return;
+    }
+    keySnap = false;
+    if (window._cg4) return;
+    if (current && current.type && !live && underCenter) {
+      if (current.type === "handoff" && touchedField(state)) { startHandoff(m, b); return; }
+      if (keyed() && (state === 1 || state === 2)) {
+        var pad = window.global && window.global._H01;
+        if (pointer === "mouse" && !pad) { b._kp = 0; return; } // a click doesn't snap these
+        if (touchedField(state)) { startRun(m, b, holder); return; }
+      }
+    }
     if (!snapped && (state === 2 || state === LIVE_LAST || state === STUFFABLE || state === HANDOFF)) {
       snapped = true;
       called = false;
       if (current) history.push(current.type ? "run" : "pass");
     }
-    var holder = holderOf(b);
-    if (current && current.type && !live && holder && Number(holder._O01) === 1 && touchedField(state)) {
-      if (current.type === "handoff") { startHandoff(m, b); return; }
-      if (current.type === "option") { startOption(b, holder); return; }
-    }
     if (current && current.type === "handoff" && !live && state === HANDOFF) { // you tapped the back yourself
       live = { carrier: onOffense(NUMBER_BY_SLOT.rb), release: 650, time: 0 };
     }
-    runWatcher(b, holder, state, now);
     if (!live) return;
     live.time += step;
     if (state !== STUFFABLE) { if (state !== HANDOFF) live.phase = null; return; }
+    if (live.auto && holder === live.qb) {
+      var moved = Math.hypot(holder.x - live.auto.x, holder.y - live.auto.y);
+      if (moved >= AUTO_STEPS || live.time > 1100) {
+        live.auto = null;
+        dropPath(holder);
+        holder._541 = facingOf(holder) < 0 ? 180 : 0; // turn upfield; steering is yours now
+      }
+    }
     if (live.phase === "give" && live.time > live.play.option.window) keep();
-    if (live.phase === "pitch" && ((live.qb.x - Number(m._B01)) * facingOf(live.qb) > 4 || live.time > 3200)) keep();
-    /* After a moment the runner is all yours. */
-    if (!live.phase && live.time > live.release && holder === live.carrier) dropPath(holder);
+    if (live.phase === "pitch" && !canPitch(m)) keep();
+    /* A back or receiver follows his path for a moment after getting the ball. */
+    if (live.release && live.time > live.release && holder === live.carrier) dropPath(holder);
     if (live.sneak !== undefined) stuffSneak(m, holder);
-  }
-  /* Designed runs: shortly after the snap the quarterback tucks the ball and goes. */
-  function runWatcher(b, holder, state, now) {
-    if (!current || current.type !== "qbrun" || live) return;
-    if (state < LIVE_FIRST || state > LIVE_LAST || !holder || Number(holder._O01) !== 1) return;
-    if (!snapAt) { snapAt = now; return; }
-    if (now - snapAt < current.qb.after) return;
-    dropPath(holder);
-    window._b11(b, b, 1); // s_qb_run
-    live = { carrier: holder, release: 0, time: 0 };
-    if (current.id === "sneak") live.sneak = D.sneakTarget(quarterback().power, Math.random);
   }
   /* The pile closes: once a sneak has made its yards the next man up brings him down. */
   function stuffSneak(m, holder) {
@@ -382,7 +437,7 @@
   }
 
   var LISTS = { pass: "PASS", run: "RUN", option: "OPTION" };
-  var info, kickRow, choices, giveButton, keepButton;
+  var info, kickRow, choices, giveButton, giveWord, keepButton;
   function renderCards() {
     var m = match(), qb = quarterback(), plays = P.forStyle(P[LISTS[tab]], qb.style);
     grid.textContent = "";
@@ -437,6 +492,7 @@
     root.appendChild(openButton); root.appendChild(panel);
     choices = el("div"); choices.id = "pb-live";
     giveButton = button("pb-choice", "", function () { choose("ball"); });
+    giveWord = el("span"); giveButton.appendChild(giveWord); giveButton.appendChild(el("span", "pb-key", " (E)"));
     keepButton = button("pb-choice keep", "KEEP", function () { choose("keep"); });
     giveButton.dataset.choice = "ball"; keepButton.dataset.choice = "keep";
     choices.appendChild(giveButton); choices.appendChild(keepButton);
@@ -468,9 +524,10 @@
     choices.classList.toggle("show", !!choice);
     if (choice) {
       var words = choice === "give" ? "GIVE" : "PITCH";
-      if (giveButton.textContent !== words) giveButton.textContent = words;
+      if (giveWord.textContent !== words) giveWord.textContent = words;
     }
-    var text = "PLAYS: " + (current ? current.name.toUpperCase() : "COACH'S CALL");
+    var text = "PLAYS: " + (current ? current.name.toUpperCase() : "COACH'S CALL") +
+      (keyed() ? (pointer === "touch" ? " - TAP TO SNAP" : " - ARROW KEY SNAPS") : "");
     if (text !== label) { label = text; openButton.textContent = text; }
   }
 

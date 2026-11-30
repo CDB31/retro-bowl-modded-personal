@@ -13,7 +13,7 @@
    A play's routes give each slot a route id, "block", "lead" (pulling blocker) or
    "run" (follow the play's own path in `paths`).
    type "handoff": the running back gets the ball at the snap.
-   type "qbrun": the quarterback tucks it and goes after `qb.after` ms.
+   type "qbrun": the quarterback tucks it and goes, starting along `qb.pts`.
    type "option": the quarterback runs and chooses to give or pitch while the play is live.
    styles: which quarterback styles have the play (leave it out for everyone). */
 (function (root) {
@@ -81,15 +81,15 @@
     { id: "hbdraw", name: "HB Draw", type: "handoff", formation: "spread", tip: "Run at a spread out defense",
       routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "run" }, paths: { rb: [[0, 0], [40, 0], [80, -26], [240, -34]] } },
     /* quarterback runs */
-    { id: "sneak", name: "QB Sneak", type: "qbrun", formation: "heavy", tip: "A yard or two", qb: { after: 60, pts: null },
+    { id: "sneak", name: "QB Sneak", type: "qbrun", formation: "heavy", tip: "A yard or two", qb: { pts: null },
       routes: { x: "block", y: "block", h: "block", z: "block", rb: "block" } },
-    { id: "draw", name: "QB Draw", type: "qbrun", formation: "spread", tip: "Fake pass, then go", styles: ["dual", "general"], qb: { after: 750, pts: [[0, 0], [-52, 0]] },
+    { id: "draw", name: "QB Draw", type: "qbrun", formation: "spread", tip: "Drop back, then go", styles: ["dual", "general"], qb: { pts: [[0, 0], [-52, 0]] },
       routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "block" } },
-    { id: "power", name: "QB Power", type: "qbrun", formation: "iform", tip: "Follow the lead blockers", styles: ["dual"], qb: { after: 330, pts: [[0, 0], [8, 48]] },
+    { id: "power", name: "QB Power", type: "qbrun", formation: "iform", tip: "Follow the lead blockers", styles: ["dual"], qb: { pts: [[0, 0], [8, 48]] },
       routes: { x: "go", y: "lead", h: "block", z: "block", rb: "lead" } },
-    { id: "sweep", name: "QB Sweep", type: "qbrun", formation: "trips", tip: "Race to the wide side", styles: ["dual"], qb: { after: 520, pts: [[0, 0], [-14, 62], [-6, 118]] },
+    { id: "sweep", name: "QB Sweep", type: "qbrun", formation: "trips", tip: "Race to the wide side", styles: ["dual"], qb: { pts: [[0, 0], [-14, 62], [-6, 118]] },
       routes: { x: "go", y: "block", h: "block", z: "block", rb: "lead" } },
-    { id: "counter", name: "QB Counter", type: "qbrun", formation: "pistol", tip: "Hit the short side", styles: ["dual"], runSide: -1, qb: { after: 500, pts: [[0, 0], [-16, 20], [-2, -66]] },
+    { id: "counter", name: "QB Counter", type: "qbrun", formation: "pistol", tip: "Hit the short side", styles: ["dual"], runSide: -1, qb: { pts: [[0, 0], [-16, 20], [-2, -66]] },
       routes: { x: "block", y: "lead", h: "block", z: "go", rb: "lead" } }
   ];
 

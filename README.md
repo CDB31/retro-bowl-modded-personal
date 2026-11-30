@@ -24,9 +24,11 @@ Before the snap, on offense, press **PLAYS** at the bottom of the screen. It wor
 
 - **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot, Pistol Sail, plus Levels or Bomb for some styles.
 - **RUN**: HB Dive, Off Tackle, Outside Zone, HB Toss, HB Counter and HB Draw (touch the field to snap and hand off), and the quarterback runs below.
-- **OPTION**: Zone Read, Speed Option and Triple Option. Touch the field to snap, then press **GIVE**, **PITCH** or **KEEP**.
+- **OPTION**: Zone Read, Speed Option and Triple Option. **E** (or the **GIVE**/**PITCH** button) hands the ball off or pitches it; do nothing, or press **KEEP**, to run it yourself.
 - **FIELD GOAL** and **PUNT** send out the kicking team on any down.
 - **COACH'S CALL**, the default, keeps the game's own random plays. A call lasts for one play.
+
+Quarterback runs and options snap when you press an **arrow key** (on a phone or tablet, touch the field). The quarterback takes about two steps along the play on his own, then you steer him. You can pitch as long as the pitch man has not fallen behind the play downfield.
 
 Your first call before a snap is free. Changing it costs an audible, the same as the game's **Change Play** button.
 
