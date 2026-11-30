@@ -78,6 +78,8 @@ The **League** tab shows the season around you.
 - **Leaders**: passing, rushing, receiving, tackles, sacks and interceptions.
 - **Teams**: every roster, rated on the same scale as you, with a card for each player.
 
+Simulated scores and statistics are tuned to recent college and NFL seasons: college teams score about 26 points a game and run more, NFL teams about 23 with more field goals, and season leaders land near real totals.
+
 Postseason fields come from these standings, and your teammates in played games are the ones on your roster.
 
 Each game can be simulated or played in the real Retro Bowl engine with your quarterback. **Auto sim ahead** skips through quiet weeks.
