@@ -9,6 +9,7 @@ A fan made version of Retro Bowl with a QB career mode and a playbook.
 - [QB career mode](#qb-career-mode): college, the draft and the NFL
 - [League](#league): rosters, standings, Top 25 and stat leaders
 - [Playbook](#playbook): pass, run and option plays, field goals and punts
+- [Simulate](#simulate): skip a drive, a half or the rest of a game
 - Faster players
 - Optional starter save on first launch
 - No achievement pop-ups
@@ -44,6 +45,16 @@ The playbook depends on the starting quarterback's style:
 In a career your style is the one you picked (a quarterback who builds top speed becomes a Field General). In coaching games it comes from the quarterback's ratings.
 
 The defense reacts to what it can see: it stacks the line against heavy formations and teams that keep running, backs off teams that keep throwing, watches a Dual Threat with a linebacker, and crowds the middle on a sneak. A sneak usually gains 0 to 3 yards; once in a while a strong quarterback breaks through.
+
+## Simulate
+
+Before the snap, on offense, press **SIM** next to the playbook to skip part of the game:
+
+- **THIS DRIVE**: finishes your current possession.
+- **TO HALFTIME**, **TO THE 4TH QUARTER** or **TO THE FINAL MINUTE**: you take over again from there.
+- **REST OF THE GAME**: plays out to the final whistle.
+
+Team ratings and your quarterback's Accuracy, Arm Strength and style decide the drives. The score, the box score and your passing and rushing stats all count, and a report shows what happened. Overtime cannot be simulated.
 
 ## QB career mode
 

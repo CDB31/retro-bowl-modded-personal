@@ -1,5 +1,5 @@
-/* Playbook: call a pass, run or option play, or send out the kicking team, before the snap.
-   Works in every game. Leaving it alone keeps the game's own random plays.
+/* Playbook: call a pass, run or option play, send out the kicking team, or simulate part
+   of the game (sim.js), before the snap. Works in every game. Leaving it alone keeps the game's own random plays.
 
    Your first call at the line is free; changing it costs an audible. The plays on offer
    depend on the starting quarterback's style.
@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var P = window.QBPlays, D = window.QBDefense;
+  var P = window.QBPlays, D = window.QBDefense, S = window.QBSim;
   var OBJ_CONTROLLER = 64, OBJ_PLAYER = 73, OBJ_MATCH = 71, OBJ_DIALOG = 46;
   var LIVE_FIRST = 2, LIVE_LAST = 3; // ball states while the quarterback still holds a live snap
   var SLOT_BY_NUMBER = { 2: "rb", 8: "h", 9: "x", 10: "y", 11: "z" };
@@ -21,7 +21,7 @@
   var BUTTON_ROW = 90; // taps above this (screen units) belong to the game's own audible and kick buttons
   var AUTO_STEPS = 44; // pixels (about two steps) the quarterback moves before you take over
   var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
-  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71"];
+  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71", "_yb1", "_Zb1"];
 
   var current = null;  // play being applied to the formation on the field
   var ownCall = false; // true while this file is the one rebuilding the play
@@ -254,7 +254,7 @@
     var m = match(), b = m && ball();
     if (ARROWS[e.key]) {
       held[e.key] = true;
-      if (b && !e.repeat && keyed() && !panel.classList.contains("open") && preSnap(m, b)) { keySnap = true; e.preventDefault(); }
+      if (b && !e.repeat && keyed() && !root.querySelector(".pb-panel.open") && preSnap(m, b)) { keySnap = true; e.preventDefault(); }
     } else if ((e.key === "e" || e.key === "E") && live && live.phase && !e.repeat) {
       choose("ball");
       e.preventDefault();
@@ -381,7 +381,8 @@
   }
 
   /* ---------- screen ---------- */
-  var root, openButton, panel, grid, tabs;
+  var root, openButton, panel, grid, tabs, simButton, simPanel, simList, report, reportLines;
+  var pending = false; // a simulation is about to run
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -465,7 +466,48 @@
     }
     Array.prototype.forEach.call(tabs.children, function (t) { t.classList.toggle("on", t.dataset.tab === tab); });
   }
+  /* Skip ahead: the drives are worked out from the ratings, yours included. */
+  function sim(target) {
+    var m = match(), b = ball(), c = controller();
+    if (!m || !b || !preSnap(m, b)) return null;
+    var under = onOffense(1) || holderOf(b), map = under && under._7j;
+    var result = S.apply(m, c, map, quarterback().style === "dual", target);
+    current = null; called = false; live = null;
+    return result;
+  }
+  /* Wait for the tap on the menu to finish, so the game doesn't take it as its own. */
+  function simSoon(target) {
+    current = null; called = false; pending = true;
+    window.setTimeout(function () {
+      pending = false;
+      try {
+        var result = sim(target);
+        if (result) showReport(result.lines);
+      } catch (e) { console.error("Playbook: could not simulate", e); }
+    }, 300);
+  }
+  function showReport(lines) {
+    reportLines.textContent = "";
+    lines.forEach(function (line) { reportLines.appendChild(el("p", "pb-line-text", line)); });
+    report.classList.add("open");
+  }
+  function simTargets() {
+    var m = match(), c = controller();
+    return m && c ? S.available(S.read(m, c, null, false)) : [];
+  }
+  function showSim(show) {
+    simPanel.classList.toggle("open", show);
+    if (!show) return;
+    panel.classList.remove("open");
+    simList.textContent = "";
+    simTargets().forEach(function (t) {
+      var b = button("pb-btn", t.name, function () { showSim(false); simSoon(t.id); });
+      b.dataset.sim = t.id;
+      simList.appendChild(b);
+    });
+  }
   function showPanel(show) {
+    if (show) simPanel.classList.remove("open");
     panel.classList.toggle("open", show);
     if (show) renderCards();
   }
@@ -489,7 +531,22 @@
     foot.appendChild(coach);
     foot.appendChild(button("pb-btn", "CLOSE", function () { showPanel(false); }));
     [tabs, info, grid, kickRow, foot].forEach(function (n) { panel.appendChild(n); });
-    root.appendChild(openButton); root.appendChild(panel);
+    var bar = el("div", "pb-bar");
+    simButton = button("pb-open", "SIM", function () { showSim(true); });
+    simButton.classList.add("pb-sim-open");
+    bar.appendChild(openButton); bar.appendChild(simButton);
+    simPanel = el("div", "pb-panel pb-sim");
+    simList = el("div", "pb-sim-list");
+    simPanel.appendChild(el("div", "pb-title", "SIMULATE"));
+    simPanel.appendChild(el("div", "pb-info", "Your ratings and the teams decide what happens. Stats count."));
+    simPanel.appendChild(simList);
+    simPanel.appendChild(button("pb-btn", "BACK TO THE GAME", function () { showSim(false); }));
+    root.appendChild(bar); root.appendChild(panel); root.appendChild(simPanel);
+    report = el("div", "pb-panel pb-sim"); report.id = "pb-report";
+    reportLines = el("div", "pb-report-lines");
+    report.appendChild(el("div", "pb-title", "SIM REPORT"));
+    report.appendChild(reportLines);
+    report.appendChild(button("pb-btn", "CONTINUE", function () { report.classList.remove("open"); }));
     choices = el("div"); choices.id = "pb-live";
     giveButton = button("pb-choice", "", function () { choose("ball"); });
     giveWord = el("span"); giveButton.appendChild(giveWord); giveButton.appendChild(el("span", "pb-key", " (E)"));
@@ -497,7 +554,7 @@
     giveButton.dataset.choice = "ball"; keepButton.dataset.choice = "keep";
     choices.appendChild(giveButton); choices.appendChild(keepButton);
     /* Keep taps on the playbook away from the game underneath, so they never snap the ball. */
-    [root, choices].forEach(function (node) {
+    [root, choices, report].forEach(function (node) {
       ["mousedown", "mouseup", "click", "pointerdown", "pointerup", "touchstart", "touchmove", "touchend", "wheel"].forEach(function (type) {
         node.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
       });
@@ -511,16 +568,19 @@
     var show = false, choice = null;
     try {
       var m = match(), b = m && ball();
+      if (!m) report.classList.remove("open");
       if (m && b) {
         watch(m, b);
-        show = preSnap(m, b);
+        show = !pending && preSnap(m, b);
+        if (show) report.classList.remove("open");
         if (live && live.phase && !window._cg4) choice = live.phase;
       } else {
         current = null; called = false; live = null; history = [];
       }
     } catch (e) { /* the match is being torn down */ }
     root.classList.toggle("show", show);
-    if (!show) panel.classList.remove("open");
+    if (!show) { panel.classList.remove("open"); simPanel.classList.remove("open"); }
+    else { var m2 = match(); simButton.style.display = m2 && Number(m2._Wy) < 5 ? "" : "none"; }
     choices.classList.toggle("show", !!choice);
     if (choice) {
       var words = choice === "give" ? "GIVE" : "PITCH";
@@ -532,12 +592,12 @@
   }
 
   function start() {
-    var ready = P && D && window._ft && window._681 && window._121 && NEEDED.every(function (n) { return typeof window[n] === "function"; }) && window._ZS2;
+    var ready = P && D && S && window._ft && window._681 && window._121 && NEEDED.every(function (n) { return typeof window[n] === "function"; }) && window._ZS2;
     if (!ready) { window.setTimeout(start, 500); return; }
     installHooks();
     build();
     window.requestAnimationFrame(frame);
-    window.QBPlaybook = { call: call, kick: kick, choose: choose, current: function () { return current; }, live: function () { return live; } };
+    window.QBPlaybook = { call: call, kick: kick, choose: choose, sim: sim, current: function () { return current; }, live: function () { return live; } };
   }
   start();
 })();

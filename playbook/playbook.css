@@ -2,8 +2,19 @@
 #pb{display:none;font-family:"Press Start 2P",monospace;color:#fff;line-height:1.6}
 #pb.show{display:block}
 #pb *{box-sizing:border-box}
+/* The sim report outlives the playbook buttons, so it sits outside #pb. */
+#pb-report{font-family:"Press Start 2P",monospace;color:#fff;line-height:1.6}
+#pb-report *{box-sizing:border-box}
 .pb-open,.pb-tab,.pb-btn,.pb-card,.pb-choice{font-family:"Press Start 2P",monospace;color:#fff;background:#1a4fd6;border:2px solid #fff;border-radius:8px;cursor:pointer}
-.pb-open{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9980;font-size:10px;padding:12px 14px;border-width:3px;white-space:nowrap;box-shadow:#101010 4px 4px 0}
+.pb-bar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9980;display:flex;gap:10px}
+.pb-open{font-size:10px;padding:12px 14px;border-width:3px;white-space:nowrap;box-shadow:#101010 4px 4px 0}
+.pb-sim-open{background:#163db0}
+.pb-panel.pb-sim{width:min(380px,calc(100vw - 12px));overflow-y:auto}
+.pb-sim .pb-btn{flex:none}
+.pb-sim-list{display:flex;flex-direction:column;gap:8px}
+.pb-title{font-size:11px;text-align:center}
+.pb-report-lines{display:flex;flex-direction:column;gap:6px;padding:6px 0}
+.pb-line-text{font-size:8px;line-height:1.8;text-align:center;margin:0}
 .pb-panel{
   position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10002;display:none;flex-direction:column;gap:8px;
   width:min(720px,calc(100vw - 12px));max-height:calc(100% - 12px);padding:10px;
@@ -29,7 +40,10 @@
 .pb-name{font-size:8px;text-align:center}
 .pb-tip{font-size:6px;color:#cfdcff;text-align:center;line-height:1.7}
 @media (max-height:520px){
-  .pb-open{font-size:8px;padding:8px 10px;bottom:4px}
+  .pb-bar{bottom:4px}
+  .pb-open{font-size:8px;padding:8px 10px}
+  .pb-sim .pb-btn{padding:7px 6px}
+  .pb-sim-list{gap:5px}
   .pb-diagram{max-height:70px}
   .pb-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 }
