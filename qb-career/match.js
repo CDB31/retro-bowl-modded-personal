@@ -272,6 +272,7 @@
     try { backup(); } catch (e) { return "Browser storage is full, so your save couldn't be backed up. The game was not started."; }
     installHooks();
     var college = cfg.level === "college";
+    window._jaxPace = college ? 1 : 1.035; // the pros are a touch faster, on both sides of the ball
     var myUid = college ? 0 : cfg.my.uid, oppUid = college ? 1 : cfg.opp.uid;
     active = { cfg: cfg, ended: false, myUid: myUid, oppUid: oppUid, homeUid: cfg.home ? myUid : oppUid,
       onResult: callbacks.onResult, onAbort: callbacks.onAbort, qbMap: null };

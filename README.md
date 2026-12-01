@@ -11,7 +11,8 @@ A fan made version of Retro Bowl with a QB career mode and a playbook.
 - [League](#league): rosters, standings, Top 25 and stat leaders
 - [Playbook](#playbook): pass, run and option plays, field goals and punts
 - [Simulate](#simulate): skip a drive, a half or the rest of a game
-- Faster players
+- Faster players (a touch faster again in NFL games)
+- The ball carrier's game stats show beside his name
 - Optional starter save on first launch
 - No achievement pop-ups
 - Unlocked full version / no nag walls in the web build
@@ -30,7 +31,7 @@ Before the snap, on offense, press **PLAYS** at the bottom of the screen. It wor
 - **FIELD GOAL** and **PUNT** send out the kicking team on any down.
 - **COACH'S CALL**, the default, keeps the game's own random plays. A call lasts for one play.
 
-Quarterback runs and options snap when you press an **arrow key** (on a phone or tablet, touch the field). The quarterback takes about two steps along the play on his own, then you steer him. You can pitch as long as the pitch man has not fallen behind the play downfield.
+Quarterback runs and options snap when you press an **arrow key** or **W A S D** (which work the same as the arrows) (on a phone or tablet, touch the field). The quarterback takes about two steps along the play on his own, then you steer him. You can pitch as long as the pitch man has not fallen behind the play downfield.
 
 Your first call before a snap is free. Changing it costs an audible, the same as the game's **Change Play** button.
 

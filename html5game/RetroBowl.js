@@ -60773,6 +60773,7 @@ function _qh1(_bi, _ci) {
 							if (yyGetBool(_Ih1._X_) && yyGetBool(yyfnotequal(_jj(_bi, _ci, _Ih1._X_)._H51, ''))) {
 								{
 									var _3z = _jj(_bi, _ci, _Ih1._X_)._H51;
+									if (window._jaxCarrierLabel) _3z = window._jaxCarrierLabel(_jj(_bi, _ci, _Ih1._X_), _3z); /* game stats beside the ball carrier's name */
 									var _Jh1 = yyfminus(_Ri(_NF()), 16);
 									_Kh1(
 										_Ih1,
@@ -82337,7 +82338,7 @@ function _r7(_bi, _ci) {
 			) {
 				_xK1 = 0.6;
 			}
-			var _jaxSp = 1.1; /* every player moves a little faster than the original game */
+			var _jaxSp = 1.1 * (window._jaxPace || 1); /* every player moves a little faster than the original game; the NFL a little more */
 			_bi._Da = yyfplus(
 				_bi._Da,
 				yyftime(yyftime(yyftime(_Ri(_V11(_bi._541)), _Ri(_bi._o71)), _Ri(_bi._j51)), _jaxSp)

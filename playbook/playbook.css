@@ -6,7 +6,7 @@
 #pb-report{font-family:"Press Start 2P",monospace;color:#fff;line-height:1.6}
 #pb-report *{box-sizing:border-box}
 .pb-open,.pb-tab,.pb-btn,.pb-card,.pb-choice{font-family:"Press Start 2P",monospace;color:#fff;background:#1a4fd6;border:2px solid #fff;border-radius:8px;cursor:pointer}
-.pb-bar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9980;display:flex;gap:10px}
+.pb-bar{position:fixed;right:10px;bottom:8px;z-index:9980;display:flex;gap:10px}
 .pb-open{font-size:10px;padding:12px 14px;border-width:3px;white-space:nowrap;box-shadow:#101010 4px 4px 0}
 .pb-sim-open{background:#163db0}
 .pb-panel.pb-sim{width:min(380px,calc(100vw - 12px));overflow-y:auto}

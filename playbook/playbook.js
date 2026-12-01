@@ -21,6 +21,7 @@
   var BUTTON_ROW = 90; // taps above this (screen units) belong to the game's own audible and kick buttons
   var AUTO_STEPS = 44; // pixels (about two steps) the quarterback moves before you take over
   var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+  var WASD = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" }; // the same as the arrows
   var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71", "_yb1", "_Zb1"];
 
   var current = null;  // play being applied to the formation on the field
@@ -159,6 +160,22 @@
         touching = e[1];
       }, { capture: true, passive: true });
     });
+    /* W, A, S and D are turned into the arrow keys before anything else sees them. */
+    var CODES = { ArrowUp: 38, ArrowLeft: 37, ArrowDown: 40, ArrowRight: 39 };
+    ["keydown", "keyup"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        var arrow = WASD[String(e.key).toLowerCase()];
+        if (!arrow || e.isTrusted === false || e.ctrlKey || e.metaKey || e.altKey) return;
+        var t = e.target && e.target.tagName;
+        if (t === "INPUT" || t === "TEXTAREA") return; // typing a name
+        e.stopImmediatePropagation(); e.preventDefault();
+        var copy = new KeyboardEvent(type, { key: arrow, code: arrow, bubbles: true, cancelable: true, repeat: e.repeat, shiftKey: e.shiftKey });
+        Object.defineProperty(copy, "keyCode", { value: CODES[arrow] });
+        Object.defineProperty(copy, "which", { value: CODES[arrow] });
+        copy.synthetic = true;
+        (e.target || window).dispatchEvent(copy);
+      }, true);
+    });
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", function (e) { delete held[e.key]; }, true);
     window.addEventListener("blur", function () { held = {}; });
@@ -169,6 +186,17 @@
         p._541 = window._a71(p, p); // direction along the path
         return;
       }
+      /* The game drops everyone's route once the quarterback has the ball, so the back on a
+         option or a quarterback run never ran his. He follows it until it ends. */
+      if (live && live.play && p && p.id !== live.qb.id && (Number(p._O01) === 2 || Number(p._O01) === 3 || Number(p._O01) === 4) &&
+          window._V01(p._W01)) {
+        var b = ball();
+        if (b && b._X_ === live.qb.id && !Number(p._k31)) {
+          p._o71 = 1;
+          p._541 = window._a71(p, p);
+          return;
+        }
+      }
       return movement.apply(this, arguments);
     };
     window._bg1 = function () { // s_do_audible
@@ -177,6 +205,26 @@
       finally { audibling = false; }
     };
   }
+
+  /* The ball carrier's name on the field, with this game's stats beside it. */
+  window._jaxCarrierLabel = function (p, name) {
+    try {
+      var map = p && p._7j;
+      if (!map) return name;
+      var n = function (k) { return Number(window._Ai(map, "stat_" + k)) || 0; };
+      var att = n("attempts"), car = n("rush_attempts"), parts = [];
+      if (att) {
+        parts.push(n("complete") + "/" + att + " " + n("yards") + "Y");
+        if (n("touchdowns")) parts.push(n("touchdowns") + "TD");
+        if (n("int")) parts.push(n("int") + "INT");
+        if (car) parts.push(car + "CAR " + n("rush_yards") + "Y" + (n("rush_touchdowns") ? " " + n("rush_touchdowns") + "TD" : ""));
+      } else {
+        if (car) parts.push(car + "CAR " + n("rush_yards") + "Y" + (n("rush_touchdowns") ? " " + n("rush_touchdowns") + "TD" : ""));
+        if (n("complete")) parts.push(n("complete") + "REC " + n("yards") + "Y" + (n("touchdowns") ? " " + n("touchdowns") + "TD" : ""));
+      }
+      return parts.length ? name + " " + parts.join(" ") : name;
+    } catch (e) { return name; }
+  };
 
   function each(object) {
     var list = window._si(object), out = [];
