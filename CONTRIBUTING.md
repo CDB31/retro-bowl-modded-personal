@@ -49,7 +49,7 @@ Changes involving saves should be handled carefully.
 
 `index.html` — Main page  
 `boot.js` — Starts the game, offers the starter save and hides achievement pop-ups  
-`qb-career/` — QB career mode: `data.js` (schools, teams, text), `league.js` (rosters, standings and stats, no browser code), `engine.js` (career rules, no browser code), `match.js` (runs a career game in the game engine), `ui.js` and `style.css` (career screens)  
+`qb-career/` — QB career mode: `data.js` (schools, teams, text), `league.js` (rosters, standings and stats, no browser code), `recruit.js` (recruiting and the transfer portal, no browser code), `engine.js` (career rules, no browser code), `match.js` (runs a career game in the game engine), `ui.js` and `style.css` (career screens)  
 `playbook/` — Play calling: `plays.js` (formations, routes, plays and QB styles), `defense.js` (how the defense lines up), `sim.js` (simulates part of a game), `playbook.js` (applies a call in a game) and `playbook.css`  
 `html5game/` — Game code and assets  
 `saves/` — Included starter save data

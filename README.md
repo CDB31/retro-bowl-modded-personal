@@ -7,6 +7,7 @@ A fan made version of Retro Bowl with a QB career mode and a playbook.
 ## Features
 
 - [QB career mode](#qb-career-mode): college, the draft and the NFL
+- [Recruiting](#recruiting) and a [transfer portal](#transfer-portal)
 - [League](#league): rosters, standings, Top 25 and stat leaders
 - [Playbook](#playbook): pass, run and option plays, field goals and punts
 - [Simulate](#simulate): skip a drive, a half or the rest of a game
@@ -60,12 +61,37 @@ Team ratings and your quarterback's Accuracy, Arm Strength and style decide the 
 
 Click **QB CAREER** and create a quarterback.
 
-1. **Commit** to a college. Your recruit star rating and style decide your starting ratings and which schools make offers.
+1. **Get recruited** through your senior year of high school, then commit to a college. Your star rating and style decide your starting ratings and which schools notice you.
 2. **Win the job** in fall camp with drills and a scrimmage. A low overall can mean starting as a backup.
 3. **Plan each week**: classes, film, passing, weights, running, rest and media. Grades matter. A GPA under 2.0 makes you ineligible.
-4. **Play 3 or 4 college seasons** with depth chart battles, exams, the transfer portal, bowls and a playoff.
+4. **Play 3 or 4 college seasons** with depth chart battles, exams, the [transfer portal](#transfer-portal), bowls and a playoff.
 5. **Go to the draft**: mock drafts and projections, a combine, team interviews and draft day.
 6. **Live the NFL career**: camp battles, 18 week seasons, playoffs, training, free agency, trades and retirement.
+
+### Recruiting
+
+Your senior year runs from June to February. Each month you get 3 actions to spend on schools or on yourself.
+
+- **Your board** lists about 10 schools with their interest in you. Tap a school to call the coach, send film, attend its June camp or take one of 5 official visits.
+- **Work on yourself**: train for XP, study to raise your GPA, post highlights, or enter the June national showcase.
+- **Recruit grade**: high school games and the showcase move it. Gain a star and bigger programs start calling.
+- **Offers** need enough interest, a good enough grade and the school's GPA minimum. Reach schools may only offer a walk-on spot. Offers can be pulled, and other quarterbacks take spots while you wait.
+- A **visit** shows the school's QB1 and quarterback coach. If you never visit, you commit without knowing them.
+- **Verbal commitment** locks your spot and starts you with more coach trust, while other schools cool off. Backing out costs character.
+- **Early signing** in December gets you extra XP and trust. Otherwise pick from your offers on National Signing Day.
+- **Skip to Signing Day** handles the rest for you.
+
+Each college has a **scheme** (Pro Style, Spread, Air Raid or Option) and a **QB coach** rated 1 to 5. A good fit and a good coach mean faster XP and more trust. **NIL money** is paid every college season.
+
+### Transfer portal
+
+Once each offseason before your final year, you can enter the portal for a 3 week window with 2 actions a week.
+
+- Your **market value** comes from your overall, last season's starts and grade, awards and GPA.
+- Call coaches, send film and take up to 2 campus visits to turn interest into offers.
+- With an offer you can **ask for more NIL money** (the school may walk away) or **ask for the starting job** (a promise gives you more coach trust).
+- Offers disappear as other transfers sign, and every earlier transfer makes schools warier.
+- Your school may pay you to **stay**. If it doesn't, coming back costs coach trust.
 
 ### Ratings and XP
 
