@@ -104,6 +104,15 @@
     player._D61 = player.x; // route start
     player._E61 = player.y;
   }
+  /* The game's own plays only know a handful of routes. Receivers on a coach's call (and on
+     the computer's plays) sometimes run one of these instead, so no two plays look alike. */
+  var EXTRA_ROUTES = ["stutter", "jerk", "whip", "wheel", "sluggo", "outUp", "deepDrag", "seam", "drag", "fade", "stick", "angle", "crossFlat", "go"];
+  function stockVariety(player) {
+    if (Number(player._O01) !== 4 || Number(player._651) || !window._V01(player._W01) || Math.random() > 0.4) return;
+    var id = EXTRA_ROUTES[Math.floor(Math.random() * EXTRA_ROUTES.length)];
+    setPath(player, P.ROUTES[id].pts);
+  }
+
   /* The engine flips a route's sideways direction for players lined up below the middle
      of the field. Returns the value to store so that he moves `across` toward screen side `dir`. */
   function mirrored(across, startY, dir) { return across * dir * (startY > 300 ? -1 : 1); }
@@ -131,6 +140,7 @@
         try { var m = match(); if (m) place(self, m); }
         catch (e) { console.error("Playbook: could not place a player", e); current = null; }
       }
+      if (!current) { try { stockVariety(self); } catch (e) { console.error("Playbook: could not vary a route", e); } }
       return r;
     };
     window._eb1 = function () { // s_set_up_play: any play the game sets up itself is the coach's call

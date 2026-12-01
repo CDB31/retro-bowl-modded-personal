@@ -39,7 +39,15 @@
     whip: { name: "Whip", pts: [[0, 0], [60, 0], [85, 34], [80, -40]] },
     swing: { name: "Swing", pts: [[0, 0], [-6, -55], [30, -95]] },
     check: { name: "Check Down", pts: [[0, 0], [60, -12], [58, 6]] },
-    leak: { name: "Leak", pts: [[0, 0], [40, 4], [90, 60]] }
+    leak: { name: "Leak", pts: [[0, 0], [40, 4], [90, 60]] },
+    comeback: { name: "Comeback", pts: [[0, 0], [200, 0], [165, -22]] },
+    stick: { name: "Stick", pts: [[0, 0], [70, 0], [72, 14]] },
+    angle: { name: "Angle", pts: [[0, 0], [38, -6], [30, 20], [90, 70]] },
+    crossFlat: { name: "Shallow Cross", pts: [[0, 0], [24, 40], [34, 260]] },
+    stutter: { name: "Stutter Go", pts: [[0, 0], [60, 0], [76, 8], [270, 10]] },
+    jerk: { name: "Jerk", pts: [[0, 0], [120, 0], [122, 70], [118, 150]] },
+    texas: { name: "Texas", pts: [[0, 0], [24, 10], [70, 62], [130, 70]] },
+    chip: { name: "Chip & Flat", pts: [[0, 0], [10, -18], [44, -80]] }
   };
 
   var FORMATIONS = {
@@ -49,7 +57,11 @@
     empty: { name: "Empty", qb: 100, spots: { x: [-1, 112, 20], y: [-1, 60, 28], h: [1, 60, 28], rb: [1, 102, 28], z: [1, 145, 20] } },
     iform: { name: "I Form", qb: 42, spots: { x: [-1, 112, 20], y: [1, 0, 86], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 134] } },
     heavy: { name: "Heavy", qb: 32, heavy: true, spots: { x: [-1, 112, 20], y: [-1, 46, 12], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 100] } },
-    pistol: { name: "Pistol", qb: 68, spots: { x: [-1, 112, 20], y: [-1, 66, 28], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 120] } }
+    pistol: { name: "Pistol", qb: 68, spots: { x: [-1, 112, 20], y: [-1, 66, 28], h: [1, 46, 12], z: [1, 145, 20], rb: [1, 0, 120] } },
+    twins: { name: "Twins", qb: 100, spots: { x: [-1, 118, 20], y: [-1, 78, 28], h: [1, 46, 12], z: [1, 145, 20], rb: [-1, 36, 100] } },
+    wing: { name: "Wing", qb: 42, heavy: true, spots: { x: [-1, 112, 20], y: [-1, 54, 70], h: [1, 46, 12], z: [1, 100, 70], rb: [1, 0, 120] } },
+    flex: { name: "Flexbone", qb: 56, spots: { x: [-1, 118, 20], y: [-1, 58, 76], h: [1, 58, 76], z: [1, 145, 20], rb: [1, 0, 112] } },
+    quads: { name: "Quads", qb: 100, spots: { x: [-1, 112, 20], y: [1, 50, 26], h: [1, 84, 28], z: [1, 128, 22], rb: [-1, 36, 100] } }
   };
 
   var PASS = [
@@ -63,6 +75,13 @@
     { id: "shot", name: "Deep Shot", formation: "iform", tip: "Max protect, go long", routes: { x: "post", y: "block", h: "deepDrag", z: "sluggo", rb: "block" } },
     { id: "sail", name: "Pistol Sail", formation: "pistol", tip: "Double move outside", routes: { x: "outUp", y: "dig", h: "corner", z: "curl", rb: "leak" } },
     { id: "levels", name: "Levels", formation: "spread", tip: "Pick the open depth", styles: ["pocket", "general"], routes: { x: "dig", y: "drag", h: "deepDrag", z: "curl", rb: "check" } },
+    { id: "spacing", name: "Spacing", formation: "twins", tip: "Five quick, easy throws", routes: { x: "hitch", y: "stick", h: "flat", z: "curl", rb: "check" } },
+    { id: "dagger", name: "Dagger", formation: "trips", tip: "A seam clears the dig", routes: { x: "dig", y: "seam", h: "curl", z: "go", rb: "block" } },
+    { id: "ycross", name: "Y Cross", formation: "spread", tip: "Deep crosser over the top", routes: { x: "curl", y: "flat", h: "deepDrag", z: "post", rb: "check" } },
+    { id: "texas", name: "Texas", formation: "twins", tip: "Back works the middle", routes: { x: "post", y: "dig", h: "out", z: "go", rb: "texas" } },
+    { id: "boot", name: "Play Action Boot", formation: "iform", tip: "Fake the run, then throw", routes: { x: "post", y: "leak", h: "flat", z: "comeback", rb: "block" } },
+    { id: "stutter", name: "Stutter Go", formation: "quads", tip: "Freeze the corner, run past", routes: { x: "stutter", y: "angle", h: "seam", z: "outUp", rb: "chip" } },
+    { id: "jerk", name: "Jerk Route", formation: "spread", tip: "Sit down late in the zone", routes: { x: "jerk", y: "crossFlat", h: "slant", z: "comeback", rb: "swing" } },
     { id: "bomb", name: "Bomb", formation: "trips", tip: "For the big arm", styles: ["gun"], routes: { x: "go", y: "post", h: "seam", z: "go", rb: "block" } }
   ];
 
@@ -80,6 +99,14 @@
       routes: { x: "block", y: "lead", h: "block", z: "go", rb: "run" }, paths: { rb: [[0, 0], [50, 20], [110, -40], [240, -70]] } },
     { id: "hbdraw", name: "HB Draw", type: "handoff", formation: "spread", tip: "Run at a spread out defense",
       routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "run" }, paths: { rb: [[0, 0], [40, 0], [80, -26], [240, -34]] } },
+    { id: "hbpower", name: "Power O", type: "handoff", formation: "wing", tip: "Pull a guard and follow",
+      routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [50, 28], [120, 50], [250, 54]] } },
+    { id: "stretch", name: "HB Stretch", type: "handoff", formation: "twins", tip: "Press the edge, then cut",
+      routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [24, 90], [80, 130], [250, 120]] } },
+    { id: "hbiso", name: "HB Iso", type: "handoff", formation: "heavy", tip: "Fullback leads the way",
+      routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [90, -6], [210, -10]] } },
+    { id: "trap", name: "HB Trap", type: "handoff", formation: "pistol", tip: "Let them come, then hit the gap",
+      routes: { x: "go", y: "block", h: "block", z: "go", rb: "run" }, paths: { rb: [[0, 0], [60, 4], [150, -24], [250, -30]] } },
     /* quarterback runs */
     { id: "sneak", name: "QB Sneak", type: "qbrun", formation: "heavy", tip: "A yard or two", qb: { pts: null },
       routes: { x: "block", y: "block", h: "block", z: "block", rb: "block" } },
@@ -89,6 +116,10 @@
       routes: { x: "go", y: "lead", h: "block", z: "block", rb: "lead" } },
     { id: "sweep", name: "QB Sweep", type: "qbrun", formation: "trips", tip: "Race to the wide side", styles: ["dual"], qb: { pts: [[0, 0], [-14, 62], [-6, 118]] },
       routes: { x: "go", y: "block", h: "block", z: "block", rb: "lead" } },
+    { id: "bootleg", name: "QB Bootleg", type: "qbrun", formation: "iform", tip: "Fake the handoff, run the other way", styles: ["dual", "general"], runSide: -1, qb: { pts: [[0, 0], [-10, -40], [10, -90]] },
+      routes: { x: "go", y: "corner", h: "flat", z: "post", rb: "block" } },
+    { id: "qbiso", name: "QB Iso", type: "qbrun", formation: "wing", tip: "Power up the middle", styles: ["dual"], qb: { pts: [[0, 0], [6, 14]] },
+      routes: { x: "block", y: "lead", h: "block", z: "block", rb: "lead" } },
     { id: "counter", name: "QB Counter", type: "qbrun", formation: "pistol", tip: "Hit the short side", styles: ["dual"], runSide: -1, qb: { pts: [[0, 0], [-16, 20], [-2, -66]] },
       routes: { x: "block", y: "lead", h: "block", z: "go", rb: "lead" } }
   ];
@@ -100,6 +131,12 @@
     { id: "speed", name: "Speed Option", type: "option", formation: "pistol", tip: "Keep it or pitch it", styles: ["dual"],
       option: { pitch: "rb" }, qb: { pts: [[0, 0], [12, 62], [50, 110], [220, 128]] },
       routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [4, 90], [60, 170], [250, 190]] } },
+    { id: "midline", name: "Midline", type: "option", formation: "flex", tip: "Read the middle, give or keep", styles: ["dual", "general"],
+      option: { give: "rb", window: 1000 }, qb: { pts: [[0, 0], [-4, 22], [28, 60], [190, 78]] },
+      routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [60, 2], [220, 4]] } },
+    { id: "load", name: "Load Option", type: "option", formation: "wing", tip: "Pitch it to the edge", styles: ["dual"],
+      option: { pitch: "rb" }, qb: { pts: [[0, 0], [10, 58], [46, 104], [210, 118]] },
+      routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [6, 82], [56, 160], [240, 178]] } },
     { id: "triple", name: "Triple Option", type: "option", formation: "iform", tip: "Give, keep or pitch", styles: ["dual"],
       option: { give: "y", pitch: "rb", window: 1300 }, qb: { pts: [[0, 0], [-4, 40], [34, 92], [220, 112]] },
       routes: { x: "block", y: "run", h: "block", z: "block", rb: "run" }, paths: { y: [[0, 0], [110, 8], [240, 10]], rb: [[0, 0], [0, 70], [40, 145], [240, 172]] } }

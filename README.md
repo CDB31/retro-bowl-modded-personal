@@ -25,11 +25,11 @@ A fan made version of Retro Bowl with a QB career mode and a playbook.
 
 Before the snap, on offense, press **PLAYS** at the bottom of the screen. It works in coaching games and career games.
 
-- **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot, Pistol Sail, plus Levels or Bomb for some styles.
-- **RUN**: HB Dive, Off Tackle, Outside Zone, HB Toss, HB Counter and HB Draw (touch the field to snap and hand off), and the quarterback runs below.
-- **OPTION**: Zone Read, Speed Option and Triple Option. **E** (or the **GIVE**/**PITCH** button) hands the ball off or pitches it; do nothing, or press **KEEP**, to run it yourself.
+- **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot, Pistol Sail, Spacing, Dagger, Y Cross, Texas, Play Action Boot, Stutter Go and Jerk Route, plus Levels or Bomb for some styles.
+- **RUN**: HB Dive, Off Tackle, Outside Zone, HB Toss, HB Counter, HB Draw, Power O, HB Stretch, HB Iso and HB Trap (touch the field to snap and hand off), and the quarterback runs below.
+- **OPTION**: Zone Read, Midline, Speed Option, Load Option and Triple Option. The back runs his route until the ball is given or pitched. **E** (or the **GIVE**/**PITCH** button) hands the ball off or pitches it; do nothing, or press **KEEP**, to run it yourself.
 - **FIELD GOAL** and **PUNT** send out the kicking team on any down.
-- **COACH'S CALL**, the default, keeps the game's own random plays. A call lasts for one play.
+- **COACH'S CALL**, the default, keeps the game's own random plays, now with extra receiver routes (stutter go, jerk, whip, wheel, shallow cross and more) mixed in. A call lasts for one play.
 
 Quarterback runs and options snap when you press an **arrow key** or **W A S D** (which work the same as the arrows) (on a phone or tablet, touch the field). The quarterback takes about two steps along the play on his own, then you steer him. You can pitch as long as the pitch man has not fallen behind the play downfield.
 
@@ -39,8 +39,8 @@ The playbook depends on the starting quarterback's style:
 
 | Style | Quarterback runs | Option plays | Extra pass |
 | --- | --- | --- | --- |
-| Dual Threat | Sneak, Draw, Power, Sweep, Counter | Zone Read, Speed, Triple | |
-| Field General | Sneak, Draw | Zone Read | Levels |
+| Dual Threat | Sneak, Draw, Power, Sweep, Counter, Bootleg, Iso | Zone Read, Midline, Speed, Load, Triple | |
+| Field General | Sneak, Draw, Bootleg | Zone Read, Midline | Levels |
 | Pocket Passer | Sneak | | Levels |
 | Gunslinger | Sneak | | Bomb |
 
