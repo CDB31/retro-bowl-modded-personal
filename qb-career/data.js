@@ -240,7 +240,30 @@
       { label: "Not yet", fx: {} }] },
     { id: "latenight", lv: "nfl", title: "Late Night Flight", text: "Teammates charter a jet to Vegas on the off day.", options: [
       { label: "Skip it", fx: { energy: 8 } },
-      { label: "Go along", fx: { pop: 3, trust: 2, energy: -16 }, risk: { p: 0.2, text: "Tabloids caught you out. The front office is furious.", fx: { trust: -12, pop: -4 } } }] }
+      { label: "Go along", fx: { pop: 3, trust: 2, energy: -16 }, risk: { p: 0.2, text: "Tabloids caught you out. The front office is furious.", fx: { trust: -12, pop: -4 } } }] },
+    { id: "lineheat", lv: "any", title: "Sacks Piling Up", text: "A veteran lineman says you hold the ball too long.", options: [
+      { label: "Own it and thank them", fx: { ol: 8, team: 2 } },
+      { label: "Blame the protection", fx: { ol: -8, pop: 1 } },
+      { label: "Take them to lunch", fx: { ol: 5, money: -2, energy: -3 } }] },
+    { id: "recvextra", lv: "any", title: "Extra Work", text: "Your top receiver asks for a Sunday throwing session.", options: [
+      { label: "Say yes", fx: { wr: 9, energy: -8, acc: 1 } },
+      { label: "Rest instead", fx: { energy: 8, wr: -3 } }] },
+    { id: "lockerfight", lv: "any", title: "Locker Room Blowup", text: "Two teammates are about to fight over a missed assignment.", options: [
+      { label: "Step in and calm it", fx: { team: 8, char: 2, energy: -4 } },
+      { label: "Let them settle it", fx: { team: -5 } },
+      { label: "Walk away", fx: { team: -2 } }] },
+    { id: "coachtrust", lv: "any", title: "Coordinator's Question", text: "The offensive coordinator asks what you want in the game plan.", options: [
+      { label: "Give detailed notes", fx: { coach: 8, trust: 2, iq: 1 } },
+      { label: "Trust whatever he calls", fx: { coach: 2 } },
+      { label: "Push for your favorite plays", fx: { coach: -6, pop: 1 }, risk: { p: 0.3, text: "He felt undermined and told the head coach.", fx: { trust: -5 } } }] },
+    { id: "rookiecall", lv: "any", title: "Rookie Needs Help", text: "A young receiver struggles with the playbook and asks for help.", options: [
+      { label: "Spend the night teaching", fx: { wr: 7, team: 3, energy: -8 } },
+      { label: "Send him the film", fx: { wr: 2 } },
+      { label: "Not your problem", fx: { wr: -4, team: -2 } }] },
+    { id: "sponsortest", lv: "any", title: "Sponsor Photo Shoot", text: "A brand wants you to cut practice to shoot an ad.", options: [
+      { label: "Do the shoot", fx: { pop: 5, money: 3, coach: -5, energy: -6 } },
+      { label: "Schedule it later", fx: { pop: 1, coach: 2 } },
+      { label: "Decline", fx: { coach: 3, char: 1 } }] }
   ];
 
   // Postgame press questions. when: "win" | "loss" | "any"

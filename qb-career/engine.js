@@ -5,6 +5,7 @@
   var D = root.QBData || (typeof require === "function" ? require("./data.js") : null);
   var L = root.QBLeague || (typeof require === "function" ? require("./league.js") : null);
   var Market = root.QBRecruit || (typeof require === "function" ? require("./recruit.js") : null);
+  var Life = root.QBLife || (typeof require === "function" ? require("./life.js") : null);
 
   var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
   var ATTR_NAMES = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina", pow: "Strength", iq: "Football IQ" };
@@ -112,7 +113,7 @@
     var age = isCollege(s) ? 1.5 : s.age <= 25 ? 0.95 : s.age <= 28 ? 0.7 : s.age <= 31 ? 0.45 : 0.2;
     var tired = s.energy < 25 ? 0.4 : s.energy < 45 ? 0.75 : 1;
     var coached = isCollege(s) && s.school && s.school.dev || 1; // scheme fit and QB coach
-    var got = Math.round(amount * age * tired * coached);
+    var got = Math.round(amount * age * tired * coached * (s.life ? Life.mods(s).xp : 1));
     s.xp += got;
     while (s.xp >= xpNeeded(s)) { s.xp -= xpNeeded(s); s.xl++; s.sp++; }
     return got;
@@ -320,6 +321,7 @@
   /* ---------- season setup ---------- */
   function startSeason(s) {
     s.season = { stats: emptyStats(), grades: [], w: 0, l: 0, t: 0, results: [], champion: false, confChamp: false, sbGrade: 0 };
+    Life.ensure(s).used = 0;
     s.week = 0; s.post = null; s.flags.postBan = false; s.energy = clamp(s.energy + 40, 0, 100);
     s.form = []; s.injury = 0;
     if (isCollege(s)) s.money += s.school.nil || 0;
@@ -472,6 +474,8 @@
     s.wk = { film: 0, lift: 0, run: 0 };
     plan.forEach(function (id) { applyActivity(s, id); });
     s.energy = clamp(s.energy + 20, 0, 100);
+    Life.weekly(s);
+    if (fast) Life.auto(s);
     if (isCollege(s)) {
       classDrift(s);
       if (gpa(s) < 2.3) s.trust = clamp(s.trust - 1.5, 0, 100);
@@ -503,6 +507,7 @@
     var xp = fxXP(fx);
     if (xp) addXP(s, xp);
     if (fx.money) s.money = Math.max(0, s.money + fx.money);
+    ["ol", "wr", "coach", "team"].forEach(function (k) { if (fx[k]) { Life.ensure(s); Life.chemFx(s, k, fx[k]); } });
     if (fx.char && fx.char <= -6) s.flags.scandal = true;
   }
 
@@ -525,7 +530,7 @@
   }
 
   /* Strength and stamina keep a quarterback healthy: this scales every injury chance. */
-  function durability(s) { return clamp(1.55 - (s.rb.pow + s.rb.sta) * 0.05, 0.55, 1.45); }
+  function durability(s) { return clamp((1.55 - (s.rb.pow + s.rb.sta) * 0.05) * (s.life ? Life.mods(s).inj : 1), 0.5, 1.6); }
   function injuryRisk(s) { var d = durability(s); return d <= 0.75 ? "Low" : d <= 1.05 ? "Average" : d <= 1.25 ? "High" : "Very high"; }
 
   function simStats(s, qbOvr, spd, oppDef, off, energy, mine) {
@@ -599,6 +604,8 @@
 
     if (res.qb) {
       grade = gameGrade(res.qb, won, isCollege(s));
+      if (res.started) grade = clamp(grade + Life.mods(s).grade, 0, 100);
+      Life.gameResult(s, won, res.started);
       [s.season.stats, career].forEach(function (t) {
         t.g++; addStats(t, res.qb);
         if (res.started) { t.gs++; addRecord(t, res.my, res.opp); }
@@ -1166,7 +1173,7 @@
       if (/League MVP/.test(a)) v += 30; else if (/Retro Bowl Champion/.test(a)) v += 22; else if (/Retro Bowl MVP/.test(a)) v += 10;
       else if (/All-Pro/.test(a)) v += 12; else if (/Pro Bowl/.test(a)) v += 6; else if (/Rookie of/.test(a)) v += 4;
     });
-    return Math.round(v + s.nfl.td / 8 + s.nfl.yds / 1500 + s.nfl.w / 5);
+    return Math.round(v + s.nfl.td / 8 + s.nfl.yds / 1500 + s.nfl.w / 5 + (s.life ? Life.legacy(s) : 0));
   }
   function retire(s, why) {
     s.phase = "retired"; s.retireNote = why || "You hung up your cleats.";
@@ -1195,6 +1202,7 @@
     L.playWeek(s, null);
     s.energy = clamp(s.energy + 30, 0, 100);
     if (s.injury > 0) s.injury--;
+    Life.weekly(s);
     s.season.results.push([currentGame(s).label, "Bye week", "-", "-"]);
     advanceCalendar(s, false);
   }
@@ -1221,10 +1229,10 @@
     function record(id) { var t = table[id]; return t ? [t.w, t.l] : [0, 0]; }
     cfg.mates = L.lineup(s);
     if (isCollege(s)) {
-      cfg.my = side(s.school.name, me.off, me.def, [s.season.w, s.season.l]);
+      cfg.my = side(s.school.name, me.off + Life.mods(s).off, me.def, [s.season.w, s.season.l]);
       cfg.opp = g ? side(g.opp, g.off, g.def, record(g.opp)) : side("Scout Team", me.off - 5, me.def - 5, [0, 0]);
     } else {
-      cfg.my = { uid: s.teamUid, off: me.off, def: me.def, record: [s.season.w, s.season.l] };
+      cfg.my = { uid: s.teamUid, off: me.off + Life.mods(s).off, def: me.def, record: [s.season.w, s.season.l] };
       var opp = g ? g.opp : (s.teamUid + 1) % 32;
       cfg.opp = { uid: opp, off: g ? g.off : me.off - 4, def: g ? g.def : me.def - 4, record: record(opp) };
     }
@@ -1330,6 +1338,7 @@
       case "commit":
         if (s.phase === "commit" && s.offers[b]) enroll(s, s.offers[b]);
         break;
+      case "life": Life.act(s, b, parts.slice(2)); break;
       case "mk": R.perform(s, b, parts.slice(2).join(":")); break;
       case "drill": if (s.phase === "camp" && s.camp.step < 3) campDrill(s, b); break;
       case "scrim":
@@ -1399,7 +1408,7 @@
     var t = [["career", "Career"], ["player", "Player"]];
     if (s.season) t.push(["season", "Season"], ["league", "League"]);
     if (s.level === "college" && s.school) t.push(["draft", "Draft"]);
-    t.push(["history", "History"]);
+    t.push(["life", "Life"], ["history", "History"]);
     return t;
   }
 
@@ -1408,6 +1417,7 @@
     /* a career saved while the old one-step portal was open */
     if (s.phase === "portal" && !s.market) R.openPortal(s);
     if (tab === "player") return playerView(s);
+    if (tab === "life" && s.rb) return Life.view(s, btn);
     if (tab === "season") return seasonView(s);
     if (tab === "league") return leagueView(s);
     if (tab === "draft") return draftView(s);
@@ -1454,7 +1464,7 @@
     return { title: "...", blocks: [], actions: [btn("next", "Continue")] };
   }
 
-  var FX_NAMES = { grades: "Grades", energy: "Energy", pop: "Fans", trust: "Coach", char: "Character", money: "Money" };
+  var FX_NAMES = { ol: "Line chemistry", wr: "Receiver chemistry", coach: "Coach chemistry", team: "Locker room", grades: "Grades", energy: "Energy", pop: "Fans", trust: "Coach", char: "Character", money: "Money" };
   function fxText(s, fx) {
     var out = Object.keys(fx).filter(function (k) { return SKILL_FX.indexOf(k) < 0 && !(k === "grades" && !isCollege(s)); }).map(function (k) {
       if (k === "money") return (fx[k] > 0 ? "+" : "-") + money(Math.abs(fx[k]));
@@ -1851,6 +1861,8 @@
   var R = Market({ D: D, clamp: clamp, rnd: rnd, ri: ri, chance: chance, gauss: gauss, pick: pick, shuffle: shuffle, randomName: randomName,
     college: college, ovr: ovr, addXP: addXP, btn: btn, money: money, stars: stars, cumGpa: cumGpa,
     yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf });
+
+  Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege });
 
   var QBEngine = {
     newState: newState, act: act, view: view, tabs: tabs, headerInfo: headerInfo,

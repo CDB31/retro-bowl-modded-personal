@@ -132,6 +132,18 @@ Simulated scores and statistics are tuned to recent college and NFL seasons: col
 
 Postseason fields come from these standings, and your teammates in played games are the ones on your roster.
 
+### Life off the field
+
+The **Life** tab is the part of the career that is not football. You get two life actions a week:
+
+- **Chemistry** with the offensive line, receivers, coaches and locker room. Dinners, film sessions, linemen BBQs and office hours raise it; it fades toward neutral if you ignore it. Strong chemistry gives your offense a boost and your game grade a small lift in both simulated and played games. Winning together builds the locker room.
+- **Sponsors**: fans and character bring brand offers with weekly pay. A scandal makes brands walk away.
+- **Invest your money**: a private QB guru (more XP), a nutritionist (fewer injuries), film software, a local business that pays every week, and a foundation that grows character and legacy.
+- **Team captain**: win the vote once the locker room trusts you. It helps your offense and counts toward your Hall of Fame legacy.
+- Extra events about linemen, receivers, coordinators and sponsors show up through the season.
+
+Older saves get a neutral Life tab the first time they are opened.
+
 Each game can be simulated or played in the real Retro Bowl engine with your quarterback. **Auto sim ahead** skips through quiet weeks.
 
 Good to know:
