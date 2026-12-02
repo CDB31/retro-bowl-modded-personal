@@ -185,7 +185,16 @@
     return s.league;
   }
 
+  /* Standings are rebuilt from every game played, so keep the last table until a week is added. */
+  var recCache = { weeks: null, n: -1, ids: -1, level: null, table: null };
   function records(s) {
+    var wk = s.league ? s.league.weeks : null, ids = teamIds(s);
+    if (wk && recCache.weeks === wk && recCache.n === wk.length && recCache.ids === ids.length && recCache.level === s.level && recCache.table) return recCache.table;
+    var table = buildRecords(s, ids);
+    recCache = { weeks: wk, n: wk ? wk.length : -1, ids: ids.length, level: s.level, table: table };
+    return table;
+  }
+  function buildRecords(s) {
     var table = {};
     teamIds(s).forEach(function (id) { table[id] = { id: id, w: 0, l: 0, t: 0, pf: 0, pa: 0, cw: 0, cl: 0, played: {}, beat: [] }; });
     var weeks = s.league ? s.league.weeks : [];

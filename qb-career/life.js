@@ -52,7 +52,6 @@
   function chem(s, k, d) { var l = ensure(s); l.chem[k] = H.clamp(l.chem[k] + d, 0, 100); }
   function chemFx(s, k, d) { chem(s, k, d); }
   function bumpChem(s, map) { Object.keys(map || {}).forEach(function (k) { chem(s, k, map[k]); }); }
-  function capName(s) { return H.isCollege(s) ? "Team captain" : "Team captain"; }
 
   /* ---------- how it feeds the game ---------- */
   function mods(s) {
@@ -144,7 +143,7 @@
     } else if (id === "pass") {
       l.offers.splice(Number(rest[0]), 1);
     } else if (id === "buy") {
-      var v = VENTURES[rest[0]], c = v && v.cost * scale(s) * (v === VENTURES.business ? 1 : 1);
+      var v = VENTURES[rest[0]], c = v && v.cost * scale(s);
       if (!v || l.owned[rest[0]] || c > s.money) return;
       s.money -= c; l.owned[rest[0]] = true;
       note(s, "Started: " + v.name + ".");
@@ -176,7 +175,6 @@
       if (ACTIVITIES[pick].cost && ACTIVITIES[pick].cost * scale(s) > s.money * 0.2) pick = s.energy < 70 ? "rest" : "film";
       act(s, "do", [pick]);
     }
-    l.offers.forEach(function (o, i) { }); // offers stay on the table; the player decides
   }
 
   /* After each game: winning together builds the room. */

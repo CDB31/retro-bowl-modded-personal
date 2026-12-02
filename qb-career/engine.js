@@ -705,19 +705,78 @@
       .filter(function (n) { return n !== s.school.name && (beaten || []).indexOf(n) < 0; });
     return pool.length ? pick(s, pool) : L.rankings(s).filter(function (t) { return t.id !== s.school.name; })[0].id;
   }
+  /* The 12 team College Football Playoff: the five highest ranked conference champions get bids,
+     seven at-large teams fill the rest, and the four best champions earn byes. */
+  function cfpField(s) {
+    var rk = L.rankings(s), pos = {}, ids = rk.map(function (t) { return t.id; });
+    ids.forEach(function (id, i) { pos[id] = i; });
+    var champs = [];
+    L.groups(s).forEach(function (c) {
+      var tb = L.groupTable(s, c).filter(function (t) { return pos[t.id] !== undefined; });
+      if (!tb.length) return;
+      var lead = tb[0].id;
+      if (c === college(s.school.name).conf) {
+        if (s.season.confChamp) lead = s.school.name;
+        else if (s.season.confLost) lead = s.season.confLost;
+      }
+      champs.push(lead);
+    });
+    champs.sort(function (a, b) { return pos[a] - pos[b]; });
+    var five = champs.slice(0, 5), field = five.slice();
+    ids.forEach(function (id) { if (field.length < 12 && field.indexOf(id) < 0) field.push(id); });
+    var byes = five.slice(0, 4);
+    var rest = field.filter(function (id) { return byes.indexOf(id) < 0; }).sort(function (a, b) { return pos[a] - pos[b]; });
+    return { field: byes.concat(rest), champs: five };
+  }
+  /* Bracket slots in tree order. Neighbouring slots meet. A pair {a,b} is a first round game. */
+  function bracketSlots(f) {
+    if (f.length === 12) return [f[0], { a: f[7], b: f[8] }, f[3], { a: f[4], b: f[11] }, f[2], { a: f[5], b: f[10] }, f[1], { a: f[6], b: f[9] }];
+    if (f.length === 8) return [f[0], f[7], f[3], f[4], f[2], f[5], f[1], f[6]];
+    return [f[0], f[3], f[1], f[2]];
+  }
+  function simWinner(s, a, b) {
+    var x = L.strength(s, a), y = L.strength(s, b);
+    var d = (x.off + x.def - y.off - y.def) / 2;
+    return chance(s, 1 / (1 + Math.exp(-d / 6))) ? a : b;
+  }
+  function mySlot(slots, me) {
+    for (var i = 0; i < slots.length; i++) if (slots[i] === me || (slots[i] && slots[i].a && (slots[i].a === me || slots[i].b === me))) return i;
+    return -1;
+  }
+  /* Settles every first round game I'm not in. With `won`, mine too. */
+  function settlePairs(s, p, won) {
+    p.slots = p.slots.map(function (x) {
+      if (!x || !x.a) return x;
+      var mine = x.a === p.me || x.b === p.me;
+      return mine ? (won ? p.me : x) : simWinner(s, x.a, x.b);
+    });
+  }
+  function bracketOpp(s, p) {
+    var i = mySlot(p.slots, p.me), x = p.slots[i];
+    if (x && x.a) return x.a === p.me ? x.b : x.a;
+    return p.slots[i ^ 1];
+  }
+  function nextBracketGame(s, p) {
+    p.game = collegeGame(s, bracketOpp(s, p), p.rounds[p.idx]);
+  }
   function selection(s) {
-    var rank = teamRank(s), tier = D.TIERS[L.tierOf(s)];
-    if (rank <= tier.field) {
-      var rounds = tier.rounds;
-      var idx = rank <= tier.bye ? 1 : 0, left = rounds.length - idx;
-      s.post = { type: "playoff", rounds: rounds, idx: idx, beaten: [], game: collegeGame(s, rankedOpp(s, 0, tier.field), rounds[idx]) };
+    var rank = teamRank(s), tier = D.TIERS[L.tierOf(s)], me = s.school.name, field = null, champs = [];
+    if (tier.id === "d1") { var c = cfpField(s); field = c.field; champs = c.champs; }
+    else if (rank <= tier.field) field = L.rankings(s).slice(0, tier.field).map(function (t) { return t.id; });
+    var seed = field ? field.indexOf(me) + 1 : 0;
+    if (seed) {
+      var rounds = tier.rounds, idx = seed <= tier.bye ? 1 : 0, left = rounds.length - idx;
+      s.post = { type: "playoff", rounds: rounds, idx: idx, beaten: [], seed: seed, field: field, champs: champs, me: me, slots: bracketSlots(field) };
+      if (idx) settlePairs(s, s.post, false);
+      nextBracketGame(s, s.post);
       s.phase = "week";
-      s.queue.push({ k: "msg", title: "Playoff Selection", blocks: [{ t: "big", text: "Ranked #" + rank }, { t: "text", text: (idx ? "You earned a first round bye. Win " : "You're in the playoff field. Win ") + (left === 1 ? "one" : left === 2 ? "two" : left === 3 ? "three" : "four") + " and you're national champions." }] });
+      var nm = tier.id === "d1" ? "College Football Playoff" : "playoff";
+      s.queue.push({ k: "msg", title: tier.id === "d1" ? "CFP Selection" : "Playoff Selection", blocks: [{ t: "big", text: "No. " + seed + " seed" }, { t: "text", text: (idx ? "You earned a first round bye in the " + nm + ". Win " : "You're in the " + nm + " field. Win ") + (left === 1 ? "one" : left === 2 ? "two" : left === 3 ? "three" : "four") + " and you're national champions." }] });
     } else if (s.season.w >= tier.bowl) {
       var bowl = pick(s, ["Sunshine Bowl", "Pioneer Bowl", "Liberty Lake Bowl", "Copper Canyon Bowl", "Harbor Bowl"]);
       s.post = { type: "bowl", game: collegeGame(s, rankedOpp(s, Math.max(tier.field, rank - 8), Math.max(tier.field + 12, rank + 8)), bowl) };
       s.phase = "week";
-      s.queue.push({ k: "msg", title: "Bowl Bound", blocks: [{ t: "text", text: "You're ranked #" + rank + " and going to the " + bowl + "." }] });
+      s.queue.push({ k: "msg", title: "Bowl Bound", blocks: [{ t: "text", text: "You're ranked #" + rank + (tier.id === "d1" ? ", just outside the playoff," : "") + " and going to the " + bowl + "." }] });
     } else endSeason(s);
   }
   function startNflPlayoffs(s) {
@@ -750,6 +809,7 @@
     var p = s.post;
     if (p.type === "conf") {
       if (won) { s.season.confChamp = true; s.awards.push(s.calYear + " Conference Champion"); }
+      else s.season.confLost = p.game.opp;
       s.post = null; return selection(s);
     }
     if (p.type === "bowl") { if (won) s.season.bowlWin = p.game.label; return endSeason(s); }
@@ -764,7 +824,14 @@
     }
     p.idx++;
     if (p.type === "nfl") { p.beaten.push(p.game.opp); p.game = playoffOpp(s, p.rounds, p.idx, p.beaten); }
-    else { p.beaten = (p.beaten || []).concat(p.game.opp); p.game = collegeGame(s, rankedOpp(s, 0, Math.min(8, D.TIERS[L.tierOf(s)].field), p.beaten), p.rounds[p.idx]); }
+    else {
+      p.beaten = (p.beaten || []).concat(p.game.opp);
+      if (p.slots) {
+        if (p.slots.some(function (x) { return x && x.a; })) settlePairs(s, p, true);
+        else { p.slots = [0, 1, 2, 3, 4, 5, 6, 7].slice(0, p.slots.length / 2).map(function (k) { var a = p.slots[2 * k], b = p.slots[2 * k + 1]; return a === p.me || b === p.me ? p.me : simWinner(s, a, b); }); }
+        nextBracketGame(s, p);
+      } else p.game = collegeGame(s, rankedOpp(s, 0, Math.min(8, D.TIERS[L.tierOf(s)].field), p.beaten), p.rounds[p.idx]);
+    }
     s.phase = "week";
   }
 
@@ -845,23 +912,43 @@
 
   /* ---------- draft ---------- */
   var STOCK_PICK = [[96, 1], [92, 3], [89, 8], [86, 18], [83, 32], [79, 55], [75, 90], [71, 130], [67, 175], [63, 224], [56, 330]];
-  function stock(s) {
+  /* Scouts care most about what you did on the field, and recently. */
+  function stockInfo(s) {
+    var notes = [];
     var starts = s.college.gs;
-    var graded = s.history.filter(function (h) { return h.level === "college" && h.gs > 0; });
+    var done = s.history.filter(function (h) { return h.level === "college"; });
+    var graded = done.filter(function (h) { return h.gs > 0; });
     var sum = 0, n = 0;
     graded.forEach(function (h) { sum += h.grade * h.gs; n += h.gs; });
-    if (isCollege(s) && s.season && !s.season.done) { s.season.grades.forEach(function (g) { sum += g; n++; }); }
+    var live = isCollege(s) && s.season && !s.season.done;
+    if (live) { s.season.grades.forEach(function (g) { sum += g; n++; }); }
     var prod = n ? (sum / n - 66) * 0.4 * clamp(n / 14, 0, 1) : 0;
-    var exp = Math.min(starts, 36) * 0.1 - Math.max(0, 10 - starts) * 0.7;
+    var exp = Math.min(starts, 36) * 0.1 - Math.max(0, 10 - starts) * 1.0;
+    if (starts < 6) notes.push("Scouts have barely seen you play");
+    /* Playing time in the last two seasons. An unplayed year in progress is projected. */
+    var recent = done.length ? done[done.length - 1].gs : 0, cur = 0;
+    if (live) {
+      var played = s.week, total = s.schedule ? s.schedule.length : 12;
+      cur = played >= 4 ? s.season.stats.gs / played * total : (s.starter ? total - 1 : 2);
+    }
+    var gsRecent = (live ? cur + recent : recent + (done.length > 1 ? done[done.length - 2].gs : 0));
+    var bench = 0;
+    if (s.year >= 3 && gsRecent < 9) {
+      bench = Math.min(11, (9 - gsRecent) * 1.2);
+      notes.push(gsRecent < 4 ? "You have been a backup. Teams want a quarterback who plays" : "Little recent playing time hurts you");
+    }
     var awards = 0;
     s.awards.forEach(function (a) {
       if (/Golden Arm/.test(a)) awards += 3.5; else if (/All-American/.test(a) && !/Academic/.test(a)) awards += 1.8;
       else if (/National Champion/.test(a)) awards += 1.5; else if (/All-Conference|Freshman|Academic/.test(a)) awards += 0.5;
     });
-    var v = rawOvr(s) * 0.58 + s.pot * 0.36 + prod + exp + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
-      (college(s.school.name).prestige - 3) * 0.6 + (s.flags.stockAdj || 0) - D.TIERS[L.tierOf(s)].stock;
-    return v;
+    if (s.flags.scandal) notes.push("Character concerns");
+    if (L.tierOf(s) !== "d1") notes.push("Smaller program: fewer scouts watching");
+    var v = rawOvr(s) * 0.58 + s.pot * 0.36 + prod + exp - bench + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
+      (college(s.school.name).prestige - 3) * 0.6 + (s.flags.stockAdj || 0) - D.TIERS[L.tierOf(s)].stock - 10;
+    return { v: v, notes: notes };
   }
+  function stock(s) { return stockInfo(s).v; }
   function projectedPick(v) { return Math.round(lerpTable(STOCK_PICK, v)); }
   function roundOf(pickNo) { return Math.ceil(pickNo / 32); }
   function projectionText(pickNo) {
@@ -995,7 +1082,7 @@
 
   function runDraft(s) {
     var d = s.draft, v = stock(s);
-    var target = Math.round(projectedPick(v) * clamp(1 + gauss(s) * 0.14, 0.7, 1.35));
+    var target = Math.round(projectedPick(v) * clamp(1 + gauss(s) * 0.12, 0.8, 1.3));
     target = Math.max(1, target);
     var mine = null, team = null;
     /* A team you impressed may jump on you a little early. */
@@ -1014,7 +1101,7 @@
         mine = n; team = uid; break;
       }
     }
-    if (mine === null && target <= 250 && chance(s, 0.4)) { mine = ri(s, 193, 224); team = d.order[(mine - 1) % 32]; }
+    if (mine === null && target <= 250 && chance(s, 0.25)) { mine = ri(s, 193, 224); team = d.order[(mine - 1) % 32]; }
     d.pick = mine; d.team = team; d.round = 0;
     /* Where the other quarterbacks go. */
     var taken = {}; if (mine) taken[mine] = 1;
@@ -1040,10 +1127,15 @@
       var salary = Math.round(lerpTable(ROOKIE_PAY, d.pick));
       joinNfl(s, d.team, { years: 4, salary: salary }, d.pick);
     } else if (d.round >= 7) {
-      s.offers = shuffle(s, D.NFL).filter(function (t) { return s.teams[t.uid].qbOvr < 90; }).slice(0, 3)
-        .map(function (t) { return { uid: t.uid, years: 2, salary: 800 + ri(s, 0, 150), role: "Camp invite" }; });
+      var sv = stock(s), calls = sv >= 59 ? 3 : sv >= 55.5 ? 2 : sv >= 52 ? 1 : 0;
+      if (!calls) {
+        s.queue.push({ k: "msg", title: "Undrafted", blocks: [{ t: "text", text: "Seven rounds went by without your name, and the phone never rang. A few teams invited you to a tryout, but nobody offered a contract." }] });
+        return retire(s, "You went undrafted and no team offered a contract. Your football career ended after college.");
+      }
+      s.offers = shuffle(s, D.NFL).filter(function (t) { return s.teams[t.uid].qbOvr < 90; }).slice(0, calls)
+        .map(function (t) { return { uid: t.uid, years: 2, salary: 780 + ri(s, 0, 120), role: "Camp invite" }; });
       s.phase = "udfa";
-      s.queue.push({ k: "msg", title: "Undrafted", blocks: [{ t: "text", text: "Seven rounds went by without your name. Then the phone starts ringing." }] });
+      s.queue.push({ k: "msg", title: "Undrafted", blocks: [{ t: "text", text: "Seven rounds went by without your name. " + (calls > 1 ? "Then the phone starts ringing." : "One team called with a camp invite. It may be your only shot.") }] });
     }
   }
 
@@ -1129,28 +1221,77 @@
     var perf = h && h.level === "nfl" && h.gs >= 4 ? (h.grade - 66) * 0.4 : -2;
     return ovr(s) + perf - Math.max(0, s.age - 33) * 1.6;
   }
+  /* How badly a team needs a quarterback right now. */
+  function qbNeed(s, uid) {
+    var t = s.teams[uid];
+    return (80 - t.qbOvr) * 0.5 + Math.max(0, t.qbAge - 32) * 1.5 + (t.off + t.def < 8 ? 2 : 0);
+  }
+  function faOffer(s, uid, v, bump) {
+    var starterOvr = s.teams[uid].qbOvr, need = qbNeed(s, uid);
+    var role = v >= 82 || ovr(s) >= starterOvr + 4 ? "Starter" : ovr(s) >= starterOvr - 4 && v >= 68 ? "Compete" : "Backup";
+    var base = v >= 88 ? ri(s, 42000, 60000) : v >= 84 ? ri(s, 34000, 52000) : v >= 75 ? ri(s, 15000, 30000) : v >= 68 ? ri(s, 4000, 11000) : ri(s, 1100, 2400);
+    if (role === "Backup") base = Math.min(base, ri(s, 1500, 7000));
+    var salary = Math.round(base * clamp(1 + need * 0.018, 0.92, 1.18) * (bump || 1));
+    var years = role === "Backup" || s.age >= 35 ? 1 : ri(s, 2, 4);
+    var bonus = salary >= 8000 ? Math.round(salary * years * 0.18) : 0;
+    return { uid: uid, years: years, salary: salary, bonus: bonus, role: role, need: need > 6 ? "Desperate for a quarterback" : need > 2 ? "Needs help at quarterback" : "Looking for depth" };
+  }
   function freeAgency(s, notes) {
     var v = marketValue(s);
-    var n = v >= 84 ? 4 : v >= 75 ? 3 : v >= 68 ? 2 : v >= 61 ? 1 : 0;
+    var n = v >= 88 ? 6 : v >= 84 ? 5 : v >= 80 ? 4 : v >= 75 ? 3 : v >= 68 ? 2 : v >= 61 ? 1 : 0;
     if (!n) return retire(s, "No team offered you a contract.");
     var teams = shuffle(s, D.NFL.filter(function (t) { return t.uid !== s.teamUid; }));
-    teams.sort(function (a, b) { return (s.teams[a.uid].qbOvr - s.teams[b.uid].qbOvr) * 0.3 + (rnd(s) - 0.5) * 6; });
-    function offer(uid) {
-      var starterOvr = s.teams[uid].qbOvr;
-      var role = v >= 82 || ovr(s) >= starterOvr + 4 ? "Starter" : ovr(s) >= starterOvr - 4 && v >= 68 ? "Compete" : "Backup";
-      var salary = v >= 84 ? ri(s, 34000, 52000) : v >= 75 ? ri(s, 15000, 30000) : v >= 68 ? ri(s, 4000, 11000) : ri(s, 1100, 2400);
-      if (role === "Backup") salary = Math.min(salary, ri(s, 1500, 7000));
-      return { uid: uid, years: role === "Backup" || s.age >= 35 ? 1 : ri(s, 2, 4), salary: salary, role: role };
-    }
-    s.offers = teams.slice(0, n).map(function (t) { return offer(t.uid); });
-    if (v >= 70 && !/released/.test(notes.join(" "))) { var re = offer(s.teamUid); re.resign = true; if (s.starter) re.role = "Starter"; s.offers.unshift(re); }
+    teams.sort(function (a, b) { return qbNeed(s, b.uid) - qbNeed(s, a.uid) + (rnd(s) - 0.5) * 9; });
+    s.offers = teams.slice(0, n).map(function (t) { return faOffer(s, t.uid, v); });
+    if (v >= 70 && !/released/.test(notes.join(" "))) { var re = faOffer(s, s.teamUid, v); re.resign = true; re.need = "Your current team"; if (s.starter) re.role = "Starter"; s.offers.unshift(re); }
+    s.fa = { waited: false, v: v, asked: {} };
     s.phase = "freeAgency";
-    s.queue.push({ k: "msg", title: "Free Agency", blocks: [{ t: "text", text: notes.concat(["You're a free agent."]).join(" ") }] });
+    s.queue.push({ k: "msg", title: "Free Agency", blocks: [{ t: "text", text: notes.concat(["You're a free agent. You have " + s.offers.length + (s.offers.length === 1 ? " offer" : " offers") + ". You can negotiate with a team once, or wait for the market to move, but offers can disappear."]).join(" ") }] });
+  }
+  /* Ask a team for more money. It might say yes, say no, or walk away. */
+  function negotiate(s, i) {
+    var o = s.offers[i]; if (!o || !s.fa || s.fa.asked[o.uid + ":" + i] || s.phase !== "freeAgency") return;
+    s.fa.asked[o.uid + ":" + i] = true;
+    var odds = 0.5 + qbNeed(s, o.uid) * 0.03 + (o.resign ? 0.08 : 0);
+    var r = rnd(s);
+    if (r < odds) { o.salary = Math.round(o.salary * 1.12); if (o.bonus) o.bonus = Math.round(o.bonus * 1.12); o.note = "Raised after negotiating."; }
+    else if (r > 0.9 && !o.resign) { s.offers.splice(i, 1); s.queue.push({ k: "msg", title: "Offer Pulled", blocks: [{ t: "text", text: nflTeam(o.uid).name + " moved on to another quarterback." }] }); if (!s.offers.length) faFallback(s); }
+    else o.note = "They won't budge.";
+  }
+  /* Hold out: some offers dry up, and a team with a hurt starter might call. */
+  function faWait(s) {
+    if (!s.fa || s.fa.waited || s.phase !== "freeAgency") return;
+    s.fa.waited = true;
+    var lost = [];
+    s.offers = s.offers.filter(function (o) { if (!o.resign && chance(s, 0.35)) { lost.push(nflTeam(o.uid).name); return false; } return true; });
+    var late = [];
+    if (chance(s, 0.55)) {
+      var used = s.offers.map(function (o) { return o.uid; });
+      var pool = D.NFL.filter(function (t) { return t.uid !== s.teamUid && used.indexOf(t.uid) < 0; });
+      pool.sort(function (a, b) { return qbNeed(s, b.uid) - qbNeed(s, a.uid) + (rnd(s) - 0.5) * 4; });
+      for (var k = 0; k < Math.min(2, pool.length); k++) {
+        var o = faOffer(s, pool[k].uid, s.fa.v + 2, 1.1);
+        if (chance(s, 0.5)) { o.role = "Starter"; o.need = "Their starter went down in camp"; }
+        late.push(o); s.offers.push(o);
+      }
+    }
+    var text = (lost.length ? "Pulled their offers: " + lost.join(", ") + ". " : "") + (late.length ? late.length + " late offers came in." : "No new offers came in.");
+    s.queue.push({ k: "msg", title: "A Week Later", blocks: [{ t: "text", text: text }] });
+    if (!s.offers.length) faFallback(s);
+  }
+  function faFallback(s) {
+    if (s.fa && s.fa.v >= 61) {
+      var teams = shuffle(s, D.NFL.filter(function (t) { return t.uid !== s.teamUid; }));
+      s.offers = [{ uid: teams[0].uid, years: 1, salary: 780 + ri(s, 0, 100), bonus: 0, role: "Backup", need: "Camp invite" }];
+      s.queue.push({ k: "msg", title: "One Call", blocks: [{ t: "text", text: "Every offer dried up. Late in the summer one team calls with a minimum deal." }] });
+    } else retire(s, "The market dried up and no team offered a contract.");
   }
   function signOffer(s, i) {
     var o = s.offers[i];
     if (!o) return;
     var contract = { years: o.years, salary: o.salary, role: o.role };
+    if (o.bonus) s.money += o.bonus;
+    s.fa = null;
     if (o.resign) {
       s.contract = contract;
       startSeason(s);
@@ -1369,6 +1510,8 @@
       case "answer": if (s.phase === "interviews" && b >= 0 && b < 3) interviewAnswer(s, Number(b)); break;
       case "startDraft": if (s.phase === "mockFinal") runDraft(s); break;
       case "draftNext": if (s.phase === "draftDay") draftNext(s); break;
+      case "ask": if (s.phase === "freeAgency") negotiate(s, Number(b)); break;
+      case "wait": faWait(s); break;
       case "sign": if (s.phase === "udfa" || s.phase === "freeAgency") signOffer(s, Number(b)); break;
       case "trade": if (s.phase === "nflOffseason" && !s.starter && s.contract.years > 1 && !s.flags["trade" + s.year]) { s.flags["trade" + s.year] = true; requestTrade(s); } break;
       case "acceptTrade":
@@ -1583,7 +1726,13 @@
       case "freeAgency":
         v.title = s.phase === "udfa" ? "Free Agent Offers" : "Free Agency";
         b.push({ t: "cards", items: s.offers.map(function (o, i) { return contractCard(s, o, "sign:" + i); }) });
-        if (s.phase === "freeAgency") a.push(btn("retire", "Retire", { confirm: "Retire for good?" }));
+        if (s.phase === "freeAgency") {
+          var fa = s.fa || { asked: {} };
+          b.push({ t: "text", text: "Your market value: " + (fa.v >= 84 ? "franchise quarterback" : fa.v >= 75 ? "starter" : fa.v >= 68 ? "bridge starter" : "backup") + ". Negotiating can raise an offer 12% but a team may refuse or walk away." });
+          b.push({ t: "choices", items: s.offers.map(function (o, i) { return btn("ask:" + i, "Negotiate with " + nflTeam(o.uid).name, { disabled: !!fa.asked[o.uid + ":" + i], desc: fa.asked[o.uid + ":" + i] ? "Already asked" : "Try for +12%" }); }) });
+          if (!fa.waited) a.push(btn("wait", "Wait a week", { confirm: "Hold out for more offers? Some may disappear." }));
+          a.push(btn("retire", "Retire", { confirm: "Retire for good?" }));
+        }
         break;
       case "nflOffseason":
         v.title = "Offseason";
@@ -1605,7 +1754,7 @@
         v.title = "Career Over";
         var h = hofScore(s);
         b.push({ t: "text", text: s.retireNote });
-        b.push({ t: "big", text: h >= 150 ? "FIRST BALLOT HALL OF FAMER" : h >= 90 ? "HALL OF FAMER" : h >= 50 ? "FRANCHISE LEGEND" : h >= 22 ? "SOLID PRO" : "JOURNEYMAN", tone: h >= 90 ? "gold" : "" });
+        b.push({ t: "big", text: !s.nfl.g ? "NEVER MADE THE LEAGUE" : h >= 150 ? "FIRST BALLOT HALL OF FAMER" : h >= 90 ? "HALL OF FAMER" : h >= 50 ? "FRANCHISE LEGEND" : h >= 22 ? "SOLID PRO" : "JOURNEYMAN", tone: h >= 90 ? "gold" : "" });
         b.push({ t: "kv", rows: [["Legacy score", String(h)], ["NFL record as starter", s.nfl.w + "-" + s.nfl.l], ["Passing", s.nfl.yds + " yds, " + s.nfl.td + " TD, " + s.nfl.int + " INT"], ["Rushing", s.nfl.ryds + " yds, " + s.nfl.rtd + " TD"], ["Earnings", money(s.money)]] });
         b.push({ t: "list", items: s.awards.length ? s.awards : ["No awards"] });
         break;
@@ -1626,8 +1775,9 @@
     return { title: nflTeam(o.uid).name, button: { id: id, label: "Sign" }, lines: [
       (o.resign ? "Re-sign. " : "") + "Role: " + (o.role || "Compete"),
       o.years + " yr, " + money(o.salary) + " per year",
+      (o.bonus ? "Signing bonus " + money(o.bonus) : "No signing bonus"),
       "Offense " + t.off + "/10  Defense " + t.def + "/10",
-      "Current QB: " + t.qb + " (" + t.qbOvr + " OVR)"] };
+      "Current QB: " + t.qb + " (" + t.qbOvr + " OVR, age " + t.qbAge + ")"].concat(o.need ? [o.need] : [], o.note ? [o.note] : []) };
   }
 
   function weekView(s, v) {
@@ -1728,6 +1878,11 @@
     var b = [], st = s.season.stats;
     b.push({ t: "kv", rows: [["Team record", s.season.w + "-" + s.season.l], ["Your starts", String(st.gs)], ["Passing", st.cmp + "/" + st.att + ", " + st.yds + " yds, " + st.td + " TD, " + st.int + " INT"], ["Rushing", st.ratt + " car, " + st.ryds + " yds, " + st.rtd + " TD"], ["Season grade", seasonGrade(s) ? letter(seasonGrade(s)) + " (" + seasonGrade(s) + ")" : "-"]] });
     if (s.season.results.length) b.push({ t: "table", head: ["Game", "Opponent", "Result", "You"], rows: s.season.results });
+    if (s.post && s.post.field && s.post.type === "playoff") {
+      var ps = s.post;
+      b.push({ t: "heading", text: (L.tierOf(s) === "d1" ? "CFP" : "Playoff") + " field - you are No. " + ps.seed });
+      b.push({ t: "table", head: ["Seed", "Team", ""], rows: ps.field.map(function (id, i) { return [String(i + 1), id, id === ps.me ? "You" : ps.champs.indexOf(id) >= 0 ? "Champion" : ""]; }) });
+    }
     if (s.schedule && !s.post && s.week < s.schedule.length && s.phase !== "offseason" && s.phase !== "nflOffseason") {
       b.push({ t: "heading", text: "Remaining" });
       b.push({ t: "table", head: ["Game", "Opponent"], rows: s.schedule.slice(s.week).map(function (g) { return [g.label, g.bye ? "Bye week" : (g.home ? "vs " : "at ") + oppName(g)]; }) });
@@ -1846,6 +2001,7 @@
     return { title: "Draft Stock", blocks: [
       { t: "big", text: projectionText(projectedPick(stock(s))) },
       { t: "text", text: "Scouts weigh your overall, potential, starts, game grades, awards and character." + (s.year < 3 ? " You can declare after your junior year." : "") },
+      stockInfo(s).notes.length ? { t: "list", items: stockInfo(s).notes } : { t: "text", text: "No red flags." },
       boardBlock(s)], actions: [] };
   }
 

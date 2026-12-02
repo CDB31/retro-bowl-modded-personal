@@ -106,7 +106,7 @@
   var TIERS = {
     d1: { id: "d1", name: "Division I", short: "D1", games: 12, field: 12, bye: 4, poll: "Top 25", shift: 0, need: 0, stock: 0, nil: 1, bowl: 6,
       rounds: ["Playoff First Round", "Playoff Quarterfinal", "Playoff Semifinal", "National Championship"] },
-    d2: { id: "d2", name: "Division II", short: "D2", games: 11, field: 8, bye: 2, poll: "D2 Poll", shift: 7, need: 6, stock: 4, nil: 0.3, bowl: 6,
+    d2: { id: "d2", name: "Division II", short: "D2", games: 11, field: 8, bye: 0, poll: "D2 Poll", shift: 7, need: 6, stock: 4, nil: 0.3, bowl: 6,
       rounds: ["Playoff Quarterfinal", "Playoff Semifinal", "D2 National Championship"] },
     juco: { id: "juco", name: "Junior College", short: "JUCO", games: 10, field: 4, bye: 0, poll: "JUCO Poll", shift: 11, need: 11, stock: 7, nil: 0.1, bowl: 5,
       rounds: ["JUCO Semifinal", "JUCO National Championship"] }

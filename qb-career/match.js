@@ -186,8 +186,8 @@
       id: active.cfg.id,
       my: Number(match._Sb1[human]) || 0,
       opp: Number(match._Sb1[human ? 0 : 1]) || 0,
-      qb: { att: stat("attempts"), cmp: stat("complete"), yds: stat("yards"), td: stat("touchdowns"), int: stat("int"),
-        ratt: stat("rush_attempts"), ryds: stat("rush_yards"), rtd: stat("rush_touchdowns"), fum: stat("fumbles") }
+      qb: { att: stat("attempts"), cmp: stat("complete"), yds: Math.round(stat("yards")), td: stat("touchdowns"), int: stat("int"),
+        ratt: stat("rush_attempts"), ryds: Math.round(stat("rush_yards")), rtd: stat("rush_touchdowns"), fum: stat("fumbles") }
     };
     var done = active.onResult;
     done(result);

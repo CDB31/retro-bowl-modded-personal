@@ -222,17 +222,17 @@
       var map = p && p._7j;
       if (!map) return name;
       var n = function (k) { return Number(window._Ai(map, "stat_" + k)) || 0; };
-      var att = n("attempts"), car = n("rush_attempts"), parts = [];
+      var yd = function (k) { return Math.round(n(k)) + "YD"; };
+      var td = function (k) { return n(k) ? " " + n(k) + "TD" : ""; };
+      var att = n("attempts"), car = n("rush_attempts"), rec = n("complete"), parts = [];
       if (att) {
-        parts.push(n("complete") + "/" + att + " " + n("yards") + "Y");
-        if (n("touchdowns")) parts.push(n("touchdowns") + "TD");
-        if (n("int")) parts.push(n("int") + "INT");
-        if (car) parts.push(car + "CAR " + n("rush_yards") + "Y" + (n("rush_touchdowns") ? " " + n("rush_touchdowns") + "TD" : ""));
+        parts.push(rec + "/" + att + " " + yd("yards") + td("touchdowns") + (n("int") ? " " + n("int") + "INT" : ""));
+        if (car) parts.push(car + "CAR " + yd("rush_yards") + td("rush_touchdowns"));
       } else {
-        if (car) parts.push(car + "CAR " + n("rush_yards") + "Y" + (n("rush_touchdowns") ? " " + n("rush_touchdowns") + "TD" : ""));
-        if (n("complete")) parts.push(n("complete") + "REC " + n("yards") + "Y" + (n("touchdowns") ? " " + n("touchdowns") + "TD" : ""));
+        if (rec) parts.push(rec + "REC " + yd("yards") + td("touchdowns"));
+        if (car) parts.push(car + "CAR " + yd("rush_yards") + td("rush_touchdowns"));
       }
-      return parts.length ? name + " " + parts.join(" ") : name;
+      return parts.length ? name + " " + parts.join(" | ") : name;
     } catch (e) { return name; }
   };
 

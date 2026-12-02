@@ -90,11 +90,23 @@ Your board can include Division II schools and junior colleges (JUCOs), especial
 
 | Level | Games | Playoff | Notes |
 |---|---|---|---|
-| Division I | 12 | Top 12 | Full draft stock |
+| Division I | 12 | 12 team College Football Playoff | Full draft stock |
 | Division II | 11 | Top 8 | Weaker teams, so bigger stats, but scouts discount them a little. Any D1 school may call through the portal |
 | Junior college | 10 | Top 4 | Two years only, then you must enter the portal and move up. Scouts discount you the most |
 
 A junior college quarterback who plays well can land at a big school as a junior.
+
+### College Football Playoff
+
+Division I ends with a 12 team playoff. The five highest ranked conference champions get bids, seven at-large teams fill out the field, and the four best champions earn first round byes. Seeds meet in a real bracket (5 vs 12, 6 vs 11, 7 vs 10, 8 vs 9, then the quarterfinals with the byes), and the other games are simulated. The Season tab shows the field while the playoff is on.
+
+### The draft and your future
+
+Draft stock is built from your overall, potential, game grades, awards, character and, most of all, how much you played. A senior who spent the last two years on the bench takes a big hit, so a backup quarterback will usually go undrafted. Draft day has more variance now. Go undrafted and a few teams may offer a camp invite. A weak enough resume gets no offers at all and the career ends after college.
+
+### Free agency
+
+When your contract ends you hear from up to six teams, ranked by how much they need a quarterback. Each offer has a role, years, salary and often a signing bonus. You can negotiate once per team (+12%, but they might refuse or walk away), or wait a week for the market to move: some offers vanish, and a team with an injured starter may call late. If everything dries up you get one minimum deal or the career ends.
 
 ### Transfer portal
 
