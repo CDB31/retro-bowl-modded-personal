@@ -55,8 +55,62 @@
     ["Idaho", "IDHO", 1, 1, "#b18e5f", "#111111"],
     ["Maine", "ME", 1, 2, "#003263", "#b0d7ff"]
   ].map(function (c) {
-    return { name: c[0], tla: c[1], prestige: c[2], academics: c[3], c1: c[4], c2: c[5] };
+    return { name: c[0], tla: c[1], prestige: c[2], academics: c[3], c1: c[4], c2: c[5], tier: "d1" };
   });
+
+  /* Division II and junior colleges. Prestige is within their own level (1-5). */
+  var LOWER = [
+    ["Grand Valley State", "GVSU", 4, 3, "#0065a4", "#111111", "d2"],
+    ["Ferris State", "FERR", 3, 2, "#c8102e", "#ffb81c", "d2"],
+    ["Saginaw Valley State", "SVSU", 2, 2, "#c8102e", "#003b71", "d2"],
+    ["Northern Michigan", "NMU", 2, 2, "#046a38", "#ffc72c", "d2"],
+    ["Ashland", "ASH", 2, 3, "#5c2d91", "#ffc72c", "d2"],
+    ["Wayne State", "WSU", 1, 3, "#0c5449", "#ffc72c", "d2"],
+    ["Pittsburg State", "PITT", 4, 2, "#a6192e", "#ffc72c", "d2"],
+    ["Northwest Missouri State", "NWMS", 4, 2, "#046a38", "#ffffff", "d2"],
+    ["Central Missouri", "UCM", 3, 2, "#c8102e", "#111111", "d2"],
+    ["Washburn", "WBU", 2, 2, "#0033a0", "#ffffff", "d2"],
+    ["Emporia State", "EMP", 2, 2, "#c8102e", "#111111", "d2"],
+    ["Nebraska-Kearney", "UNK", 1, 2, "#0b3a73", "#f5a800", "d2"],
+    ["Slippery Rock", "SRU", 3, 3, "#046a38", "#ffffff", "d2"],
+    ["Indiana (PA)", "IUP", 3, 3, "#990000", "#111111", "d2"],
+    ["Shepherd", "SHEP", 3, 3, "#0033a0", "#c8102e", "d2"],
+    ["West Chester", "WCU", 2, 3, "#4f2d7f", "#ffffff", "d2"],
+    ["California (PA)", "CALU", 1, 3, "#c8102e", "#111111", "d2"],
+    ["Kutztown", "KUTZ", 1, 3, "#8a1538", "#111111", "d2"],
+    ["Angelo State", "ANGL", 3, 2, "#0033a0", "#ffc72c", "d2"],
+    ["West Texas A&M", "WTAM", 3, 2, "#c8102e", "#ffffff", "d2"],
+    ["Midwestern State", "MWSU", 2, 2, "#8a1538", "#ffc72c", "d2"],
+    ["Western New Mexico", "WNMU", 1, 2, "#4f2d7f", "#ffc72c", "d2"],
+    ["Eastern New Mexico", "ENMU", 1, 2, "#046a38", "#ffc72c", "d2"],
+    ["UT Permian Basin", "UTPB", 1, 2, "#e87722", "#111111", "d2"],
+    ["East Mississippi CC", "EMCC", 4, 1, "#0033a0", "#ffc72c", "juco"],
+    ["Northwest Mississippi CC", "NWCC", 3, 1, "#c8102e", "#111111", "juco"],
+    ["Itawamba CC", "ICC", 3, 1, "#0033a0", "#c8102e", "juco"],
+    ["Mississippi Gulf Coast CC", "MGCC", 2, 1, "#046a38", "#ffc72c", "juco"],
+    ["Hinds CC", "HIND", 2, 1, "#0033a0", "#c8102e", "juco"],
+    ["Jones College", "JONE", 1, 1, "#046a38", "#ffffff", "juco"],
+    ["Garden City CC", "GCCC", 3, 1, "#c8102e", "#ffc72c", "juco"],
+    ["Hutchinson CC", "HUTCH", 3, 1, "#c8102e", "#ffffff", "juco"],
+    ["Butler CC", "BUTL", 2, 1, "#0033a0", "#ffc72c", "juco"],
+    ["Fort Scott CC", "FSCC", 2, 1, "#4f2d7f", "#ffc72c", "juco"],
+    ["Independence CC", "INDY", 1, 1, "#046a38", "#ffffff", "juco"],
+    ["Coffeyville CC", "COFF", 1, 1, "#c8102e", "#111111", "juco"]
+  ].map(function (c) {
+    return { name: c[0], tla: c[1], prestige: c[2], academics: c[3], c1: c[4], c2: c[5], tier: c[6] };
+  });
+  LOWER.forEach(function (c) { COLLEGES.push(c); });
+
+  /* Levels of college football. shift: how much weaker the teams are than Division I.
+     need: how much less a school asks of a recruit. stock: draft stock lost for playing there. */
+  var TIERS = {
+    d1: { id: "d1", name: "Division I", short: "D1", games: 12, field: 12, bye: 4, poll: "Top 25", shift: 0, need: 0, stock: 0, nil: 1, bowl: 6,
+      rounds: ["Playoff First Round", "Playoff Quarterfinal", "Playoff Semifinal", "National Championship"] },
+    d2: { id: "d2", name: "Division II", short: "D2", games: 11, field: 8, bye: 2, poll: "D2 Poll", shift: 7, need: 6, stock: 4, nil: 0.3, bowl: 6,
+      rounds: ["Playoff Quarterfinal", "Playoff Semifinal", "D2 National Championship"] },
+    juco: { id: "juco", name: "Junior College", short: "JUCO", games: 10, field: 4, bye: 0, poll: "JUCO Poll", shift: 11, need: 11, stock: 7, nil: 0.1, bowl: 5,
+      rounds: ["JUCO Semifinal", "JUCO National Championship"] }
+  };
 
   var CONFERENCES = {
     "SEC": ["Alabama", "Georgia", "LSU", "Tennessee", "Auburn", "Ole Miss", "Texas A&M", "Texas", "Oklahoma", "Vanderbilt"],
@@ -64,7 +118,13 @@
     "ACC": ["Clemson", "Florida State", "Miami", "Virginia Tech", "Louisville", "Duke", "Syracuse", "Stanford", "Notre Dame"],
     "Big 12": ["Utah", "TCU", "Kansas State", "Baylor", "Houston", "Memphis"],
     "Mountain": ["Boise State", "San Diego State", "Fresno State", "Wyoming", "Idaho", "Eastern Washington"],
-    "Eastern": ["Toledo", "Western Michigan", "Marshall", "James Madison", "North Dakota State", "Harvard", "Samford", "Maine"]
+    "Eastern": ["Toledo", "Western Michigan", "Marshall", "James Madison", "North Dakota State", "Harvard", "Samford", "Maine"],
+    "GLIAC": ["Grand Valley State", "Ferris State", "Saginaw Valley State", "Northern Michigan", "Ashland", "Wayne State"],
+    "MIAA": ["Pittsburg State", "Northwest Missouri State", "Central Missouri", "Washburn", "Emporia State", "Nebraska-Kearney"],
+    "PSAC": ["Slippery Rock", "Indiana (PA)", "Shepherd", "West Chester", "California (PA)", "Kutztown"],
+    "Lone Star": ["Angelo State", "West Texas A&M", "Midwestern State", "Western New Mexico", "Eastern New Mexico", "UT Permian Basin"],
+    "MACJC": ["East Mississippi CC", "Northwest Mississippi CC", "Itawamba CC", "Mississippi Gulf Coast CC", "Hinds CC", "Jones College"],
+    "Jayhawk": ["Garden City CC", "Hutchinson CC", "Butler CC", "Fort Scott CC", "Independence CC", "Coffeyville CC"]
   };
   Object.keys(CONFERENCES).forEach(function (conf) {
     COLLEGES.forEach(function (c) { if (CONFERENCES[conf].indexOf(c.name) >= 0) c.conf = conf; });
@@ -76,7 +136,11 @@
     "Florida State": "Miami", "Miami": "Florida State", "Clemson": "Louisville", "UCLA": "USC",
     "Washington": "Oregon", "Oregon": "Washington", "Ole Miss": "LSU", "LSU": "Ole Miss",
     "Stanford": "UCLA", "Wisconsin": "Iowa", "Iowa": "Wisconsin", "Harvard": "Maine",
-    "North Dakota State": "Idaho", "Idaho": "Eastern Washington", "Eastern Washington": "Idaho"
+    "North Dakota State": "Idaho", "Idaho": "Eastern Washington", "Eastern Washington": "Idaho",
+    "Grand Valley State": "Ferris State", "Ferris State": "Grand Valley State", "Pittsburg State": "Northwest Missouri State",
+    "Northwest Missouri State": "Pittsburg State", "Slippery Rock": "Indiana (PA)", "Indiana (PA)": "Slippery Rock",
+    "East Mississippi CC": "Northwest Mississippi CC", "Northwest Mississippi CC": "East Mississippi CC",
+    "Garden City CC": "Hutchinson CC", "Hutchinson CC": "Garden City CC"
   };
 
   // uid matches html5game/Teams.txt so NFL games use the real in-game uniforms.
@@ -224,7 +288,7 @@
   ];
 
   var QBData = {
-    COLLEGES: COLLEGES, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
+    COLLEGES: COLLEGES, TIERS: TIERS, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
     ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES,
     EVENTS: EVENTS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
   };

@@ -54,8 +54,15 @@
   /* ---------- teams ---------- */
   function isCollege(s) { return s.level === "college"; }
   function college(name) { return D.COLLEGES.filter(function (c) { return c.name === name; })[0]; }
+  /* Division I, Division II or junior college: each level has its own league and poll. */
+  function tierOf(s) { var c = s.school && college(s.school.name); return c && c.tier || "d1"; }
+  function baseOf(c) { return 50 + c.prestige * 8 - D.TIERS[c.tier || "d1"].shift; }
   /* College teams are known by name, NFL teams by their uniform number. */
-  function teamIds(s) { return isCollege(s) ? D.COLLEGES.map(function (c) { return c.name; }) : D.NFL.map(function (t) { return t.uid; }); }
+  function teamIds(s) {
+    if (!isCollege(s)) return D.NFL.map(function (t) { return t.uid; });
+    var tier = tierOf(s);
+    return D.COLLEGES.filter(function (c) { return (c.tier || "d1") === tier; }).map(function (c) { return c.name; });
+  }
   function teamName(s, id) { return isCollege(s) ? id : D.NFL[id].name; }
   function myId(s) { return isCollege(s) ? s.school.name : s.teamUid; }
   function groupOf(s, id) { return isCollege(s) ? college(id).conf : CONFERENCES[D.NFL[id].conf] + " " + DIVISIONS[D.NFL[id].div]; }
@@ -67,7 +74,7 @@
   function strength(s, id) {
     if (isCollege(s)) {
       if (s.school && id === s.school.name) return { off: s.school.off, def: s.school.def };
-      var r = stream(seed(s) + "|team|" + id + "|" + s.calYear), base = 50 + college(id).prestige * 8;
+      var r = stream(seed(s) + "|team|" + id + "|" + s.calYear), base = baseOf(college(id));
       return { off: base + between(r, -5, 5), def: base + between(r, -5, 5) };
     }
     var t = s.teams ? s.teams[id] : D.NFL[id];
@@ -455,7 +462,7 @@
   }
 
   var QBLeague = {
-    KITS: KITS, LABELS: LABELS, CATEGORIES: CATEGORIES, STAT_NAMES: STAT_NAMES, CONFERENCES: CONFERENCES, DIVISIONS: DIVISIONS,
+    KITS: KITS, tierOf: tierOf, baseOf: baseOf, LABELS: LABELS, CATEGORIES: CATEGORIES, STAT_NAMES: STAT_NAMES, CONFERENCES: CONFERENCES, DIVISIONS: DIVISIONS,
     teamIds: teamIds, teamName: teamName, myId: myId, groups: groups, groupOf: groupOf, strength: strength, roster: roster,
     fresh: fresh, ensure: ensure, playWeek: playWeek, records: records, groupTable: groupTable, rankings: rankings, rankOf: rankOf,
     seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup

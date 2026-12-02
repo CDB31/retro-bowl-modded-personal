@@ -84,6 +84,18 @@ Your senior year runs from June to February. Each month you get 3 actions to spe
 
 Each college has a **scheme** (Pro Style, Spread, Air Raid or Option) and a **QB coach** rated 1 to 5. A good fit and a good coach mean faster XP and more trust. **NIL money** is paid every college season.
 
+### Division II and junior college
+
+Your board can include Division II schools and junior colleges (JUCOs), especially for 2 and 3 star recruits. Each level is its own league with its own schedule, conferences, poll and playoff:
+
+| Level | Games | Playoff | Notes |
+|---|---|---|---|
+| Division I | 12 | Top 12 | Full draft stock |
+| Division II | 11 | Top 8 | Weaker teams, so bigger stats, but scouts discount them a little. Any D1 school may call through the portal |
+| Junior college | 10 | Top 4 | Two years only, then you must enter the portal and move up. Scouts discount you the most |
+
+A junior college quarterback who plays well can land at a big school as a junior.
+
 ### Transfer portal
 
 Once each offseason before your final year, you can enter the portal for a 3 week window with 2 actions a week.
