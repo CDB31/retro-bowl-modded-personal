@@ -390,12 +390,13 @@
   function status(s) {
     if (s.ban > 0 || (s.post && s.flags.postBan)) return "banned";
     if (s.injury > 0) return "injured";
+    if (onSquad(s)) return "backup";
     if (s.starter || s.rival.injured > 0) return "starter";
     return "backup";
   }
 
   function depthCheck(s) {
-    if (s.injury > 0 || s.ban > 0) return;
+    if (s.injury > 0 || s.ban > 0 || onSquad(s)) return;
     var me = myEval(s), him = rivalEval(s.rival);
     if (!s.starter && me > him + 2.5) {
       s.starter = true;
@@ -443,9 +444,65 @@
       { t: "bars", rows: [["You", Math.round(me), 110, ""], [s.rival.name, Math.round(him), 110, ""]] },
       { t: "text", text: text }] });
     s.phase = "week";
+    campCut(s, me - him);
+  }
+  /* Cut down day. Camp invites and late picks have to earn a roster spot. */
+  function campCut(s, margin) {
+    if (isCollege(s) || s.year !== 1 || !s.contract || s.cutYear === s.calYear) return;
+    var fringe = s.contract.role === "Camp invite" || (s.draftPick >= 190 && s.contract.role !== "Starter");
+    if (!fringe) return;
+    var roll = margin + gauss(s) * 4 + (s.draftPick ? (200 - Math.min(s.draftPick, 240)) * 0.06 : 0) + (s.trust - 40) * 0.08;
+    if (roll >= -9) {
+      s.contract.role = "Backup";
+      s.queue.push({ k: "msg", title: "Cut Down Day", blocks: [{ t: "text", text: "You made the 53 man roster as the " + (s.rival.ovr > ovr(s) ? "backup" : "backup with a shot") + "." }] });
+    } else if (roll >= -22 && s.contract.role !== "Practice Squad") {
+      s.contract = { years: 1, salary: 260 + ri(s, 0, 60), role: "Practice Squad" };
+      s.starter = false; s.trust = clamp(s.trust, 0, 40);
+      s.queue.push({ k: "msg", title: "Cut Down Day", blocks: [{ t: "big", text: "Practice squad", tone: "gold" }, { t: "text", text: myTeamName(s) + " released you from the roster, then signed you to the practice squad. You practice every day and can be called up." }] });
+    } else {
+      var notes = [nflTeam(s.teamUid).name + " cut you at the end of camp."];
+      s.cutYear = s.calYear;
+      s.queue.length = 0;
+      freeAgency(s, notes);
+    }
   }
 
   /* ---------- training and weekly plan ---------- */
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function onSquad(s) { return !isCollege(s) && !!s.contract && s.contract.role === "Practice Squad"; }
+  /* How this week's opponent plays. Fixed for the week, so scouting always tells the truth. */
+  function oppTrait(s, g) {
+    if (!g || g.bye) return null;
+    return D.TRAITS[hash(String(g.opp) + "|" + s.calYear + "|" + (s.week || 0)) % D.TRAITS.length];
+  }
+  function canBook(s, k) {
+    var a = D.ACTIVITIES[k];
+    if (!a || (a.college && !isCollege(s)) || (a.ps && !onSquad(s))) return false;
+    if (a.game) { var g = currentGame(s); if (!g || g.bye) return false; }
+    return true;
+  }
+  function comboHits(plan, trait) {
+    var has = function (k) { return plan.indexOf(k) >= 0; };
+    return D.COMBOS.filter(function (c) {
+      return c.need.every(function (n) {
+        if (n === "*drill") return !!(trait && trait.drill && has(trait.drill) && has("scout"));
+        if (n === "*learn") return has("study") || has("mentor");
+        return has(n);
+      });
+    });
+  }
+  function weekEdge(plan, focus, trait, hits) {
+    var e = 0;
+    if (trait) {
+      if (trait.focus !== "balanced" && focus === trait.focus) e += 2;
+      else if (focus === trait.bad) e -= 1;
+      if (trait.drill && plan.indexOf(trait.drill) >= 0) e += 1;
+      if (plan.indexOf("scout") >= 0) e += 1;
+    }
+    if (hits.some(function (c) { return c.id === "locked"; })) e += 1;
+    return clamp(e, -2, 4);
+  }
+
   function applyActivity(s, id) {
     var a = D.ACTIVITIES[id];
     if (!a) return;
@@ -454,25 +511,81 @@
     if (id === "pass") { addXP(s, 24); s.trust = clamp(s.trust + 0.6, 0, 100); }
     if (id === "lift") { addXP(s, 18); s.trust = clamp(s.trust + 0.3, 0, 100); }
     if (id === "run") { addXP(s, 18); s.trust = clamp(s.trust + 0.3, 0, 100); }
+    if (id === "quick") { addXP(s, 17); s.trust = clamp(s.trust + 0.5, 0, 100); }
+    if (id === "deep") { addXP(s, 19); s.trust = clamp(s.trust + 0.4, 0, 100); }
+    if (id === "recv") { addXP(s, 11); applyFx(s, { wr: 5 }); }
+    if (id === "oline") { addXP(s, 5); applyFx(s, { ol: 6 }); }
+    if (id === "mentor") { addXP(s, 21); s.trust = clamp(s.trust + 1.2, 0, 100); }
+    if (id === "scoutteam") { addXP(s, 17); s.trust = clamp(s.trust + 2.5, 0, 100); }
+    if (id === "ice" && s.injury > 0) s.injury = Math.max(0, s.injury - 1);
     if (s.wk && s.wk[id] !== undefined) s.wk[id]++; // this week's edge in the next game
     if (id === "media") { s.pop = clamp(s.pop + 3, 0, 100); if (!isCollege(s)) s.money += 40; }
     s.energy = clamp(s.energy + a.energy, 0, 100);
   }
+  var COMBO_FX = {
+    dialed: function (s) { s.wk.film++; s.trust = clamp(s.trust + 1.5, 0, 100); },
+    ironarm: function (s) { addXP(s, 10); s.wk.lift++; },
+    reset: function (s) { s.energy = clamp(s.energy + 12, 0, 100); },
+    glue: function (s) { applyFx(s, { team: 5, ol: 2, wr: 2 }); },
+    spotlight: function (s) { s.pop = clamp(s.pop + 4, 0, 100); if (!isCollege(s)) s.money += 30; },
+    student: function (s) { addXP(s, 14); if (isCollege(s)) addGrades(s, 2); },
+    twoadays: function (s) { addXP(s, 16); s.energy = clamp(s.energy - 6, 0, 100); },
+    pitch: function (s) { addXP(s, 16); applyFx(s, { wr: 4 }); }
+  };
 
-  function autoPlan(s) {
-    var p = s.plan.filter(function (id) { return isCollege(s) || id !== "study"; }).slice(0, SLOTS);
-    var fill = isCollege(s) ? ["study", "film", "pass"] : ["film", "pass", "lift"];
-    while (p.length < SLOTS) p.push(fill[p.length]);
-    if (isCollege(s) && gpa(s) < 2.5 && p.indexOf("study") < 0) p[0] = "study";
-    if (isCollege(s) && gpa(s) < 2.15) { p[0] = "study"; p[1] = "study"; }
-    if (s.energy < 40) p[2] = "rest";
-    return p;
+  /* Autopilot: scores every possible week and books the best one. It reacts to energy,
+     grades, injuries, trust, the opponent and your autopilot style. */
+  var BASE = { film: 5.5, pass: 7, lift: 4.5, run: 3.5, rest: 0, media: 1.5, scout: 1, quick: 4.5, deep: 5, recv: 4, oline: 2, ice: 0, mentor: 5, mind: 2.5, study: 0, scoutteam: 9 };
+  var XP_ACTS = ["film", "pass", "lift", "run", "quick", "deep", "recv", "mentor", "scoutteam"];
+  function smartPlan(s) {
+    var g = currentGame(s), trait = oppTrait(s, g), style = s.autoStyle || "balanced";
+    var list = Object.keys(D.ACTIVITIES).filter(function (k) { return canBook(s, k); });
+    var gp = isCollege(s) ? gpa(s) : 4, lowE = Math.max(0, 55 - s.energy);
+    var weight = function (k) {
+      var v = BASE[k] || 0;
+      if (k === "rest") v += lowE * 0.32;
+      if (k === "ice") v += Math.max(0, 62 - s.energy) * 0.18 + (s.injury > 0 ? 15 : 0);
+      if (k === "study") v = Math.max(0, 3.3 - gp) * 11 + (gp < 2.3 ? 10 : 0) + (style === "scholar" ? 9 : 0);
+      if ((k === "lift" || k === "run") && s.injury > 0) v -= 4;
+      if ((k === "film" || k === "mentor" || k === "scoutteam") && s.trust < 55) v += (55 - s.trust) / 9;
+      if (k === "media") v += style === "spotlight" ? 6 : s.pop < 25 ? 1.5 : 0;
+      if (k === "recv" && style === "spotlight") v += 3;
+      if (style === "grind" && XP_ACTS.indexOf(k) >= 0) v *= 1.3;
+      if (style === "grind" && (k === "lift" || k === "run")) v += 4;
+      if (style === "grind" && (k === "rest" || k === "ice")) v *= 0.6;
+      if (style === "scholar" && k !== "study" && XP_ACTS.indexOf(k) >= 0) v *= 0.9;
+      return v;
+    };
+    var best = null, n = list.length;
+    for (var a = 0; a < n; a++) for (var b = a; b < n; b++) for (var c = b; c < n; c++) {
+      var plan = [list[a], list[b], list[c]], total = 0, seen = {}, en = s.energy + 20;
+      plan.forEach(function (k) { var rep = seen[k] || 0; total += weight(k) * (rep === 0 ? 1 : rep === 1 ? 0.55 : 0.25); seen[k] = rep + 1; en += D.ACTIVITIES[k].energy; });
+      var hits = comboHits(plan, trait), focus = "balanced";
+      if (plan.indexOf("scout") >= 0 && trait) focus = trait.focus; else if (style === "spotlight") focus = "air"; else if (s.energy < 45) focus = "control";
+      total += hits.length * 2.4 + weekEdge(plan, focus, plan.indexOf("scout") >= 0 ? trait : null, hits) * 3.6;
+      if (en < 45) total -= (45 - en) * 1.3;
+      if (en > 105) total -= (en - 105) * 0.5;
+      if (!best || total > best.total + 1e-9) best = { total: total, plan: plan, focus: focus };
+    }
+    return best || { plan: ["film", "pass", "lift"], focus: "balanced" };
   }
+  function autoPlan(s) { return smartPlan(s).plan; }
 
   function advanceWeek(s, fast) {
-    var plan = fast ? autoPlan(s) : s.plan.slice(0, SLOTS);
-    s.wk = { film: 0, lift: 0, run: 0 };
+    var g = currentGame(s), trait = oppTrait(s, g), plan, focus;
+    if (fast) { var sp = smartPlan(s); plan = sp.plan; focus = sp.focus; s.plan = plan.slice(); s.focus = focus; }
+    else { plan = s.plan.filter(function (k) { return canBook(s, k); }).slice(0, SLOTS); while (plan.length < SLOTS) plan.push("rest"); focus = s.focus || "balanced"; }
+    if (focus === "auto") focus = plan.indexOf("scout") >= 0 && trait ? trait.focus : "balanced";
+    var hits = comboHits(plan, trait);
+    s.wk = { film: 0, lift: 0, run: 0, mind: 0, focus: focus, trait: trait ? trait.id : null, scouted: plan.indexOf("scout") >= 0, combos: hits.map(function (c) { return c.id; }), edge: weekEdge(plan, focus, trait, hits) };
     plan.forEach(function (id) { applyActivity(s, id); });
+    s.combos = s.combos || {};
+    hits.forEach(function (c) {
+      if (COMBO_FX[c.id]) COMBO_FX[c.id](s);
+      if (!s.combos[c.id] && !fast) s.queue.push({ k: "msg", title: "Combo Discovered", blocks: [{ t: "big", text: c.name, tone: "gold" }, { t: "text", text: c.text }] });
+      s.combos[c.id] = (s.combos[c.id] || 0) + 1;
+    });
+    if (onSquad(s) && !g.bye && chance(s, 0.004 + s.trust / 9000 + Math.max(0, ovr(s) - s.rival.ovr + 3) * 0.0014 + (s.rival.injured > 0 ? 0.07 : 0) + (plan.indexOf("scoutteam") >= 0 ? 0.005 : 0))) promote(s);
     s.energy = clamp(s.energy + 20, 0, 100);
     Life.weekly(s);
     if (fast) Life.auto(s);
@@ -487,6 +600,13 @@
       if (isCollege(s) && s.year >= 3 && s.week === 8) queueScoutTalk(s);
     }
     s.phase = "gameday";
+  }
+
+  /* The call-up: practice squad to the active roster. */
+  function promote(s) {
+    s.contract = { years: Math.max(1, s.contract.years), salary: 780 + ri(s, 0, 80), role: "Backup" };
+    s.trust = clamp(s.trust + 6, 0, 100);
+    s.queue.push({ k: "msg", title: "Called Up!", blocks: [{ t: "big", text: "Active roster", tone: "gold" }, { t: "text", text: myTeamName(s) + " signed you from the practice squad. You're on the game day roster now." }] });
   }
 
   function queueEvent(s) {
@@ -536,18 +656,19 @@
   function simStats(s, qbOvr, spd, oppDef, off, energy, mine) {
     var ref = isCollege(s) ? 70 : 80;
     var week = (mine && s.wk) || { film: 0, run: 0 };
-    var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + gauss(s) * 10, 15, 105);
+    var fc = week.focus || "balanced";
+    var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + (week.edge || 0) * 2.2 + gauss(s) * 10, 15, 105);
     var dual = !!mine && s.arch === "dual";
     var att = ri(s, 24, 38) - (dual ? 4 : 0);
-    var pct = clamp(0.4 + perf * 0.0034 + gauss(s) * 0.04, 0.32, 0.84);
+    var pct = clamp(0.4 + perf * 0.0034 + gauss(s) * 0.04 + (fc === "short" ? 0.03 : 0), 0.32, 0.84);
     var cmp = Math.round(att * pct);
-    var yds = Math.max(0, Math.round(att * clamp((isCollege(s) ? 3 : 2.8) + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5)));
+    var yds = Math.max(0, Math.round(att * clamp((isCollege(s) ? 3 : 2.8) + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5) * (fc === "air" ? 1.07 : fc === "short" ? 0.93 : fc === "control" ? 0.95 : 1)));
     var tdRate = clamp((perf - 33) * (isCollege(s) ? 0.0018 : 0.0014), 0.004, 0.115);
-    var intRate = clamp(0.078 - perf * 0.0008, 0.004, 0.09) * (mine ? clamp(1 - (s.rb.iq - 6) * 0.05, 0.75, 1.3) : 1);
+    var intRate = clamp(0.078 - perf * 0.0008, 0.004, 0.09) * (mine ? clamp(1 - (s.rb.iq - 6) * 0.05, 0.75, 1.3) * (1 - 0.08 * (week.mind || 0)) * (fc === "air" ? 1.15 : fc === "control" ? 0.78 : 1) : 1);
     var td = 0, picks = 0, i;
     for (i = 0; i < att; i++) { if (chance(s, tdRate)) td++; else if (chance(s, intRate)) picks++; }
     td = Math.min(td, cmp);
-    var run = rushing(s, clamp(Math.round(spd * 7 / 99), 1, 7), dual, week.run, mine ? s.rb.pow : 5);
+    var run = rushing(s, clamp(Math.round(spd * 7 / 99), 1, 7), dual, week.run + (fc === "ground" ? 1 : 0), mine ? s.rb.pow : 5);
     var ratt = run.att, ryds = run.yds, rtd = run.td;
     return { perf: perf, q: { att: att, cmp: cmp, yds: yds, td: td, int: picks, ratt: ratt, ryds: ryds, rtd: rtd, fum: chance(s, 0.07) ? 1 : 0 } };
   }
@@ -574,7 +695,7 @@
     var his = simStats(s, other.ovr, 60, g.def, me.off, 90);
     var score = simScore(s, g, his.perf, his.q);
     var res = { my: score[0], opp: score[1], qb: null, started: false, other: his.q };
-    if (st === "backup") {
+    if (st === "backup" && !onSquad(s)) {
       var hurt = chance(s, 0.045);
       if (hurt || (res.my - res.opp >= 17 && chance(s, 0.75))) {
         var relief = simStats(s, ovr(s), s.attr.spd, g.def - (hurt ? 0 : 6), me.off, 90, true);
@@ -1133,7 +1254,8 @@
         return retire(s, "You went undrafted and no team offered a contract. Your football career ended after college.");
       }
       s.offers = shuffle(s, D.NFL).filter(function (t) { return s.teams[t.uid].qbOvr < 90; }).slice(0, calls)
-        .map(function (t) { return { uid: t.uid, years: 2, salary: 780 + ri(s, 0, 120), role: "Camp invite" }; });
+        .map(function (t, i) { return (sv < 58 && i === 0) || (calls === 1 && sv < 53.5) ? psOffer(s, t.uid) : { uid: t.uid, years: 2, salary: 780 + ri(s, 0, 120), role: "Camp invite" }; });
+      if (sv < 61 && !s.offers.some(function (o) { return o.role === "Practice Squad"; })) s.offers.push(psOffer(s, shuffle(s, D.NFL.filter(function (t) { return s.offers.every(function (o) { return o.uid !== t.uid; }); }))[0].uid));
       s.phase = "udfa";
       s.queue.push({ k: "msg", title: "Undrafted", blocks: [{ t: "text", text: "Seven rounds went by without your name. " + (calls > 1 ? "Then the phone starts ringing." : "One team called with a camp invite. It may be your only shot.") }] });
     }
@@ -1149,7 +1271,7 @@
     s.rival = { name: t.qb, ovr: t.qbOvr, age: t.qbAge, trust: 60, form: [], injured: 0, pot: t.qbOvr + (t.qbAge < 27 ? 5 : 0) };
     s.third = { name: randomName(s), ovr: ri(s, 62, 69), age: ri(s, 22, 30), trust: 45, form: [], injured: 0, pot: 74 };
     var base = !pickNo ? 32 : pickNo <= 5 ? 62 : pickNo <= 32 ? 55 : pickNo <= 96 ? 46 : 38;
-    if (!rookie) base = contract.role === "Starter" ? 66 : contract.role === "Compete" ? 52 : 42;
+    if (!rookie) base = contract.role === "Starter" ? 66 : contract.role === "Compete" ? 52 : contract.role === "Practice Squad" ? 36 : 42;
     s.trust = base; s.starter = false;
     if (contract.role === "Starter") {
       s.starter = true;
@@ -1177,6 +1299,7 @@
       sync(s);
       notes.push("Age " + s.age + ": your body is slowing down.");
     }
+    if (onSquad(s)) s.psYears = (s.psYears || 0) + 1;
     s.contract.years--;
     s.teams.forEach(function (t) {
       t.off = clamp(t.off + ri(s, -2, 2) + (t.off < 3 ? 1 : t.off > 8 ? -1 : 0), 1, 10);
@@ -1226,6 +1349,9 @@
     var t = s.teams[uid];
     return (80 - t.qbOvr) * 0.5 + Math.max(0, t.qbAge - 32) * 1.5 + (t.off + t.def < 8 ? 2 : 0);
   }
+  function psOffer(s, uid) {
+    return { uid: uid, years: 1, salary: 250 + ri(s, 0, 90), bonus: 0, role: "Practice Squad", need: "Practice squad: no game days, but call-ups happen" };
+  }
   function faOffer(s, uid, v, bump) {
     var starterOvr = s.teams[uid].qbOvr, need = qbNeed(s, uid);
     var role = v >= 82 || ovr(s) >= starterOvr + 4 ? "Starter" : ovr(s) >= starterOvr - 4 && v >= 68 ? "Compete" : "Backup";
@@ -1239,10 +1365,13 @@
   function freeAgency(s, notes) {
     var v = marketValue(s);
     var n = v >= 88 ? 6 : v >= 84 ? 5 : v >= 80 ? 4 : v >= 75 ? 3 : v >= 68 ? 2 : v >= 61 ? 1 : 0;
-    if (!n) return retire(s, "No team offered you a contract.");
     var teams = shuffle(s, D.NFL.filter(function (t) { return t.uid !== s.teamUid; }));
     teams.sort(function (a, b) { return qbNeed(s, b.uid) - qbNeed(s, a.uid) + (rnd(s) - 0.5) * 9; });
     s.offers = teams.slice(0, n).map(function (t) { return faOffer(s, t.uid, v); });
+    /* Practice squad spots: a way to stay in the league when the active roster is out of reach. */
+    var ps = (s.psYears || 0) < 3 && v < 75 ? (v >= 58 ? 2 : v >= 50 ? 1 : 0) : 0;
+    teams.slice(n, n + ps).forEach(function (t) { s.offers.push(psOffer(s, t.uid)); });
+    if (!s.offers.length) return retire(s, "No team offered you a contract.");
     if (v >= 70 && !/released/.test(notes.join(" "))) { var re = faOffer(s, s.teamUid, v); re.resign = true; re.need = "Your current team"; if (s.starter) re.role = "Starter"; s.offers.unshift(re); }
     s.fa = { waited: false, v: v, asked: {} };
     s.phase = "freeAgency";
@@ -1283,6 +1412,7 @@
     if (s.fa && s.fa.v >= 61) {
       var teams = shuffle(s, D.NFL.filter(function (t) { return t.uid !== s.teamUid; }));
       s.offers = [{ uid: teams[0].uid, years: 1, salary: 780 + ri(s, 0, 100), bonus: 0, role: "Backup", need: "Camp invite" }];
+      if ((s.psYears || 0) < 3) s.offers.push(psOffer(s, teams[1].uid));
       s.queue.push({ k: "msg", title: "One Call", blocks: [{ t: "text", text: "Every offer dried up. Late in the summer one team calls with a minimum deal." }] });
     } else retire(s, "The market dried up and no team offered a contract.");
   }
@@ -1298,6 +1428,7 @@
     } else joinNfl(s, o.uid, contract, s.level === "college" ? 0 : s.draftPick);
   }
   function requestTrade(s) {
+    if (onSquad(s)) { s.queue.push({ k: "msg", title: "Trade Request", blocks: [{ t: "text", text: "Practice squad players can't be traded. Earn a call-up first." }] }); return; }
     var v = marketValue(s);
     if (v < 64) { s.trust = clamp(s.trust - 10, 0, 100); s.queue.push({ k: "msg", title: "Trade Request", blocks: [{ t: "text", text: "No team wanted to trade for you. The coaches heard about it." }] }); return; }
     var pool = D.NFL.filter(function (t) { return t.uid !== s.teamUid; });
@@ -1349,6 +1480,7 @@
   }
 
   /* ---------- match hand-off to the real game ---------- */
+  function wkOff(s) { return s.wk && s.wk.edge ? Math.round(s.wk.edge * 1.2) : 0; }
   function matchConfig(s, kind) {
     var me = myStrength(s), g = kind === "game" ? currentGame(s) : null;
     var cfg = {
@@ -1370,10 +1502,10 @@
     function record(id) { var t = table[id]; return t ? [t.w, t.l] : [0, 0]; }
     cfg.mates = L.lineup(s);
     if (isCollege(s)) {
-      cfg.my = side(s.school.name, me.off + Life.mods(s).off, me.def, [s.season.w, s.season.l]);
+      cfg.my = side(s.school.name, me.off + Life.mods(s).off + wkOff(s), me.def, [s.season.w, s.season.l]);
       cfg.opp = g ? side(g.opp, g.off, g.def, record(g.opp)) : side("Scout Team", me.off - 5, me.def - 5, [0, 0]);
     } else {
-      cfg.my = { uid: s.teamUid, off: me.off + Life.mods(s).off, def: me.def, record: [s.season.w, s.season.l] };
+      cfg.my = { uid: s.teamUid, off: me.off + Life.mods(s).off + wkOff(s), def: me.def, record: [s.season.w, s.season.l] };
       var opp = g ? g.opp : (s.teamUid + 1) % 32;
       cfg.opp = { uid: opp, off: g ? g.off : me.off - 4, def: g ? g.def : me.def - 4, record: record(opp) };
     }
@@ -1489,7 +1621,14 @@
           else finishCamp(s);
         }
         break;
-      case "planadd": if (s.phase === "week" && D.ACTIVITIES[b] && s.plan.length < SLOTS && (isCollege(s) || b !== "study")) s.plan.push(b); break;
+      case "planadd": if (s.phase === "week" && canBook(s, b) && s.plan.length < SLOTS) s.plan.push(b); break;
+      case "focus": if (s.phase === "week" && D.FOCUS[b]) s.focus = b; break;
+      case "preset":
+        if (s.phase === "week") {
+          var pr = b === "auto" ? smartPlan(s) : D.PRESETS[b];
+          if (pr) { s.plan = pr.plan.filter(function (k) { return canBook(s, k); }); while (s.plan.length < SLOTS) s.plan.push("rest"); s.focus = pr.focus; }
+        }
+        break;
       case "plandel": if (s.phase === "week") s.plan.splice(Number(b), 1); break;
       case "advance": if (s.phase === "week" && s.plan.length === SLOTS) advanceWeek(s, false); break;
       case "ffwd": if (s.phase === "week" || s.phase === "gameday") fastForward(s); break;
@@ -1501,6 +1640,7 @@
       case "opt":
         if (b === "difficulty") s.opts.difficulty = (s.opts.difficulty + 1) % DIFFICULTY.length;
         if (b === "length") s.opts.length = (s.opts.length + 1) % LENGTHS.length;
+        if (b === "autostyle") s.autoStyle = D.AUTO_STYLES[(D.AUTO_STYLES.indexOf(s.autoStyle || "balanced") + 1) % D.AUTO_STYLES.length];
         break;
       case "spring": if (s.phase === "offseason" && s.year < 4 && !mustTransfer(s)) spring(s, b); break;
       case "portal": if (s.phase === "offseason" && s.year < 4 && !s.flags["portal" + s.year]) R.openPortal(s); break;
@@ -1736,7 +1876,7 @@
         break;
       case "nflOffseason":
         v.title = "Offseason";
-        b.push({ t: "kv", rows: [["Age", String(s.age)], ["Overall", String(ovr(s))], ["Contract", Math.max(0, s.contract.years - 1) + " yr left after this, " + money(s.contract.salary) + "/yr"], ["Role", s.starter ? "Starter" : "Backup"], ["Career earnings", money(s.money)]] });
+        b.push({ t: "kv", rows: [["Age", String(s.age)], ["Overall", String(ovr(s))], ["Contract", Math.max(0, s.contract.years - 1) + " yr left after this, " + money(s.contract.salary) + "/yr"], ["Role", s.starter ? "Starter" : onSquad(s) ? "Practice squad" : "Backup"], ["Career earnings", money(s.money)]] });
         b.push({ t: "heading", text: "Offseason training" });
         b.push({ t: "choices", items: [
           btn("train:mind", "Film and footwork", { desc: "The most XP" }),
@@ -1793,16 +1933,40 @@
     var rows = [["Energy", Math.round(s.energy), 100, "", s.energy < 35 ? "bad" : ""], ["Coach trust", Math.round(s.trust), 100, ""]];
     if (isCollege(s)) rows.push(["GPA", +gpa(s).toFixed(2), 4, "", gpa(s) < 2.3 ? "bad" : ""]);
     b.push({ t: "bars", rows: rows });
+    /* The opponent and what you know about them. */
+    if (!g.bye) {
+      var tr = oppTrait(s, g), known = s.plan.indexOf("scout") >= 0;
+      b.push({ t: "heading", text: "Scouting report" });
+      b.push({ t: "text", text: known && tr ? tr.name + ": " + tr.desc + (tr.drill ? " Counter with " + D.ACTIVITIES[tr.drill].name + " and the " + D.FOCUS[tr.focus].name + " focus." : "") : "Not scouted. Book a Scout Report session to see how " + oppName(g) + " plays, then counter it." });
+    }
     b.push({ t: "heading", text: "Plan your week (" + s.plan.length + "/" + SLOTS + ")" });
     if (s.plan.length >= SLOTS) b.push({ t: "text", text: "Week is full. Tap a filled slot to clear it, then pick something else." });
     b.push({ t: "plan", slots: SLOTS, chosen: s.plan.map(function (id, i) { return { id: "plandel:" + i, label: D.ACTIVITIES[id].name }; }),
-      options: Object.keys(D.ACTIVITIES).filter(function (k) { return isCollege(s) || !D.ACTIVITIES[k].college; }).map(function (k) {
+      options: Object.keys(D.ACTIVITIES).filter(function (k) { return canBook(s, k); }).map(function (k) {
         var x = D.ACTIVITIES[k];
         return btn("planadd:" + k, x.name, { desc: x.desc + " (" + (x.energy > 0 ? "+" : "") + x.energy + " energy)", disabled: s.plan.length >= SLOTS });
       }) });
+    var focus = s.focus || "balanced", found = s.combos || {};
+    var live = comboHits(s.plan, g.bye ? null : oppTrait(s, g)).filter(function (c) { return found[c.id]; });
+    if (live.length) b.push({ t: "text", text: "Combos on: " + live.map(function (c) { return c.name; }).join(", ") + "." });
+    b.push({ t: "heading", text: "Game plan focus" });
+    b.push({ t: "choices", items: Object.keys(D.FOCUS).map(function (k) { return btn("focus:" + k, (focus === k ? "[x] " : "") + D.FOCUS[k].name, { desc: D.FOCUS[k].desc, disabled: focus === k }); }) });
+    b.push({ t: "heading", text: "Quick plans" });
+    b.push({ t: "choices", items: Object.keys(D.PRESETS).filter(function (k) { return k !== "scholar" || isCollege(s); }).map(function (k) { return btn("preset:" + k, D.PRESETS[k].name, { desc: D.PRESETS[k].plan.map(function (x) { return D.ACTIVITIES[x].name; }).join(" + ") }); }).concat([btn("preset:auto", "Autopilot pick", { desc: "What autopilot would book this week" })]) });
+    var got = D.COMBOS.filter(function (c) { return found[c.id]; }).length, left = D.COMBOS.filter(function (c) { return !found[c.id]; });
+    b.push({ t: "text", text: "Combos discovered: " + got + " of " + D.COMBOS.length + (left.length ? ". Coach's tip: " + comboTip(s, left) : ". You found them all.") });
     depthBlock(s).forEach(function (x) { b.push(x); });
     v.actions.push(btn("advance", g.bye ? "Finish week" : "To game day", { primary: true, disabled: s.plan.length !== SLOTS }));
-    v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Simulate ahead with an automatic weekly plan? It stops for exams, injuries, depth chart changes and the postseason." }));
+    v.actions.push(btn("opt:autostyle", "Autopilot: " + AUTO_NAMES[s.autoStyle || "balanced"], { desc: "How auto sim books your weeks" }));
+    v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Autopilot books each week for you: it rests when you're tired, studies when grades slip, scouts and counters the opponent, and heals injuries. It stops for exams, injuries, depth chart changes and the postseason." }));
+  }
+
+  var AUTO_NAMES = { balanced: "Balanced", grind: "Grind", scholar: "Scholar", spotlight: "Spotlight" };
+  /* A hint that gives away one half of a combo you haven't found. */
+  function comboTip(s, left) {
+    var c = left[(hash(s.name.last + (s.week || 0) + s.calYear) % left.length)];
+    var first = c.need[0].charAt(0) === "*" ? c.need[1] : c.need[0];
+    return "Try pairing " + D.ACTIVITIES[first].name + " with something that fits.";
   }
 
   function optionButtons(s) {
@@ -1830,10 +1994,11 @@
       b.push({ t: "options", items: optionButtons(s) });
       v.actions.push(btn("play", "Play game", { primary: true }), btn("sim", "Sim game"));
     } else {
-      b.push({ t: "text", text: st === "banned" ? "You're ineligible. The team plays without you." : st === "injured" ? "You're on the injury report." : "You're the backup. Stay ready: injuries and blowouts happen." });
-      v.actions.push(btn("sim", st === "backup" ? "Watch from sideline" : "Sit out", { primary: true }));
+      b.push({ t: "text", text: st === "banned" ? "You're ineligible. The team plays without you." : st === "injured" ? "You're on the injury report." : onSquad(s) ? "You're on the practice squad. Keep working: a call-up can come any week." : "You're the backup. Stay ready: injuries and blowouts happen." });
+      v.actions.push(btn("sim", onSquad(s) ? "Watch from home" : st === "backup" ? "Watch from sideline" : "Sit out", { primary: true }));
     }
-    v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Simulate ahead with an automatic weekly plan? It stops for exams, injuries, depth chart changes and the postseason." }));
+    v.actions.push(btn("opt:autostyle", "Autopilot: " + AUTO_NAMES[s.autoStyle || "balanced"], { desc: "How auto sim books your weeks" }));
+    v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Autopilot books each week for you: it rests when you're tired, studies when grades slip, scouts and counters the opponent, and heals injuries. It stops for exams, injuries, depth chart changes and the postseason." }));
   }
 
   function attrBlock(s) {
@@ -2021,6 +2186,7 @@
   Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege });
 
   var QBEngine = {
+    smartPlan: smartPlan,
     newState: newState, act: act, view: view, tabs: tabs, headerInfo: headerInfo,
     /* exposed for tests */
     ovr: ovr, gpa: function (s) { return gpa(s); }, stock: stock, projectedPick: projectedPick, status: status, passerRating: passerRating, gameGrade: gameGrade

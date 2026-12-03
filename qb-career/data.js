@@ -177,7 +177,7 @@
 
   var CLASSES = ["English 101", "College Math", "Kinesiology", "Intro Business", "Biology", "US History", "Psychology", "Public Speaking", "Economics", "Statistics", "Sports Media", "Sociology", "Marketing", "Nutrition", "Philosophy", "Accounting"];
 
-  // Weekly planner activities.
+  // Weekly planner. Each week you book three sessions and pick a game plan focus.
   var ACTIVITIES = {
     study: { name: "Study", desc: "Raises class grades", energy: -5, college: true },
     film: { name: "Film Room", desc: "XP, coach trust, sharper next game", energy: -5 },
@@ -185,8 +185,61 @@
     lift: { name: "Weights", desc: "XP, lower injury risk", energy: -10 },
     run: { name: "Speed", desc: "XP, more rushing yards", energy: -10 },
     rest: { name: "Rest", desc: "Big energy boost", energy: 22 },
-    media: { name: "Media", desc: "Popularity", energy: -3 }
+    media: { name: "Media", desc: "Popularity", energy: -3 },
+    scout: { name: "Scout Report", desc: "Learn how the opponent plays. Counter it for an edge", energy: -4, game: true },
+    quick: { name: "Quick Release", desc: "XP. Beats blitz-happy defenses", energy: -8 },
+    deep: { name: "Deep Ball", desc: "XP. Burns soft zones", energy: -9 },
+    recv: { name: "Receiver Work", desc: "XP, receiver chemistry", energy: -7 },
+    oline: { name: "Lunch With The Line", desc: "Line chemistry, a little XP", energy: -3 },
+    ice: { name: "Ice And Physio", desc: "Energy back, heals injuries faster", energy: 12 },
+    mentor: { name: "Mentor Session", desc: "XP and coach trust from a veteran", energy: -6 },
+    mind: { name: "Visualization", desc: "Fewer interceptions next game", energy: 6 },
+    scoutteam: { name: "Scout Team Reps", desc: "Practice squad: XP, trust, call-up chance", energy: -8, ps: true }
   };
+
+  /* The game plan you carry into the week. Each beats some defenses and loses to others. */
+  var FOCUS = {
+    balanced: { name: "Balanced", desc: "No tilt either way" },
+    auto: { name: "Follow The Report", desc: "Uses your scouting report. Needs a Scout Report session" },
+    air: { name: "Air Raid", desc: "More yards through the air, more picks" },
+    ground: { name: "Ground And Pound", desc: "More runs, safer ball" },
+    short: { name: "Quick Game", desc: "Higher completion rate, shorter throws" },
+    control: { name: "Ball Control", desc: "Protect the ball, fewer big plays" }
+  };
+
+  /* How an opponent plays this season. drill is the session that counters it. */
+  var TRAITS = [
+    { id: "blitz", name: "Blitz Happy", desc: "Sends the house. Get rid of it quickly.", drill: "quick", focus: "short", bad: "air" },
+    { id: "zone", name: "Soft Zone", desc: "Sits back and gives up the deep ball.", drill: "deep", focus: "air", bad: "ground" },
+    { id: "box", name: "Stacked Box", desc: "Nearly impossible to run on. Throw it.", drill: "pass", focus: "air", bad: "ground" },
+    { id: "hawks", name: "Ball Hawks", desc: "Live off turnovers. Protect the ball.", drill: "mind", focus: "control", bad: "air" },
+    { id: "soft", name: "Soft Front", desc: "Gets pushed around up front. Run it.", drill: "run", focus: "ground", bad: "short" },
+    { id: "plain", name: "Balanced", desc: "No obvious hole. Just execute.", drill: null, focus: "balanced", bad: null }
+  ];
+
+  /* Pairings that click. Discovered the first time they happen. */
+  var COMBOS = [
+    { id: "dialed", name: "Dialed In", need: ["film", "pass"], text: "Film then reps. Sharper next game, coach loves it." },
+    { id: "ironarm", name: "Iron Arm", need: ["lift", "pass"], text: "Strong and loose. Bonus XP and a tougher body." },
+    { id: "reset", name: "Full Reset", need: ["rest", "ice"], text: "Total recovery. Extra energy." },
+    { id: "glue", name: "Locker Room Glue", need: ["recv", "oline"], text: "The whole offense is tight. Chemistry up." },
+    { id: "locked", name: "Game Plan Locked", need: ["scout", "*drill"], text: "You scouted it and drilled the answer. Big edge." },
+    { id: "spotlight", name: "Spotlight", need: ["media", "recv"], text: "Throwing on camera. Fans love it." },
+    { id: "student", name: "Student Of The Game", need: ["film", "*learn"], text: "Books or a mentor. You learn twice as much." },
+    { id: "twoadays", name: "Two A Days", need: ["pass", "lift", "run"], text: "A brutal grind. Big XP, big fatigue." },
+    { id: "pitch", name: "Pitch And Catch", need: ["pass", "deep", "recv"], text: "Timing is perfect. Accuracy XP and chemistry." }
+  ];
+
+  /* One tap plans. */
+  var PRESETS = {
+    grind: { name: "Grind", plan: ["pass", "lift", "run"], focus: "balanced" },
+    balanced: { name: "Balanced", plan: ["film", "pass", "lift"], focus: "balanced" },
+    gameweek: { name: "Game Week", plan: ["scout", "film", "pass"], focus: "auto" },
+    recovery: { name: "Recovery", plan: ["rest", "ice", "film"], focus: "control" },
+    scholar: { name: "Scholar", plan: ["study", "film", "study"], focus: "balanced" },
+    spotlight: { name: "Spotlight", plan: ["media", "recv", "pass"], focus: "air" }
+  };
+  var AUTO_STYLES = ["balanced", "grind", "scholar", "spotlight"];
 
   /* Weekly events. fx keys: grades, energy, pop, trust, iq, acc, arm, spd, sta, char, money.
      risk: { p: chance, text, fx } */
@@ -312,7 +365,7 @@
 
   var QBData = {
     COLLEGES: COLLEGES, TIERS: TIERS, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
-    ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES,
+    ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES, FOCUS: FOCUS, TRAITS: TRAITS, COMBOS: COMBOS, PRESETS: PRESETS, AUTO_STYLES: AUTO_STYLES,
     EVENTS: EVENTS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
   };
   root.QBData = QBData;

@@ -144,6 +144,21 @@ Simulated scores and statistics are tuned to recent college and NFL seasons: col
 
 Postseason fields come from these standings, and your teammates in played games are the ones on your roster.
 
+### Weekly planning
+
+Each week you book three sessions and pick a game plan focus.
+
+- **Scouting report**: every opponent plays a certain way each season (Blitz Happy, Soft Zone, Stacked Box, Ball Hawks, Soft Front, or Balanced). Book a **Scout Report** session to see it, then counter it with the matching drill (Quick Release, Deep Ball, and so on) and the right focus. A good counter gives your offense an edge in simmed and played games. A bad focus hurts.
+- **Sessions**: study, film, passing, weights, speed, rest, media, quick release, deep ball, receiver work, lunch with the line, ice and physio (heals injuries faster), mentor sessions and visualization (fewer interceptions).
+- **Game plan focus**: Balanced, Air Raid, Ground And Pound, Quick Game, Ball Control, or Follow The Report.
+- **Combos**: some pairings click. Film and passing make you **Dialed In**, scout plus the right drill **Locks The Game Plan**, and so on. Nine to find. They are hidden until you trigger them, and the coach drops hints.
+- **Quick plans** fill a week in one tap, including an **Autopilot pick**.
+- **Auto sim ahead** now books every week for you. Autopilot rests you when you are tired, studies when grades slip, heals injuries, scouts and counters the opponent, and builds combos. Change its style (Balanced, Grind, Scholar, Spotlight) with the Autopilot button.
+
+### Practice squad
+
+Not everyone makes the 53 man roster. Undrafted players and late picks can be offered the practice squad, and a rookie on the bubble can be cut down to it at the end of camp, or cut loose entirely. A cut player can sign with another team's practice squad in free agency. On the squad you practice and plan your week (with a **Scout Team Reps** session) but do not play. Call-ups to the active roster come from good practice, trust and injuries ahead of you. You can spend up to three seasons there.
+
 ### Life off the field
 
 The **Life** tab is the part of the career that is not football. You get two life actions a week:
