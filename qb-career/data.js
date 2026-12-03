@@ -319,6 +319,95 @@
       { label: "Decline", fx: { coach: 3, char: 1 } }] }
   ];
 
+  /* Dilemmas: two or three tough calls, each with a price. Text tokens: {coach} {rival} {wr} {mate} {team} {opp}.
+     need: conditions that must all hold (see DIL_COND in the engine). then: a follow up that comes later. */
+  var DILEMMAS = [
+    { id: "booster", lv: "college", need: ["yr2"], title: "The Envelope", text: "A booster pulls you aside at a team dinner. \"There's an envelope for you if you stay loyal to {team}.\"", options: [
+      { label: "Take it", fx: { money: 30, char: -8 }, then: { id: "booster", weeks: 3 } },
+      { label: "Politely refuse", fx: { char: 3, pop: 2, trust: 2 } }] },
+    { id: "redshirt", lv: "college", need: ["backup", "early"], title: "Redshirt Talk", text: "{coach} suggests sitting this year out to save a season of eligibility.", options: [
+      { label: "Accept the redshirt", fx: { trust: 6, energy: 8, pop: -3, iq: 1 } },
+      { label: "Demand to compete", fx: { trust: -6, pop: 3, energy: -6 } }] },
+    { id: "portalrumor", lv: "college", need: ["backup", "yr2"], title: "Portal Rumors", text: "A teammate says three schools would take you if you hit the transfer portal. Word is getting around.", options: [
+      { label: "Stay and earn it", fx: { trust: 5, char: 2 } },
+      { label: "Take a quiet visit", fx: { pop: 2, energy: -4, trust: -6 }, then: { id: "portalvisit", weeks: 2 } }] },
+    { id: "homework", lv: "college", title: "Copy My Homework?", text: "Your roommate begs to copy your homework before a deadline.", options: [
+      { label: "Help him out", fx: { team: 3, grades: -3, char: -2 } },
+      { label: "Tell him no", fx: { grades: 2, char: 2, team: -2 } }] },
+    { id: "hazing", lv: "college", need: ["early"], title: "Freshman Rituals", text: "The veterans want the freshmen to go through a ritual before the opener. Everyone looks at you.", options: [
+      { label: "Go along with it", fx: { team: 6, char: -4 } },
+      { label: "Speak up against it", fx: { char: 5, team: -4, trust: 3 } }] },
+    { id: "walkon", lv: "college", title: "Walk-On Wants Reps", text: "A walk-on quarterback asks to throw with you every morning.", options: [
+      { label: "Work with him", fx: { char: 3, team: 3, iq: 1, energy: -6 } },
+      { label: "Stay focused on yourself", fx: { energy: 3 } }] },
+    { id: "familyvisit", lv: "college", title: "Family In Town", text: "Your family drove all night to see you, the night before the game. Curfew is in an hour.", options: [
+      { label: "Dinner with them", fx: { energy: 6, char: 2, trust: -5 } },
+      { label: "Keep to the schedule", fx: { trust: 4, energy: -2 } }] },
+    { id: "freshstar", lv: "college", need: ["starter"], title: "Five-Star Arrives", text: "{team} just signed a five star quarterback. Fans want to know if you're worried.", options: [
+      { label: "Welcome him to the room", fx: { team: 5, trust: 2, pop: 3 } },
+      { label: "\"This is my team\"", fx: { pop: 5, team: -4, char: -2 } }] },
+    { id: "studygroup", lv: "college", need: ["lowgpa"], title: "Eligibility Warning", text: "An advisor says one more failing grade could cost you your eligibility. A study group meets Friday night.", options: [
+      { label: "Go to the study group", fx: { grades: 8, energy: -8, team: -2 } },
+      { label: "Watch film instead", fx: { iq: 1, grades: -4 } }] },
+    { id: "leak", lv: "any", title: "Leaked Playbook", text: "A manager slips you a copy of {opp}'s playbook he \"found\".", options: [
+      { label: "Study it", fx: { edge: 2, char: -6 }, risk: { p: 0.25, text: "Someone saw the pages. {coach} is furious.", fx: { trust: -12, pop: -3 } } },
+      { label: "Hand it to {coach}", fx: { char: 5, trust: 6 } }] },
+    { id: "playcall", lv: "any", need: ["season"], title: "Conservative Call", text: "{coach} wants to bleed the clock in a tight game. You see something in the defense.", options: [
+      { label: "Trust {coach}", fx: { trust: 6, coach: 4 } },
+      { label: "Audible on your own", fx: { pop: 5, coach: -5, trust: -3 } }] },
+    { id: "lend", lv: "any", title: "Can You Spot Me?", text: "{mate} asks to borrow money for a family emergency.", options: [
+      { label: "Lend it", fx: { money: -15, team: 6, char: 2 } },
+      { label: "Say no", fx: { team: -2 } }] },
+    { id: "fans", lv: "any", title: "Fans Outside", text: "Fans have waited in the cold for hours outside the facility.", options: [
+      { label: "Stop and sign everything", fx: { pop: 4, energy: -4 } },
+      { label: "Wave and keep moving", fx: { pop: -2, energy: 3 } }] },
+    { id: "playhurt", lv: "any", need: ["hurt"], title: "Play Through It?", text: "The trainer says two more weeks. {coach} says \"we need you Sunday.\"", options: [
+      { label: "Play hurt", fx: { trust: 8, pop: 3, energy: -10 }, risk: { p: 0.4, text: "You aggravated it.", fx: { injury: 2 } } },
+      { label: "Listen to the trainer", fx: { trust: -3, energy: 10, injury: -1 } }] },
+    { id: "feud", lv: "any", title: "Coaches Feuding", text: "{coach} and the offensive coordinator are barely speaking. You overhear both sides.", options: [
+      { label: "Side with {coach}", fx: { trust: 6, coach: -4 } },
+      { label: "Stay neutral", fx: { coach: 3, trust: -1 } }] },
+    { id: "meeting", lv: "any", need: ["losing"], title: "Players Only Meeting", text: "Another loss. The room is quiet, and the veterans look at you to speak.", options: [
+      { label: "Lead the meeting", fx: { team: 8, char: 2, energy: -6, pop: -1 } },
+      { label: "Let the vets handle it", fx: { team: -2, energy: 3 } }] },
+    { id: "show", lv: "any", need: ["winning", "famous"], title: "Reality Show", text: "A reality show wants you as a guest star for a week.", options: [
+      { label: "Take the cameras", fx: { pop: 7, money: 20, energy: -6, coach: -4 } },
+      { label: "Keep grinding", fx: { trust: 4, acc: 1 } }] },
+    { id: "dui", lv: "nfl", title: "2 A.M. Phone Call", text: "{mate} was pulled over and asks you to say he was with you all night.", options: [
+      { label: "Cover for him", fx: { team: 7, char: -7 }, then: { id: "coverup", weeks: 3 } },
+      { label: "Tell him to call the team", fx: { char: 4, team: -4 } }] },
+    { id: "gala", lv: "nfl", title: "The Owner's Gala", text: "The owner hosts a charity gala the night before practice.", options: [
+      { label: "Attend and shake hands", fx: { trust: 5, pop: 3, energy: -8 } },
+      { label: "Skip it and rest", fx: { energy: 6, trust: -3 } }] },
+    { id: "wrdemand", lv: "nfl", title: "Receiver Wants Out", text: "{wr}, your top receiver, wants a trade over his targets. He asks you to back him.", options: [
+      { label: "Back him publicly", fx: { wr: 9, coach: -6, trust: -5 } },
+      { label: "Tell him to wait his turn", fx: { wr: -8, trust: 4, coach: 3 } }] },
+    { id: "sponsorscandal", lv: "nfl", need: ["famous"], title: "Sponsor In Trouble", text: "Your biggest sponsor is in the headlines for the wrong reasons.", options: [
+      { label: "Stick with them", fx: { money: 30, pop: -5, char: -3 } },
+      { label: "Drop them", fx: { money: -20, char: 5, pop: 3 } }] },
+    { id: "holdout", lv: "nfl", need: ["expiring", "starter"], title: "Agent Says Hold Out", text: "The team is lowballing you. Your agent wants you to skip voluntary workouts.", options: [
+      { label: "Hold out", fx: { money: 60, trust: -10, team: -5, energy: 6 }, then: { id: "holdout", weeks: 4 } },
+      { label: "Report on time", fx: { trust: 6, team: 3, money: -15 } }] },
+    { id: "rookieqb", lv: "nfl", need: ["vet"], title: "First Round Rookie", text: "The team drafted a quarterback in the first round. He asks you to show him the ropes.", options: [
+      { label: "Take him under your wing", fx: { team: 5, trust: 3, char: 3 }, then: { id: "rookie", weeks: 5 } },
+      { label: "Keep your distance", fx: { trust: -2, char: -1, energy: 3 } }] },
+    { id: "union", lv: "nfl", title: "Players' Vote", text: "Players want you to speak for them in a vote on practice limits.", options: [
+      { label: "Speak up", fx: { team: 8, pop: 3, trust: -6 } },
+      { label: "Stay out of it", fx: { trust: 3 } }] },
+    { id: "documentary", lv: "nfl", need: ["famous"], title: "Documentary Crew", text: "A network wants cameras inside your season for a documentary.", options: [
+      { label: "Say yes", fx: { pop: 8, money: 25, team: -4, energy: -6 } },
+      { label: "Keep the locker room private", fx: { team: 3, trust: 2 } }] }
+  ];
+
+  /* What happens later. p is the chance of hit; otherwise miss (if any). */
+  var FOLLOWUPS = {
+    booster: { p: 0.5, hit: { title: "The NCAA Calls", text: "The NCAA is asking about gifts to players. Your name came up.", fx: { trust: -10, pop: -6, char: -4 } }, miss: { title: "Nothing Came Of It", text: "Weeks went by. Nobody ever asked about the envelope." } },
+    portalvisit: { p: 0.75, hit: { title: "Word Got Out", text: "{coach} heard about your visit. The meeting was short.", fx: { trust: -8, team: -4 } }, miss: { title: "Quiet Visit", text: "Nobody found out about your visit. You know where you stand now.", fx: { char: -1 } } },
+    coverup: { p: 0.5, hit: { title: "The Truth Comes Out", text: "The police report said otherwise. People know you lied for {mate}.", fx: { char: -6, pop: -4, trust: -6 } }, miss: { title: "He Owes You One", text: "{mate} told the room you had his back. They noticed.", fx: { team: 5 } } },
+    holdout: { p: 1, hit: { title: "The Front Office Remembers", text: "The GM hasn't forgotten the holdout. {coach} makes you earn your reps back.", fx: { trust: -4, team: -2 } } },
+    rookie: { p: 1, hit: { title: "The Rookie Remembers", text: "The rookie quarterback tells reporters you helped him more than anyone.", fx: { pop: 4, team: 4, trust: 2 } } }
+  };
+
   // Postgame press questions. when: "win" | "loss" | "any"
   var PRESS = [
     { when: "win", q: "Huge win. What made the difference?", a: [
@@ -366,7 +455,7 @@
   var QBData = {
     COLLEGES: COLLEGES, TIERS: TIERS, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
     ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES, FOCUS: FOCUS, TRAITS: TRAITS, COMBOS: COMBOS, PRESETS: PRESETS, AUTO_STYLES: AUTO_STYLES,
-    EVENTS: EVENTS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
+    EVENTS: EVENTS, DILEMMAS: DILEMMAS, FOLLOWUPS: FOLLOWUPS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
   };
   root.QBData = QBData;
   if (typeof module !== "undefined" && module.exports) module.exports = QBData;

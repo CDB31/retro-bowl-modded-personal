@@ -144,6 +144,10 @@ Simulated scores and statistics are tuned to recent college and NFL seasons: col
 
 Postseason fields come from these standings, and your teammates in played games are the ones on your roster.
 
+### Dilemmas
+
+Now and then a tough call lands in front of you, in the style of the base game's pop-ups. Two choices, each with a price, shown as `+` and `-` instead of numbers. Take the booster's envelope or refuse it? Cover for a teammate at 2 a.m.? Hold out for money or report on time? Some calls have a delayed result, so a choice you made weeks ago can come back to help you or bite you. There are 25 of them. Some only appear in the right situation, such as when you're a backup, injured, on a losing streak, or about to be a free agent. They use the same coach and teammate names all career.
+
 ### Weekly planning
 
 Each week you book three sessions and pick a game plan focus.

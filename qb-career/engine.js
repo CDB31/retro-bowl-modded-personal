@@ -578,7 +578,9 @@
     if (focus === "auto") focus = plan.indexOf("scout") >= 0 && trait ? trait.focus : "balanced";
     var hits = comboHits(plan, trait);
     s.wk = { film: 0, lift: 0, run: 0, mind: 0, focus: focus, trait: trait ? trait.id : null, scouted: plan.indexOf("scout") >= 0, combos: hits.map(function (c) { return c.id; }), edge: weekEdge(plan, focus, trait, hits) };
+    if (s.bonusEdge) { s.wk.edge = clamp(s.wk.edge + s.bonusEdge, -2, 5); s.bonusEdge = 0; }
     plan.forEach(function (id) { applyActivity(s, id); });
+    tickLater(s, fast);
     s.combos = s.combos || {};
     hits.forEach(function (c) {
       if (COMBO_FX[c.id]) COMBO_FX[c.id](s);
@@ -596,7 +598,7 @@
     s.rival.ovr = Math.min(s.rival.pot, s.rival.ovr + 0.08);
     depthCheck(s);
     if (!fast) {
-      if (chance(s, 0.3)) queueEvent(s);
+      if (chance(s, 0.3) && !(chance(s, 0.5) && queueDilemma(s))) queueEvent(s);
       if (isCollege(s) && s.year >= 3 && s.week === 8) queueScoutTalk(s);
     }
     s.phase = "gameday";
@@ -618,6 +620,86 @@
     if (s.recentEvents.length > 6) s.recentEvents.shift();
     s.queue.push({ k: "event", id: e.id });
   }
+  /* ---------- dilemmas: tough calls with a price on both sides ---------- */
+  var DIL_COND = {
+    yr2: function (s) { return !isCollege(s) || s.year >= 2; },
+    early: function (s) { return isCollege(s) && s.year <= 2; },
+    backup: function (s) { return !s.starter && s.level !== "recruit"; },
+    starter: function (s) { return !!s.starter; },
+    lowgpa: function (s) { return isCollege(s) && gpa(s) < 2.6; },
+    hurt: function (s) { return s.injury > 0; },
+    losing: function (s) { return !!s.season && s.season.l >= s.season.w + 2; },
+    winning: function (s) { return !!s.season && s.season.w >= s.season.l + 3; },
+    famous: function (s) { return s.pop >= 55; },
+    expiring: function (s) { return !isCollege(s) && !!s.contract && s.contract.years <= 1; },
+    vet: function (s) { return !isCollege(s) && s.age >= 26; },
+    season: function (s) { return !!s.season && !s.post; }
+  };
+  /* The same coach and teammates show up in every story of a career. */
+  function cast(s) {
+    if (!s.cast) s.cast = { coach: "Coach " + pick(s, D.LAST_NAMES), wr: randomName(s), mate: randomName(s) };
+    return s.cast;
+  }
+  function fillText(s, text) {
+    var c = cast(s), g = s.season && !s.post ? currentGame(s) : null;
+    return String(text).replace(/\{(\w+)\}/g, function (m, k) {
+      if (k === "coach") return c.coach;
+      if (k === "wr") return c.wr;
+      if (k === "mate") return c.mate;
+      if (k === "rival") return s.rival ? s.rival.name : "the starter";
+      if (k === "team") return myTeamName(s);
+      if (k === "opp") return g && !g.bye ? oppName(g) : "next week's opponent";
+      return m;
+    });
+  }
+  function queueDilemma(s) {
+    s.recentDil = s.recentDil || [];
+    var pool = D.DILEMMAS.filter(function (d) {
+      return (d.lv === "any" || d.lv === s.level) && s.recentDil.indexOf(d.id) < 0 && (d.need || []).every(function (n) { return DIL_COND[n] && DIL_COND[n](s); });
+    });
+    if (!pool.length) return false;
+    var d = pick(s, pool);
+    s.recentDil.push(d.id);
+    if (s.recentDil.length > 10) s.recentDil.shift();
+    s.queue.push({ k: "dilemma", id: d.id });
+    return true;
+  }
+  function dilFx(s, fx) {
+    var out = {};
+    Object.keys(fx).forEach(function (k) { out[k] = k === "money" && !isCollege(s) ? fx[k] * 10 : fx[k]; });
+    return out;
+  }
+  /* Retro Bowl style: show direction and size, not numbers. */
+  var ARROW_NAMES = { energy: "Energy", pop: "Fans", trust: "Coach", char: "Character", money: "Money", grades: "Grades", ol: "Line", wr: "Receivers", coach: "Coaches", team: "Locker room", injury: "Health", edge: "Game plan" };
+  function arrowText(s, fx, risky) {
+    var parts = [], skill = 0;
+    Object.keys(fx).forEach(function (k) {
+      var v = fx[k];
+      if (SKILL_FX.indexOf(k) >= 0) { skill += v; return; }
+      if (!ARROW_NAMES[k] || (k === "grades" && !isCollege(s))) return;
+      if (k === "injury") v = -v;
+      var big = Math.abs(v) >= (k === "money" ? 40 : 7);
+      parts.push(ARROW_NAMES[k] + " " + (v > 0 ? (big ? "++" : "+") : (big ? "--" : "-")));
+    });
+    if (skill) parts.push("Skills " + (skill > 0 ? "+" : "-"));
+    return (parts.join(", ") || "Nothing changes") + (risky ? " (risky)" : "");
+  }
+  function scheduleLater(s, then) { (s.later = s.later || []).push({ id: then.id, w: then.weeks }); }
+  function tickLater(s, fast) {
+    if (!s.later || !s.later.length) return;
+    var keep = [];
+    s.later.forEach(function (x) {
+      if (--x.w > 0) return keep.push(x);
+      var f = D.FOLLOWUPS[x.id];
+      if (!f) return;
+      var o = chance(s, f.p) ? f.hit : f.miss;
+      if (!o) return;
+      if (o.fx) applyFx(s, o.fx);
+      if (!fast) s.queue.push({ k: "msg", title: o.title, blocks: [{ t: "text", text: fillText(s, o.text) }].concat(o.fx ? [{ t: "text", text: arrowText(s, o.fx), tone: "dim" }] : []) });
+    });
+    s.later = keep;
+  }
+
   /* Events describe football gains by skill; they all pay out as XP. */
   var SKILL_FX = ["iq", "acc", "arm", "spd", "sta"];
   function fxXP(fx) { return SKILL_FX.reduce(function (n, k) { return n + (fx[k] || 0) * 30; }, 0); }
@@ -627,6 +709,8 @@
     var xp = fxXP(fx);
     if (xp) addXP(s, xp);
     if (fx.money) s.money = Math.max(0, s.money + fx.money);
+    if (fx.injury) s.injury = Math.max(0, s.injury + fx.injury);
+    if (fx.edge) s.bonusEdge = (s.bonusEdge || 0) + fx.edge;
     ["ol", "wr", "coach", "team"].forEach(function (k) { if (fx[k]) { Life.ensure(s); Life.chemFx(s, k, fx[k]); } });
     if (fx.char && fx.char <= -6) s.flags.scandal = true;
   }
@@ -1590,6 +1674,13 @@
         if (!o) return null;
         s.queue.shift(); applyFx(s, o.fx);
         if (o.risk && chance(s, o.risk.p)) { applyFx(s, o.risk.fx); s.queue.unshift({ k: "msg", title: "Uh Oh", blocks: [{ t: "text", text: o.risk.text }] }); }
+      } else if (a === "dilemma" && head.k === "dilemma") {
+        var dl = D.DILEMMAS.filter(function (e) { return e.id === head.id; })[0];
+        var dopt = dl && dl.options[Number(b)];
+        if (!dopt) return null;
+        s.queue.shift(); applyFx(s, dilFx(s, dopt.fx));
+        if (dopt.then) scheduleLater(s, dopt.then);
+        if (dopt.risk && chance(s, dopt.risk.p)) { applyFx(s, dopt.risk.fx); s.queue.unshift({ k: "msg", title: "Uh Oh", blocks: [{ t: "text", text: fillText(s, dopt.risk.text) }] }); }
       } else if (a === "press" && head.k === "press") {
         var pa = D.PRESS[head.i].a[Number(b)];
         if (!pa) return null;
@@ -1727,6 +1818,12 @@
       var ev = D.EVENTS.filter(function (e) { return e.id === q.id; })[0];
       return { title: ev.title, blocks: [{ t: "text", text: ev.text }, { t: "choices", items: ev.options.map(function (o, i) {
         return btn("event:" + i, o.label, { desc: fxText(s, o.fx) + (o.risk ? " (risky)" : "") });
+      }) }], actions: [] };
+    }
+    if (q.k === "dilemma") {
+      var dl = D.DILEMMAS.filter(function (e) { return e.id === q.id; })[0];
+      return { title: dl.title, blocks: [{ t: "heading", text: "Dilemma" }, { t: "text", text: fillText(s, dl.text) }, { t: "choices", items: dl.options.map(function (o, i) {
+        return btn("dilemma:" + i, fillText(s, o.label), { desc: arrowText(s, o.fx, !!o.risk) });
       }) }], actions: [] };
     }
     if (q.k === "press") {
