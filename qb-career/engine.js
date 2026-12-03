@@ -633,7 +633,9 @@
     famous: function (s) { return s.pop >= 55; },
     expiring: function (s) { return !isCollege(s) && !!s.contract && s.contract.years <= 1; },
     vet: function (s) { return !isCollege(s) && s.age >= 26; },
-    season: function (s) { return !!s.season && !s.post; }
+    season: function (s) { return !!s.season && !s.post; },
+    draftelig: function (s) { return isCollege(s) && s.year >= 3 && L.tierOf(s) !== "juco"; },
+    late: function (s) { return !!s.season && s.week >= 6; }
   };
   /* The same coach and teammates show up in every story of a career. */
   function cast(s) {
@@ -670,15 +672,16 @@
     return out;
   }
   /* Retro Bowl style: show direction and size, not numbers. */
-  var ARROW_NAMES = { energy: "Energy", pop: "Fans", trust: "Coach", char: "Character", money: "Money", grades: "Grades", ol: "Line", wr: "Receivers", coach: "Coaches", team: "Locker room", injury: "Health", edge: "Game plan" };
+  var ARROW_NAMES = { energy: "Energy", pop: "Fans", trust: "Coach", char: "Character", money: "Money", grades: "Grades", ol: "Line", wr: "Receivers", coach: "Coaches", team: "Locker room", injury: "Health", ban: "Availability", stock: "Draft stock", edge: "Game plan" };
   function arrowText(s, fx, risky) {
     var parts = [], skill = 0;
     Object.keys(fx).forEach(function (k) {
       var v = fx[k];
       if (SKILL_FX.indexOf(k) >= 0) { skill += v; return; }
       if (!ARROW_NAMES[k] || (k === "grades" && !isCollege(s))) return;
-      if (k === "injury") v = -v;
-      var big = Math.abs(v) >= (k === "money" ? 40 : 7);
+      if (k === "injury" || k === "ban") v = -v;
+      if (k === "stock" && !isCollege(s)) return;
+      var big = Math.abs(v) >= (k === "money" ? 40 : k === "stock" ? 0.5 : 7);
       parts.push(ARROW_NAMES[k] + " " + (v > 0 ? (big ? "++" : "+") : (big ? "--" : "-")));
     });
     if (skill) parts.push("Skills " + (skill > 0 ? "+" : "-"));
@@ -710,6 +713,8 @@
     if (xp) addXP(s, xp);
     if (fx.money) s.money = Math.max(0, s.money + fx.money);
     if (fx.injury) s.injury = Math.max(0, s.injury + fx.injury);
+    if (fx.ban) s.ban = Math.max(0, s.ban + fx.ban);
+    if (fx.stock) s.flags.stockAdj = (s.flags.stockAdj || 0) + fx.stock;
     if (fx.edge) s.bonusEdge = (s.bonusEdge || 0) + fx.edge;
     ["ol", "wr", "coach", "team"].forEach(function (k) { if (fx[k]) { Life.ensure(s); Life.chemFx(s, k, fx[k]); } });
     if (fx.char && fx.char <= -6) s.flags.scandal = true;

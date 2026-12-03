@@ -394,6 +394,51 @@
     { id: "union", lv: "nfl", title: "Players' Vote", text: "Players want you to speak for them in a vote on practice limits.", options: [
       { label: "Speak up", fx: { team: 8, pop: 3, trust: -6 } },
       { label: "Stay out of it", fx: { trust: 3 } }] },
+    { id: "optout", lv: "college", need: ["draftelig", "late"], title: "Opt Out?", text: "Draft analysts say a bowl game can only hurt your stock. Some stars are skipping theirs, and your agent's phone is ringing.", options: [
+      { label: "Skip the bowl, protect your future", fx: { stock: 0.3, trust: -8, team: -7, pop: -3 } },
+      { label: "Play for your teammates", fx: { team: 8, char: 3, pop: 2 }, risk: { p: 0.15, text: "You took a bad hit in practice.", fx: { injury: 3, stock: -0.6 } } }] },
+    { id: "collective", lv: "college", need: ["yr2"], title: "The Collective Calls", text: "A booster collective will pay you well to stay at {team}, but only if you sign an exclusive appearance deal.", options: [
+      { label: "Sign the exclusive deal", fx: { money: 45, pop: 3, coach: -3 } },
+      { label: "Keep your options open", fx: { trust: 3, money: 5 } }] },
+    { id: "prank", lv: "college", need: ["season"], title: "Rivalry Week Prank", text: "Teammates plan to sneak onto the rival's field and spray paint it the night before the big game.", options: [
+      { label: "Ride along", fx: { team: 7, char: -6, pop: 2 }, risk: { p: 0.35, text: "Campus police were waiting. {coach} was called at midnight.", fx: { trust: -10, pop: -4, ban: 1 } } },
+      { label: "Talk them out of it", fx: { char: 4, team: -3, trust: 3 } }] },
+    { id: "oldposts", lv: "any", need: ["famous"], title: "Old Posts Surface", text: "Embarrassing things you posted years ago are trending.", options: [
+      { label: "Apologize publicly", fx: { char: 4, pop: -3, trust: 2 } },
+      { label: "Deflect and joke about it", fx: { pop: 4, char: -4 } }] },
+    { id: "bulletin", lv: "any", need: ["season"], title: "Bulletin Board Material", text: "{opp}'s quarterback told reporters you're overrated and he'd \"hang 50\" on your defense.", options: [
+      { label: "Fire back on social media", fx: { pop: 6, edge: 1, char: -3, trust: -3 } },
+      { label: "Let your play do the talking", fx: { char: 3, trust: 3 } }] },
+    { id: "tank", lv: "nfl", need: ["losing"], title: "Tank Talk", text: "The season is slipping away. Word is the front office would love to lose out for a better draft pick.", options: [
+      { label: "Insist on playing to win", fx: { char: 5, pop: 4, trust: -6, team: 3 } },
+      { label: "Quietly go along", fx: { trust: 5, char: -4, pop: -4, team: -4 } }] },
+    { id: "concussion", lv: "any", need: ["season"], title: "Rung Your Bell", text: "A late hit leaves you dizzy and seeing spots. {coach} asks, \"You good?\"", options: [
+      { label: "Tell the trainer everything", fx: { char: 4, injury: 1, energy: 8, trust: -2 } },
+      { label: "Say you're fine", fx: { trust: 6, pop: 2 }, risk: { p: 0.45, text: "The symptoms came back worse. You're shut down.", fx: { injury: 3, char: -3, energy: -12 } } }] },
+    { id: "newcoach", lv: "any", need: ["season"], title: "New Offensive Coordinator", text: "{coach} just hired a new offensive coordinator who wants to install a whole new system midseason.", options: [
+      { label: "Dive into the new system", fx: { iq: 1, coach: 5, trust: 3, energy: -8 } },
+      { label: "Push to keep what works", fx: { coach: -6, trust: -4, pop: 2 } }] },
+    { id: "comeback", lv: "nfl", need: ["vet"], title: "The Old Star Returns", text: "A retired legend at quarterback is thinking about a comeback, and your team is on his list.", options: [
+      { label: "Welcome him and learn", fx: { iq: 2, team: 4, trust: 2, pop: -2 } },
+      { label: "Make it clear who the QB is", fx: { pop: 5, trust: -4, team: -3 } }] },
+    { id: "blowup", lv: "any", need: ["season"], title: "Sideline Blowup", text: "{coach} and you argue on the sideline. The cameras caught every second.", options: [
+      { label: "Apologize publicly", fx: { trust: 6, pop: -3, char: 2 } },
+      { label: "Stand your ground", fx: { pop: 6, trust: -9, char: -2 } }] },
+    { id: "trickplay", lv: "any", need: ["season"], title: "Trick Play", text: "{coach} wants to run a trick play on fourth down in the biggest game of the year. The ball will be in your hands, for real.", options: [
+      { label: "Sell it", fx: { pop: 5, trust: 5, coach: 3 }, risk: { p: 0.3, text: "It got blown up for a loss. The crowd groaned.", fx: { pop: -6, trust: -4, energy: -6 } } },
+      { label: "Ask for a safer call", fx: { trust: -2, coach: -2 } }] },
+    { id: "brawl", lv: "any", need: ["season"], title: "Bench Clearing", text: "A defender takes a cheap shot after the whistle and both benches start to spill onto the field.", options: [
+      { label: "Run in and defend your guys", fx: { team: 8, char: -3 }, risk: { p: 0.3, text: "The refs flagged you and the league fined you.", fx: { money: -30, trust: -6 } } },
+      { label: "Pull your teammates away", fx: { char: 4, trust: 4, team: -2 } }] },
+    { id: "pressure", lv: "any", need: ["season"], title: "Ball Pressure", text: "An equipment guy says a slightly softer football is \"easier to grip\" and nobody checks the PSI in cold weather.", options: [
+      { label: "Keep it to yourself and use them", fx: { edge: 2, char: -6 }, then: { id: "pressure", weeks: 3 } },
+      { label: "Tell him to use the regulation balls", fx: { char: 4, trust: 3 } }] },
+    { id: "disaster", lv: "any", need: ["famous"], title: "Hometown Disaster", text: "A storm wrecked your hometown. Neighbors are asking for help and the media is watching.", options: [
+      { label: "Hold a fundraiser", fx: { money: -25, char: 6, pop: 6, energy: -8 } },
+      { label: "Send a donation quietly", fx: { money: -10, char: 3 } }] },
+    { id: "hometown", lv: "nfl", need: ["expiring", "starter"], title: "Hometown Discount?", text: "Fans are begging you to take less money to stay. A rival is circling with a bigger offer.", options: [
+      { label: "Take the discount", fx: { money: -35, pop: 6, team: 5, char: 3, trust: 3 } },
+      { label: "Test free agency", fx: { money: 25, pop: -4, trust: -4 } }] },
     { id: "documentary", lv: "nfl", need: ["famous"], title: "Documentary Crew", text: "A network wants cameras inside your season for a documentary.", options: [
       { label: "Say yes", fx: { pop: 8, money: 25, team: -4, energy: -6 } },
       { label: "Keep the locker room private", fx: { team: 3, trust: 2 } }] }
@@ -405,6 +450,7 @@
     portalvisit: { p: 0.75, hit: { title: "Word Got Out", text: "{coach} heard about your visit. The meeting was short.", fx: { trust: -8, team: -4 } }, miss: { title: "Quiet Visit", text: "Nobody found out about your visit. You know where you stand now.", fx: { char: -1 } } },
     coverup: { p: 0.5, hit: { title: "The Truth Comes Out", text: "The police report said otherwise. People know you lied for {mate}.", fx: { char: -6, pop: -4, trust: -6 } }, miss: { title: "He Owes You One", text: "{mate} told the room you had his back. They noticed.", fx: { team: 5 } } },
     holdout: { p: 1, hit: { title: "The Front Office Remembers", text: "The GM hasn't forgotten the holdout. {coach} makes you earn your reps back.", fx: { trust: -4, team: -2 } } },
+    pressure: { p: 0.5, hit: { title: "League Investigation", text: "The league is looking into the football pressure. Your name is in the report.", fx: { trust: -8, pop: -6, char: -5, ban: 1 } }, miss: { title: "Nothing Found", text: "Nobody ever checked. You sleep a little easier." } },
     rookie: { p: 1, hit: { title: "The Rookie Remembers", text: "The rookie quarterback tells reporters you helped him more than anyone.", fx: { pop: 4, team: 4, trust: 2 } } }
   };
 
