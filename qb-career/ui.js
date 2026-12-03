@@ -2,10 +2,18 @@
 (function () {
   "use strict";
 
-  var SAVE_KEY = "jaxqb_career_v1";
+  var LEGACY_KEY = "jaxqb_career_v1"; // the single save from before there were slots
+  var SLOT_KEY = "jaxqb_slot_";
+  var ACTIVE_KEY = "jaxqb_active_slot"; // per tab, so a page reload after a game comes back to the same career
   var REOPEN_KEY = "jaxqb_reopen";
+  var SLOTS = 3;
   var E = window.QBEngine, M = window.QBMatch;
-  var state = load();
+  /* A page reload after a game brings you back to that career. Any other load starts at the save screen. */
+  var reopen = null;
+  try { reopen = sessionStorage.getItem(REOPEN_KEY); sessionStorage.removeItem(REOPEN_KEY); } catch (e) {}
+  var active = reopen !== null ? readActive() : 0;
+  if (!active) { try { sessionStorage.removeItem(ACTIVE_KEY); } catch (e) {} }
+  var state = active ? load(active) : null;
   var tab = "career";
   var draft = { first: "", last: "", arch: "pocket", stars: 3 };
   var isOpen = false;
@@ -25,20 +33,50 @@
     return b;
   }
 
-  function load() {
+  function readActive() {
+    try { var n = Number(sessionStorage.getItem(ACTIVE_KEY)); return n >= 1 && n <= SLOTS ? n : 0; } catch (e) { return 0; }
+  }
+  function readSlot(n) {
     try {
-      var s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      var s = JSON.parse(localStorage.getItem(SLOT_KEY + n) || "null");
       if (s && s.v === 1 && s.phase) return s;
     } catch (e) {}
-    return E.newState();
+    return null;
   }
+  function load(n) { return readSlot(n) || E.newState(); }
   function persist() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+    if (!active || !state) return;
+    try { state.savedAt = Date.now(); localStorage.setItem(SLOT_KEY + active, JSON.stringify(state)); }
     catch (e) { notice = "Could not save: browser storage is full."; }
+  }
+  /* The old single save becomes slot 1, once. */
+  (function migrateLegacy() {
+    try {
+      var old = localStorage.getItem(LEGACY_KEY);
+      if (!old) return;
+      var s = JSON.parse(old);
+      if (s && s.v === 1 && s.phase && s.name) {
+        for (var n = 1; n <= SLOTS; n++) if (!readSlot(n)) { localStorage.setItem(SLOT_KEY + n, old); break; }
+      }
+      localStorage.removeItem(LEGACY_KEY);
+    } catch (e) {}
+  })();
+  function chooseSlot(n, fresh) {
+    active = n;
+    try { sessionStorage.setItem(ACTIVE_KEY, String(n)); } catch (e) {}
+    state = fresh ? E.newState() : load(n);
+    if (state.pending) { E.act(state, "matchAbort"); persist(); notice = "That game wasn't finished, so nothing was recorded."; }
+    tab = "career"; render(); body.scrollTop = 0;
+  }
+  function leaveSlot() {
+    persist();
+    active = 0; state = null; notice = "";
+    try { sessionStorage.removeItem(ACTIVE_KEY); } catch (e) {}
+    render();
   }
 
   /* ---------- shell ---------- */
-  var openBtn = button("QB CAREER", "", function () { open(); });
+  var openBtn = button("QB CAREER", "", function () { open(); }); // never shown: career mode is the only mode
   openBtn.id = "qbc-open";
   var root = el("div"); root.id = "qbc";
   var box = el("div", "qbc-box");
@@ -46,7 +84,6 @@
   var confirmBox = el("div", "qbc-confirm");
   [head, tabsRow, body, foot, confirmBox].forEach(function (n) { box.appendChild(n); });
   root.appendChild(box);
-  document.body.appendChild(openBtn);
   document.body.appendChild(root);
 
   /* Keep clicks and typing away from the game underneath. */
@@ -84,6 +121,7 @@
   }
   function perform(id, payload) {
     notice = "";
+    if (!state) return;
     if ((id === "play" || id === "scrim:play") && M.problem()) { notice = M.problem(); return render(); }
     var snapshot = JSON.stringify(state);
     try {
@@ -138,7 +176,52 @@
   }
 
   /* ---------- rendering ---------- */
+  function slotCard(n) {
+    var s = readSlot(n), card = el("div", "qbc-card slot");
+    card.appendChild(el("div", "qbc-card-title", "Career " + n));
+    if (s && s.name) {
+      var info = E.headerInfo(s);
+      card.appendChild(el("p", "slot-name", info.name));
+      card.appendChild(el("p", "", info.info));
+      var line = [];
+      if (info.ovr) line.push(info.ovr + " OVR");
+      if (s.level === "nfl" && s.nfl) line.push(s.nfl.w + "-" + s.nfl.l + " career");
+      if (s.awards && s.awards.length) line.push(s.awards.length + (s.awards.length === 1 ? " award" : " awards"));
+      if (line.length) card.appendChild(el("p", "", line.join("  |  ")));
+      if (s.savedAt) card.appendChild(el("p", "slot-date", "Last played " + new Date(s.savedAt).toLocaleDateString()));
+      var row = el("div", "qbc-row");
+      var go = button("Continue", "qbc-btn", function () { chooseSlot(n, false); }); go.dataset.action = "slot:" + n;
+      var del = button("Delete", "qbc-btn", function () {
+        ask("Delete " + info.name + "? This career can't be recovered.", function () { try { localStorage.removeItem(SLOT_KEY + n); } catch (e) {} render(); });
+      });
+      del.dataset.action = "delete:" + n;
+      row.appendChild(go); row.appendChild(del); card.appendChild(row);
+    } else {
+      card.appendChild(el("p", "slot-name", "Empty"));
+      card.appendChild(el("p", "", "Start a new quarterback."));
+      var nb = button("New career", "qbc-btn", function () { chooseSlot(n, true); }); nb.dataset.action = "new:" + n;
+      card.appendChild(nb);
+    }
+    return card;
+  }
+  function renderSlots() {
+    head.textContent = "";
+    var who = el("div", "qbc-who");
+    who.appendChild(el("div", "qbc-name", "Better Retro Bowl"));
+    who.appendChild(el("div", "qbc-info", "Quarterback career mode"));
+    head.appendChild(who);
+    tabsRow.textContent = ""; tabsRow.style.display = "none";
+    body.textContent = "";
+    if (notice) body.appendChild(el("p", "qbc-text bad", notice));
+    body.appendChild(el("h2", "qbc-title", "Choose a career"));
+    var grid = el("div", "qbc-cards");
+    for (var n = 1; n <= SLOTS; n++) grid.appendChild(slotCard(n));
+    body.appendChild(grid);
+    foot.textContent = ""; foot.style.display = "none";
+  }
+
   function render() {
+    if (!state) return renderSlots();
     var info = E.headerInfo(state);
     var tabs = E.tabs(state);
     if (!tabs.some(function (t) { return t[0] === tab; })) tab = "career";
@@ -155,10 +238,7 @@
       badge.appendChild(starRow(info.stars));
       head.appendChild(badge);
     }
-    if (state.phase !== "create") head.appendChild(button("NEW", "qbc-x wide", function () {
-      ask("Delete this career and start a new one?", function () { state = E.newState(); persist(); tab = "career"; notice = ""; render(); });
-    }));
-    head.appendChild(button("X", "qbc-x", close));
+    head.appendChild(button("SAVES", "qbc-x wide", leaveSlot));
 
     tabsRow.textContent = "";
     tabs.forEach(function (t) {
@@ -341,21 +421,20 @@
   };
   function block(b) { return (BLOCKS[b.t] || BLOCKS.text)(b); }
 
-  /* ---------- after a career game the page reloads; come straight back ---------- */
-  var reopen = null;
-  try { reopen = sessionStorage.getItem(REOPEN_KEY); sessionStorage.removeItem(REOPEN_KEY); } catch (e) {}
-  if (state.pending) { E.act(state, "matchAbort"); persist(); if (reopen === null) reopen = "That game wasn't finished, so nothing was recorded."; }
-  if (reopen !== null) {
-    notice = reopen.trim();
-    /* keep the coaching home screen out of sight while the engine boots */
-    var blank = el("div", "", "LOADING CAREER..."); blank.id = "qbc-wait";
-    document.body.appendChild(blank);
-    var tries = 0;
-    var wait = setInterval(function () {
-      /* wait for the engine to finish booting so pausing it doesn't stall loading */
-      if (!M.problem() || ++tries > 100) { clearInterval(wait); setTimeout(function () { open(); blank.remove(); }, 600); }
-    }, 150);
-  }
+  /* ---------- on load: straight into career mode ---------- */
+  if (state && state.pending) { E.act(state, "matchAbort"); persist(); if (reopen === null) reopen = "That game wasn't finished, so nothing was recorded."; }
+  if (reopen !== null) notice = reopen.trim();
+  /* keep the Retro Bowl menus out of sight while the engine boots */
+  var blank = document.getElementById("qbc-wait") || el("div", "", "LOADING CAREER...");
+  blank.id = "qbc-wait";
+  if (!blank.parentNode) document.body.appendChild(blank);
+  var tries = 0;
+  var wait = setInterval(function () {
+    /* wait for the engine to finish booting so pausing it doesn't stall loading */
+    var ready = false;
+    try { ready = !M.problem(); } catch (e) {}
+    if (ready || ++tries > 100) { clearInterval(wait); setTimeout(function () { open(); blank.remove(); }, 600); }
+  }, 150);
 
   window.QBCareer = { open: open, close: close, getState: function () { return state; } };
 })();

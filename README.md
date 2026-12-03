@@ -13,7 +13,7 @@ A fan made version of Retro Bowl with a QB career mode and a playbook.
 - [Simulate](#simulate): skip a drive, a half or the rest of a game
 - Faster players (a touch faster again in NFL games)
 - The ball carrier's game stats show beside his name
-- Optional starter save on first launch
+- Career mode is the only mode, with three save slots
 - No achievement pop-ups
 - Unlocked full version / no nag walls in the web build
 
@@ -23,7 +23,7 @@ A fan made version of Retro Bowl with a QB career mode and a playbook.
 
 ## Playbook
 
-Before the snap, on offense, press **PLAYS** at the bottom of the screen. It works in coaching games and career games.
+Before the snap, on offense, press **PLAYS** at the bottom of the screen. It works in every career game.
 
 - **PASS**: Quick Slants, Four Verts, Mesh, Smash, Flood, Bunch Cross, Empty Wheel, Deep Shot, Pistol Sail, Spacing, Dagger, Y Cross, Texas, Play Action Boot, Stutter Go and Jerk Route, plus Levels or Bomb for some styles.
 - **RUN**: HB Dive, Off Tackle, Outside Zone, HB Toss, HB Counter, HB Draw, Power O, HB Stretch, HB Iso and HB Trap (touch the field to snap and hand off), and the quarterback runs below.
@@ -44,7 +44,7 @@ The playbook depends on the starting quarterback's style:
 | Pocket Passer | Sneak | | Levels |
 | Gunslinger | Sneak | | Bomb |
 
-In a career your style is the one you picked (a quarterback who builds top speed becomes a Field General). In coaching games it comes from the quarterback's ratings.
+Your style is the one you picked (a quarterback who builds top speed becomes a Field General).
 
 The defense reacts to what it can see: it stacks the line against heavy formations and teams that keep running, backs off teams that keep throwing, watches a Dual Threat with a linebacker, and crowds the middle on a sneak. A sneak usually gains 0 to 3 yards; once in a while a strong quarterback breaks through.
 
@@ -60,7 +60,7 @@ Team ratings and your quarterback's Accuracy, Arm Strength and style decide the 
 
 ## QB career mode
 
-Click **QB CAREER** and create a quarterback.
+The game opens straight into career mode. Pick one of three save slots, then create a quarterback. The **SAVES** button in the top right takes you back to the slots, and a slot's **Delete** button erases that career for good. A save from an older version moves into the first free slot.
 
 1. **Get recruited** through your senior year of high school, then commit to a college. Your star rating and style decide your starting ratings and which schools notice you.
 2. **Win the job** in fall camp with drills and a scrimmage. A low overall can mean starting as a backup.
@@ -175,15 +175,10 @@ Each game can be simulated or played in the real Retro Bowl engine with your qua
 
 Good to know:
 
-- Your coaching save is backed up before a career game and restored afterwards. The page reloads after each career game.
+- The page reloads after each career game.
 - Injuries inside played career games are off; the career handles them.
 - The back arrow on the pre game screen abandons a game with nothing recorded.
-- The career is stored in this browser under `jaxqb_career_v1`.
-
-## Starter save
-
-On first visit you can load `saves/starter.json`, a pre built save with high credits, salary, facilities, and roster content.
-
+- Each career is stored in this browser under `jaxqb_slot_1`, `jaxqb_slot_2` and `jaxqb_slot_3`.
 
 > [!WARNING]
 > **UNOFFICIAL FAN PROJECT**

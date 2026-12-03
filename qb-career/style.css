@@ -127,3 +127,7 @@
 #qbc-wait{position:fixed;inset:0;z-index:10040;display:flex;align-items:center;justify-content:center;background:#1a4fd6;color:#fff;font:12px "Press Start 2P",monospace}
 .qbc-tablewrap tr.tap{cursor:pointer}
 .qbc-tablewrap tr.tap:hover td{background:#2a5fe6}
+.qbc-card.slot .slot-name{font-size:10px;color:#ffe14d;margin-bottom:8px}
+.qbc-card.slot .slot-date{opacity:.7}
+.qbc-card.slot .qbc-row{margin-top:auto;padding-top:8px}
+.qbc-card.slot > .qbc-btn{margin-top:auto}

@@ -30,7 +30,6 @@ Keep the project organized and avoid adding unnecessary files to the repository 
 
 - Mod-specific code should remain with the other mod files.
 - Game code and assets belong under `html5game/`.
-- Starter save data belongs under `saves/`.
 - Do not commit temporary files, editor files, build artifacts, or unrelated assets.
 - Do not duplicate existing files without a specific reason.
 - Keep changes focused and avoid unnecessary rewrites.
@@ -42,17 +41,16 @@ Changes involving saves should be handled carefully.
 - Preserve compatibility with existing saves whenever possible.
 - Validate save data before modifying it.
 - Do not overwrite unrelated save data.
-- Test changes with both existing saves and included starter saves.
+- Test changes with saves from older versions in every slot.
 - Avoid changing the save format unless necessary.
 
 ## Project Structure
 
 `index.html` — Main page  
-`boot.js` — Starts the game, offers the starter save and hides achievement pop-ups  
+`boot.js` — Starts the game and hides achievement pop-ups  
 `qb-career/` — QB career mode: `data.js` (schools, teams, text), `league.js` (rosters, standings and stats, no browser code), `life.js` (chemistry, sponsors, businesses and captaincy off the field, no browser code), `recruit.js` (recruiting and the transfer portal, no browser code; schools of every level live in `data.js`), `engine.js` (career rules, no browser code), `match.js` (runs a career game in the game engine), `ui.js` and `style.css` (career screens)  
 `playbook/` — Play calling: `plays.js` (formations, routes, plays and QB styles), `defense.js` (how the defense lines up), `sim.js` (simulates part of a game), `playbook.js` (applies a call in a game) and `playbook.css`  
 `html5game/` — Game code and assets  
-`saves/` — Included starter save data
 
 If the project structure changes, update this section so that it remains accurate.
 
@@ -79,6 +77,6 @@ When reporting a bug, include:
 - What you expected to happen
 - Steps to reproduce the problem
 - Browser and version
-- Whether the problem involves an existing save or the starter save
+- Whether the problem involves a save from an older version
 
 Feature requests should explain what you want changed and why it would be useful to the project.

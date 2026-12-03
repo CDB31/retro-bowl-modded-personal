@@ -16,12 +16,6 @@ html,body{margin:0;padding:0;background:#000;border:0;overflow:hidden}
 canvas{image-rendering:optimizeSpeed;image-rendering:pixelated;touch-action:none;-ms-touch-action:none;margin:0;padding:0;border:0}
 div.gm4html5_div_class{margin:0;padding:0;border:0}
 #GM4HTML5_loadingscreen{display:none!important}
-#starter{display:none;position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.55);align-items:center;justify-content:center}
-#starter.show{display:flex}
-#starter .box{width:min(360px,92vw);background:#1a4fd6;border:3px solid #fff;border-radius:12px;padding:16px;font-family:"Press Start 2P",monospace;color:#fff;text-align:center;box-shadow:#101010 12px 12px 0}
-#starter p{font-size:8px;line-height:1.7;margin:0 0 14px}
-#starter .actions{display:flex;gap:8px}
-#starter button{flex:1;font-family:"Press Start 2P",monospace;font-size:7px;color:#fff;background:#163db0;border:2px solid #fff;border-radius:8px;padding:10px 6px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -32,15 +26,7 @@ div.gm4html5_div_class{margin:0;padding:0;border:0}
   </canvas>
 </div>
 
-<div id="starter">
-  <div class="box">
-    <p>Load a modded starter save with max credits, salary cap, facilities, fans, and a full roster?</p>
-    <div class="actions">
-      <button type="button" id="alert-no" tabindex="-1">NO</button>
-      <button type="button" id="alert-yes" tabindex="-1">YES</button>
-    </div>
-  </div>
-</div>
+<div id="qbc-wait">LOADING CAREER...</div>
 
 <script src="html5game/RetroBowl.js"></script>
 <script src="boot.js"></script>

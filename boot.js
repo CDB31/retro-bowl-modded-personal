@@ -24,21 +24,4 @@
     window.PokiSDK_OK = false;
     boot();
   });
-
-  /* On a first visit, offer the included starter save. */
-  var box = document.getElementById("starter");
-  var PROMPTED = "jax_starter_prompted";
-  if (!localStorage.getItem(PROMPTED)) box.classList.add("show");
-  function done() { localStorage.setItem(PROMPTED, "1"); box.classList.remove("show"); }
-  document.getElementById("alert-no").onclick = done;
-  document.getElementById("alert-yes").onclick = function () {
-    localStorage.setItem(PROMPTED, "1");
-    fetch("saves/starter.json")
-      .then(function (r) { return r.json(); })
-      .then(function (o) {
-        Object.keys(o.localStorage || {}).forEach(function (k) { localStorage.setItem(k, o.localStorage[k]); });
-        location.reload();
-      })
-      .catch(function () { alert("Could not load starter save."); box.classList.remove("show"); });
-  };
 })();
