@@ -376,10 +376,25 @@
   function currentGame(s) { return s.post ? s.post.game : s.schedule[s.week]; }
   function oppName(g) { return typeof g.opp === "number" ? nflTeam(g.opp).name : g.opp; }
   function myTeamName(s) { return isCollege(s) ? s.school.name : nflTeam(s.teamUid).name; }
+  /* Your own defence is made of named players too: a loaded unit plays above its team number, a thin one below. */
+  function defEdge(s) {
+    var d = L.defenders(s, L.myId(s)), sum = 0, n = 0;
+    Object.keys(d).forEach(function (k) { d[k].slice(0, k === "6" ? 2 : k === "7" ? 2 : 1).forEach(function (p) { sum += p.delta; n++; }); });
+    return n ? clamp(Math.round(sum / n * 1.6), -5, 6) : 0;
+  }
   function myStrength(s) {
-    if (isCollege(s)) return { off: s.school.off, def: s.school.def };
+    if (isCollege(s)) return { off: s.school.off, def: s.school.def + defEdge(s) };
     var t = s.teams[s.teamUid];
-    return { off: Math.round(rating(t.off)), def: Math.round(rating(t.def)) };
+    return { off: Math.round(rating(t.off)), def: Math.round(rating(t.def)) + defEdge(s) };
+  }
+  /* Star defenders on the other side, as short lines for the scouting report. */
+  function starLines(s, g) {
+    var out = [];
+    L.stars(s, g.opp).forEach(function (p) {
+      var role = { DL: "pass rusher", LB: "linebacker", CB: "shutdown corner", S: "ball-hawking safety" }[p.pos];
+      out.push(p.name + " (" + p.pos + ", " + p.ovr + " overall), a " + role);
+    });
+    return out;
   }
 
   /* ---------- depth chart ---------- */
@@ -635,7 +650,8 @@
     vet: function (s) { return !isCollege(s) && s.age >= 26; },
     season: function (s) { return !!s.season && !s.post; },
     draftelig: function (s) { return isCollege(s) && s.year >= 3 && L.tierOf(s) !== "juco"; },
-    late: function (s) { return !!s.season && s.week >= 6; }
+    late: function (s) { return !!s.season && s.week >= 6; },
+    old: function (s) { return !isCollege(s) && s.age >= 33; }
   };
   /* The same coach and teammates show up in every story of a career. */
   function cast(s) {
@@ -660,7 +676,15 @@
       return (d.lv === "any" || d.lv === s.level) && s.recentDil.indexOf(d.id) < 0 && (d.need || []).every(function (n) { return DIL_COND[n] && DIL_COND[n](s); });
     });
     if (!pool.length) return false;
-    var d = pick(s, pool);
+    /* Each career leans toward two story themes, and stories you haven't lived yet come first. */
+    if (!s.themes) { var all = ["money", "scandal", "team", "media", "health", "heart", "school", "char"]; s.themes = []; while (s.themes.length < 2) { var t = pick(s, all); if (s.themes.indexOf(t) < 0) s.themes.push(t); } }
+    s.seenDil = s.seenDil || [];
+    var fresh = pool.filter(function (d) { return s.seenDil.indexOf(d.id) < 0; });
+    if (!fresh.length) { s.seenDil = []; fresh = pool; }
+    var weighted = [];
+    fresh.forEach(function (d) { for (var i = 0, n = d.tag && s.themes.indexOf(d.tag) >= 0 ? 3 : 1; i < n; i++) weighted.push(d); });
+    var d = pick(s, weighted);
+    s.seenDil.push(d.id);
     s.recentDil.push(d.id);
     if (s.recentDil.length > 10) s.recentDil.shift();
     s.queue.push({ k: "dilemma", id: d.id });
@@ -1590,13 +1614,16 @@
     var table = L.records(s);
     function record(id) { var t = table[id]; return t ? [t.w, t.l] : [0, 0]; }
     cfg.mates = L.lineup(s);
+    var defs = g && !g.bye ? L.defenders(s, g.opp) : null;
     if (isCollege(s)) {
       cfg.my = side(s.school.name, me.off + Life.mods(s).off + wkOff(s), me.def, [s.season.w, s.season.l]);
       cfg.opp = g ? side(g.opp, g.off, g.def, record(g.opp)) : side("Scout Team", me.off - 5, me.def - 5, [0, 0]);
+      if (defs) cfg.opp.defs = defs;
     } else {
       cfg.my = { uid: s.teamUid, off: me.off + Life.mods(s).off + wkOff(s), def: me.def, record: [s.season.w, s.season.l] };
       var opp = g ? g.opp : (s.teamUid + 1) % 32;
       cfg.opp = { uid: opp, off: g ? g.off : me.off - 4, def: g ? g.def : me.def - 4, record: record(opp) };
+      if (g && !g.bye) cfg.opp.defs = L.defenders(s, opp);
     }
     return cfg;
   }
@@ -2039,6 +2066,8 @@
     if (!g.bye) {
       var tr = oppTrait(s, g), known = s.plan.indexOf("scout") >= 0;
       b.push({ t: "heading", text: "Scouting report" });
+      var starTxt = starLines(s, g);
+      if (starTxt.length) b.push({ t: "text", text: "Defenders to game-plan around: " + starTxt.join("; ") + ". Expect them to make plays on your drives." + (known ? "" : " Scout them to learn how to beat them.") });
       b.push({ t: "text", text: known && tr ? tr.name + ": " + tr.desc + (tr.drill ? " Counter with " + D.ACTIVITIES[tr.drill].name + " and the " + D.FOCUS[tr.focus].name + " focus." : "") : "Not scouted. Book a Scout Report session to see how " + oppName(g) + " plays, then counter it." });
     }
     b.push({ t: "heading", text: "Plan your week (" + s.plan.length + "/" + SLOTS + ")" });

@@ -146,7 +146,7 @@ Postseason fields come from these standings, and your teammates in played games 
 
 ### Dilemmas
 
-Now and then a tough call lands in front of you, in the style of the base game's pop-ups. Two choices, each with a price, shown as `+` and `-` instead of numbers. Take the booster's envelope or refuse it? Cover for a teammate at 2 a.m.? Hold out for money or report on time? Some calls have a delayed result, so a choice you made weeks ago can come back to help you or bite you. There are 40 of them, including ones inspired by real NFL and college moments (bowl opt-outs, NIL collectives, tanking, concussion protocol, ball-pressure scandals, rivalry pranks). Some only appear in the right situation, such as when you're a backup, injured, on a losing streak, or about to be a free agent. They use the same coach and teammate names all career.
+Now and then a tough call lands in front of you, in the style of the base game's pop-ups. Two choices, each with a price, shown as `+` and `-` instead of numbers. Take the booster's envelope or refuse it? Cover for a teammate at 2 a.m.? Hold out for money or report on time? Some calls have a delayed result, so a choice you made weeks ago can come back to help you or bite you. There are 76 of them, many inspired by real NFL and college moments (bowl opt-outs, NIL collectives, tanking, concussion protocol, ball-pressure scandals, flu games, agent dinners, rivalry pranks). Each career leans toward a couple of story themes, and you see every story once before any repeats. Some only appear in the right situation, such as when you're a backup, injured, on a losing streak, or about to be a free agent. They use the same coach and teammate names all career.
 
 ### Weekly planning
 
@@ -208,3 +208,7 @@ The original code and modifications in this repository are licensed under the [M
 The MIT License applies only to material that is actually covered by that license. It does not grant rights to third party trademarks, copyrighted material, game assets, or other intellectual property belonging to their respective owners.
 
 See [LICENSE](LICENSE) for the full license text.
+
+### Opposing defenses
+
+Every opponent has a named defense, and the best defenders (a pass rusher, a shutdown corner) are flagged in the weekly scouting report. In the real game each opposing defender is rated from his own spot on that roster, so a star plays like one. Your own defense works the same way: a loaded unit plays above its team number when the sim decides how many points you give up.

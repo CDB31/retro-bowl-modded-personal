@@ -470,11 +470,34 @@
     return out;
   }
 
+  /* A team's defence by name: engine position -> [{ name, pos, ovr, delta }], best first.
+     delta is how far each man sits above or below his own unit's average, in game rating steps. */
+  var DEF_POS = { 6: "DL", 7: "LB", 8: "CB", 9: "S" };
+  function defenders(s, id) {
+    var list = roster(s, id), out = {}, all = [];
+    Object.keys(DEF_POS).forEach(function (n) {
+      out[n] = list.filter(function (p) { return p.pos === DEF_POS[n]; }).slice(0, n === "6" ? 4 : n === "7" ? 3 : n === "8" ? 2 : 1);
+      out[n].forEach(function (p) { all.push(p.ovr); });
+    });
+    var mean = all.length ? all.reduce(function (a, b) { return a + b; }, 0) / all.length : 70;
+    Object.keys(out).forEach(function (n) {
+      out[n] = out[n].map(function (p) { return { name: p.name, pos: p.pos, ovr: p.ovr, delta: clamp(Math.round((p.ovr - mean) / 3.2), -4, 5) }; });
+    });
+    return out;
+  }
+  /* The one or two defenders worth game-planning around. */
+  function stars(s, id) {
+    var d = defenders(s, id), all = [];
+    Object.keys(d).forEach(function (n) { d[n].forEach(function (p) { all.push(p); }); });
+    all.sort(function (a, b) { return b.ovr - a.ovr; });
+    return all.filter(function (p, i) { return i < 2 && p.delta >= 3; });
+  }
+
   var QBLeague = {
     KITS: KITS, tierOf: tierOf, baseOf: baseOf, LABELS: LABELS, CATEGORIES: CATEGORIES, STAT_NAMES: STAT_NAMES, CONFERENCES: CONFERENCES, DIVISIONS: DIVISIONS,
     teamIds: teamIds, teamName: teamName, myId: myId, groups: groups, groupOf: groupOf, strength: strength, roster: roster,
     fresh: fresh, ensure: ensure, playWeek: playWeek, records: records, groupTable: groupTable, rankings: rankings, rankOf: rankOf,
-    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup
+    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup, defenders: defenders, stars: stars
   };
   root.QBLeague = QBLeague;
   if (typeof module !== "undefined" && module.exports) module.exports = QBLeague;

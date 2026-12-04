@@ -17,7 +17,7 @@
   /* Offense: 1 QB, 2 RB, 3 TE, 4 WR, 5 line. Defense: 6-9. Kicker: 10. */
   var ROSTER = [1, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10];
   var NEEDED = ["_si", "_wi", "_zi", "_Ai", "_Yi", "_4j", "_8j", "_bK", "_2N", "_ZX", "_zH", "_8p", "_jj", "_ik",
-    "_BD", "_yD", "_6k", "_Ev1", "__j", "_mf1", "_1d1", "_0p", "_Hj", "_m51", "_b11"];
+    "_Y41", "_7v", "_BD", "_yD", "_6k", "_Ev1", "__j", "_mf1", "_1d1", "_0p", "_Hj", "_m51", "_b11"];
 
   var active = null; // { cfg, ended, qbMap, onResult, onAbort }
   var hooked = false;
@@ -94,6 +94,23 @@
           return v;
         };
       });
+    });
+    /* Opposing defenders: the game gives every one the team-wide defence number, so a star
+       and a scrub play the same. Each man is rated from his own place on the real roster. */
+    wrap("_Y41", function (original) {
+      return function (self, other) {
+        if (!active) return original.apply(this, arguments);
+        var pos = Number(self._O01), defs = active.cfg.opp && active.cfg.opp.defs, mine = false;
+        if (!defs || !(pos >= 6 && pos <= 9) || !defs[pos] || !defs[pos].length) return original.apply(this, arguments);
+        var m = window._jj(self, other, 71), arr = m._151, idx = window._7v(!m._0z ? 1 : 0, arr), old = arr[idx];
+        var n = active.defSeen[pos] = (active.defSeen[pos] || 0) + 1;
+        var onField = { 6: 4, 7: 4, 8: 2, 9: 1 }[pos]; // defenders of each kind in a play, in the order the game creates them
+        var man = defs[pos][Math.min((n - 1) % onField, defs[pos].length - 1)];
+        try {
+          arr[idx] = clamp(Number(old) + man.delta, 1, 15);
+          return original.apply(this, arguments);
+        } finally { arr[idx] = old; }
+      };
     });
     /* s_load_uniform_file: paint college colours over the borrowed team slots */
     wrap("_6k", function (original) {
@@ -275,7 +292,7 @@
     window._jaxPace = college ? 1 : 1.035; // the pros are a touch faster, on both sides of the ball
     var myUid = college ? 0 : cfg.my.uid, oppUid = college ? 1 : cfg.opp.uid;
     active = { cfg: cfg, ended: false, myUid: myUid, oppUid: oppUid, homeUid: cfg.home ? myUid : oppUid,
-      onResult: callbacks.onResult, onAbort: callbacks.onAbort, qbMap: null };
+      onResult: callbacks.onResult, onAbort: callbacks.onAbort, qbMap: null, defSeen: {} };
     try {
       var keep = { matchLength: cfg.length, difficulty: cfg.difficulty };
       window._bK(c, c);                               // fresh in-memory save
