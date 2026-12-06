@@ -284,8 +284,8 @@
   /* Season averages the simulation aims for, per team and game, from the 2025 college and
      NFL seasons. rb: yards by running backs (quarterback runs come on top). */
   var REAL = {
-    college: { pts: 26, swing: 0.7, spread: 9.5, pass: 226, passSwing: 2.7, passNoise: 52, rb: 112, rbSwing: 2.4, rbNoise: 40, fg: 1.2, passTd: 0.55, backup: 1.7, lead: 4, qbRun: 0.2, rush: 1.6 },
-    nfl: { pts: 23, swing: 0.55, spread: 8.5, pass: 222, passSwing: 1.8, passNoise: 36, rb: 90, rbSwing: 1.4, rbNoise: 26, fg: 1.7, passTd: 0.58, backup: 0.9, lead: 2.2, qbRun: 0.13, rush: 1.9 }
+    college: { pts: 26, swing: 0.7, spread: 9.5, pass: 196, passSwing: 2.1, qbSlope: 3.1, passNoise: 52, rb: 112, rbSwing: 2.4, rbNoise: 40, fg: 1.2, passTd: 0.55, backup: 1.7, lead: 4, qbRun: 0.2, rush: 1.6 },
+    nfl: { pts: 23, swing: 0.55, spread: 8.5, pass: 202, passSwing: 1.4, qbSlope: 4.0, passNoise: 36, rb: 90, rbSwing: 1.4, rbNoise: 26, fg: 1.7, passTd: 0.58, backup: 0.9, lead: 2.2, qbRun: 0.13, rush: 1.9 }
   };
   function score(r, level, edge, home) {
     var n = REAL[level];
@@ -386,11 +386,11 @@
     var r = stream(seed(s) + "|stats|" + lg.year + "|" + w + "|" + id);
     var list = squad(id), me = strength(s, id), them = strength(s, oppId);
     function at(pos, n) { return list.filter(function (x) { return x.p.pos === pos; }).slice(0, n); }
-    var n = REAL[s.level], starterQb = at("QB", 1)[0], arm = starterQb ? starterQb.p.ovr - 78 : 0;
+    var n = REAL[s.level], starterQb = at("QB", 1)[0], arm = starterQb ? (starterQb.p.ovr - 76) * n.qbSlope : 0;
     var fgs = clamp(Math.round(n.fg + bell(r)), 0, Math.floor(points / 3));
     var tds = Math.max(0, Math.round((points - fgs * 3) / 7 + (r() - 0.5) * 0.6));
     var passTd = 0, i;
-    for (i = 0; i < tds; i++) if (r() < clamp(n.passTd + arm * 0.005, 0.4, 0.75)) passTd++;
+    for (i = 0; i < tds; i++) if (r() < clamp(n.passTd + arm * 0.0014, 0.4, 0.75)) passTd++;
     var runTd = tds - passTd;
     var passYds = clamp(Math.round(n.pass + (me.off - them.def) * n.passSwing + (points - n.pts) * 3 + arm + bell(r) * n.passNoise), 55, 520);
     var passers = at("QB", 3), mineLine = id === myId(s) ? lg.qb[w] : null;

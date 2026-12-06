@@ -131,3 +131,22 @@
 .qbc-card.slot .slot-date{opacity:.7}
 .qbc-card.slot .qbc-row{margin-top:auto;padding-top:8px}
 .qbc-card.slot > .qbc-btn{margin-top:auto}
+
+.qbc-week{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.qbc-day{border:2px solid #fff;border-radius:8px;background:#163db0;overflow:hidden}
+.qbc-day.counter{border-color:#ffd23f}
+.qbc-day-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px;background:transparent;border:0;color:#fff;font-family:"Press Start 2P",monospace;text-align:left;cursor:pointer}
+.qbc-day-name{font-size:11px;min-width:34px;color:#ffd23f}
+.qbc-day-mid{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.qbc-day-pick{font-size:10px;line-height:1.4}
+.qbc-day-theme{font-size:7px;opacity:.7;line-height:1.4}
+.qbc-day-energy{width:54px;height:10px;border:2px solid #fff;border-radius:3px;background:#0b2570;flex:none}
+.qbc-day-fill{display:block;height:100%;background:#3ddc6a}
+.qbc-day-energy.low .qbc-day-fill{background:#e24a4a}
+.qbc-day.open{background:#0f2f8c}
+.qbc-day-menu{display:flex;flex-direction:column;gap:5px;padding:0 8px 8px}
+.qbc-day-opt{display:flex;flex-direction:column;gap:4px;text-align:left;font-family:"Press Start 2P",monospace;color:#fff;background:#163db0;border:2px solid #7f9cf0;border-radius:6px;padding:8px;cursor:pointer}
+.qbc-day-opt.on{background:#fff;color:#163db0;border-color:#fff}
+.qbc-day-opt .qbc-choice-label{font-size:9px}
+.qbc-day-opt .qbc-choice-desc{font-size:7px;line-height:1.5;opacity:.85}
+.qbc-day-note{font-size:7px;line-height:1.6;opacity:.7;margin:2px 0 0}

@@ -22,7 +22,7 @@
   var AUTO_STEPS = 44; // pixels (about two steps) the quarterback moves before you take over
   var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
   var WASD = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" }; // the same as the arrows
-  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71", "_yb1", "_Zb1"];
+  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71", "_yb1", "_Zb1", "_v71"];
 
   var current = null;  // play being applied to the formation on the field
   var ownCall = false; // true while this file is the one rebuilding the play
@@ -38,6 +38,10 @@
   var pointer = "";      // "mouse", "touch" or "pen": what last touched the screen
   var held = {};         // arrow keys held down
   var keySnap = false;   // an arrow key asked for the snap
+  var scramble = false;  // Q: the quarterback moves with the arrows and can still throw
+  var scrambleStart = null; // where he was when the pocket broke
+  var lastState = 0;
+  var coverMap = null, coverAt = 0; // who covers whom, worked out a few times a second
 
   function first(list) {
     for (var k in list) if (Object.prototype.hasOwnProperty.call(list, k)) return list[k];
@@ -153,6 +157,19 @@
       }
       return r;
     };
+    /* Coverage: the game's defenders each chase the nearest receiver. Give them real jobs. */
+    var findTarget = window._v71;
+    window._v71 = function (self, other, id) { // s_find_target
+      var original = findTarget.apply(this, arguments);
+      try {
+        var d = self && (self.id === id ? self : null), b = ball();
+        if (!d || !b || !coverActive(b) || Number(d._lT) === Number(onOffenseSide())) return original;
+        var role = Number(d._O01);
+        if (role !== 6 && role !== 7 && role !== 8 && role !== 9) return original;
+        var map = coverage();
+        return map && map[d.id] !== undefined ? map[d.id] : original;
+      } catch (e) { return original; }
+    };
     var swipes = window._681;
     window._681 = function () { // the runner's controls: the input that snapped the ball isn't one
       if (live && live.guard) {
@@ -256,6 +273,74 @@
     return { style: P.styleOf(null, speed || 5, arm || 5), power: 5 };
   }
 
+  /* ---------- coverage ---------- */
+  function coverActive(b) { var s = Number(b._kp); return (s === LIVE_FIRST || s === LIVE_LAST) && !live; }
+  function onOffenseSide() { var q = onOffense(1); return q ? q._lT : -999; }
+  function coverage() {
+    var now = performance.now();
+    if (coverMap && now - coverAt < 180) return coverMap;
+    var m = match(), qb = onOffense(1);
+    if (!m || !qb) return null;
+    var receivers = each(OBJ_OFFENSE).filter(function (p) {
+      var o = Number(p._O01); return (o === 2 || o === 3 || o === 4) && !Number(p._651) && !Number(p._k31) && p.id !== qb.id;
+    }).map(function (p) { return { id: p.id, x: p.x, y: p.y }; });
+    var defenders = each(OBJ_DEFENSE).filter(function (p) { return !Number(p._k31); })
+      .map(function (p) { return { id: p.id, x: p.x, y: p.y, role: Number(p._O01) }; });
+    if (!scrambleStart) scrambleStart = { x: qb.x, y: qb.y };
+    coverMap = D.cover(defenders, receivers, { scrimX: Number(m._B01), scrimY: Number(m._C01), facing: facingOf(qb), last: coverMap,
+      scramble: scramble, qb: { id: qb.id, x: qb.x, y: qb.y, startX: scrambleStart.x, startY: scrambleStart.y } });
+    coverAt = now;
+    return coverMap;
+  }
+
+  /* ---------- scrambling ---------- */
+  function toggleScramble() {
+    scramble = !scramble;
+    var m = match(), qb = onOffense(1);
+    scrambleStart = qb ? { x: qb.x, y: qb.y } : null;
+    coverMap = null;
+    return scramble;
+  }
+  function speedOf(p, base, per) {
+    var spd = 5;
+    try { var v = Number(window._Ai(p._7j, "speed")); if (v > 0) spd = v; } catch (e) { /* no ratings */ }
+    return base + spd * per;
+  }
+  /* The quarterback slides around behind the line on the arrow keys; the ball stays in his hand. */
+  function moveQuarterback(qb, b, dt) {
+    var dx = (held.ArrowRight ? 1 : 0) - (held.ArrowLeft ? 1 : 0), dy = (held.ArrowDown ? 1 : 0) - (held.ArrowUp ? 1 : 0);
+    if (!dx && !dy) return;
+    var len = Math.hypot(dx, dy), v = speedOf(qb, 85, 13) * dt / 1000;
+    var nx = qb.x + dx / len * v, ny = Math.max(40, Math.min(560, qb.y + dy / len * v));
+    b.x += nx - qb.x; b.y += ny - qb.y;
+    qb.x = nx; qb.y = ny;
+    qb._D61 = qb.x; qb._E61 = qb.y;
+  }
+  /* A receiver whose route has run out finds a soft spot, away from the closest defender and on the
+     quarterback's side of the field, because the play has broken down and he keeps working. */
+  function freeReceiver(p, qb, defenders, m, dt) {
+    var way = facingOf(qb), depth = (p.x - Number(m._B01)) * way, ax = 0, ay = 0;
+    defenders.forEach(function (d) {
+      var gap = Math.hypot(p.x - d.x, p.y - d.y);
+      if (gap < 170 && gap > 1) { var w = (170 - gap) / 170 / gap; ax += (p.x - d.x) * w; ay += (p.y - d.y) * w; }
+    });
+    var side = p.y >= qb.y ? 1 : -1, laneY = qb.y + side * 150, laneX = Number(m._B01) + way * Math.max(depth, 150);
+    var tx = (laneX - p.x) * 0.012, ty = (laneY - p.y) * 0.02;
+    var vx = ax * 160 + tx, vy = ay * 160 + ty, len = Math.hypot(vx, vy) || 1;
+    var step = speedOf(p, 70, 10) * dt / 1000;
+    p.x += vx / len * step;
+    p.y = Math.max(40, Math.min(560, p.y + vy / len * step));
+  }
+  function scrambleDrill(m, b, qb, dt) {
+    var defenders = each(OBJ_DEFENSE).filter(function (d) { return !Number(d._k31); });
+    each(OBJ_OFFENSE).forEach(function (p) {
+      var o = Number(p._O01);
+      if (p.id === qb.id || !(o === 2 || o === 3 || o === 4) || Number(p._651) || Number(p._k31)) return;
+      if (window._V01(p._W01)) return; // still on his route
+      freeReceiver(p, qb, defenders, m, dt);
+    });
+  }
+
   function lineUpDefense() {
     var m = match(), qb = onOffense(1);
     if (!m || !qb) return;
@@ -313,6 +398,9 @@
     if (ARROWS[e.key]) {
       held[e.key] = true;
       if (b && !e.repeat && keyed() && !root.querySelector(".pb-panel.open") && preSnap(m, b)) { keySnap = true; e.preventDefault(); }
+    } else if ((e.key === "q" || e.key === "Q") && !e.repeat && m && b && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var tag = e.target && e.target.tagName;
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && humanOnOffense(m) && !live) { toggleScramble(); e.preventDefault(); }
     } else if ((e.key === "e" || e.key === "E") && live && live.phase && !e.repeat) {
       choose("ball");
       e.preventDefault();
@@ -384,6 +472,13 @@
     var now = performance.now(), step = Math.min(now - (last || now), 100);
     last = now;
     var state = Number(b._kp), holder = holderOf(b), underCenter = holder && Number(holder._O01) === 1;
+    if (state === 0 && lastState !== 0) { scramble = false; scrambleStart = null; coverMap = null; } // the play is over
+    lastState = state;
+    if (scramble && !live && !window._cg4 && (state === LIVE_FIRST || state === LIVE_LAST) && holder && Number(holder._O01) === 1) {
+      if (!scrambleStart) scrambleStart = { x: holder.x, y: holder.y };
+      moveQuarterback(holder, b, step);
+      scrambleDrill(m, b, holder, step);
+    }
     if (state === 0) {
       live = null;
       if (keySnap && keyed() && underCenter && preSnap(m, b)) startRun(m, b, holder);
@@ -605,12 +700,14 @@
     report.appendChild(el("div", "pb-title", "SIM REPORT"));
     report.appendChild(reportLines);
     report.appendChild(button("pb-btn", "CONTINUE", function () { report.classList.remove("open"); }));
+    scrambleButton = button("pb-choice scramble", "", function () { toggleScramble(); });
+    scrambleWord = el("span"); scrambleButton.appendChild(scrambleWord); scrambleButton.appendChild(el("span", "pb-key", " (Q)"));
     choices = el("div"); choices.id = "pb-live";
     giveButton = button("pb-choice", "", function () { choose("ball"); });
     giveWord = el("span"); giveButton.appendChild(giveWord); giveButton.appendChild(el("span", "pb-key", " (E)"));
     keepButton = button("pb-choice keep", "KEEP", function () { choose("keep"); });
     giveButton.dataset.choice = "ball"; keepButton.dataset.choice = "keep";
-    choices.appendChild(giveButton); choices.appendChild(keepButton);
+    choices.appendChild(giveButton); choices.appendChild(keepButton); choices.appendChild(scrambleButton);
     /* Keep taps on the playbook away from the game underneath, so they never snap the ball. */
     [root, choices, report].forEach(function (node) {
       ["mousedown", "mouseup", "click", "pointerdown", "pointerup", "touchstart", "touchmove", "touchend", "wheel"].forEach(function (type) {
@@ -620,6 +717,7 @@
     });
   }
 
+  var scrambleButton, scrambleWord;
   var label = "";
   function frame() {
     window.requestAnimationFrame(frame);
@@ -639,7 +737,14 @@
     root.classList.toggle("show", show);
     if (!show) { panel.classList.remove("open"); simPanel.classList.remove("open"); }
     else { var m2 = match(); simButton.style.display = m2 && Number(m2._Wy) < 5 ? "" : "none"; }
-    choices.classList.toggle("show", !!choice);
+    var passPlay = false;
+    try { var mm = match(), bb = mm && ball(); passPlay = !!(mm && bb && humanOnOffense(mm) && !live && (!current || !current.type) && Number(bb._kp) <= LIVE_LAST && !window._cg4 && !first(window._si(OBJ_DIALOG))); } catch (e) { /* tearing down */ }
+    scrambleButton.style.display = passPlay && !choice ? "" : "none";
+    scrambleButton.classList.toggle("on", scramble);
+    var sw = scramble ? "SCRAMBLE ON" : "SCRAMBLE";
+    if (scrambleWord.textContent !== sw) scrambleWord.textContent = sw;
+    giveButton.style.display = keepButton.style.display = choice ? "" : "none";
+    choices.classList.toggle("show", !!choice || passPlay);
     if (choice) {
       var words = choice === "give" ? "GIVE" : "PITCH";
       if (giveWord.textContent !== words) giveWord.textContent = words;
@@ -655,7 +760,7 @@
     installHooks();
     build();
     window.requestAnimationFrame(frame);
-    window.QBPlaybook = { call: call, kick: kick, choose: choose, sim: sim, current: function () { return current; }, live: function () { return live; } };
+    window.QBPlaybook = { call: call, kick: kick, choose: choose, sim: sim, current: function () { return current; }, live: function () { return live; }, scramble: function () { return scramble; }, toggleScramble: toggleScramble };
   }
   start();
 })();

@@ -150,13 +150,13 @@ Now and then a tough call lands in front of you, in the style of the base game's
 
 ### Weekly planning
 
-Each week you book three sessions and pick a game plan focus.
+The week is a Monday to Friday board. Every day has its own theme and a short menu (Monday is film and recovery, Tuesday is install day, Wednesday is full pads, Thursday is situational work, Friday is a walkthrough). Each week opens with the coach's pick already filled in. Tap a day to swap its session, watch the energy bar under each day, and choose a game plan. Some weeks have a twist (rain, cameras at practice, fresh legs, chemistry week) that changes what sessions are worth.
 
-- **Scouting report**: every opponent plays a certain way each season (Blitz Happy, Soft Zone, Stacked Box, Ball Hawks, Soft Front, or Balanced). Book a **Scout Report** session to see it, then counter it with the matching drill (Quick Release, Deep Ball, and so on) and the right focus. A good counter gives your offense an edge in simmed and played games. A bad focus hurts.
+- **Scouting report**: every opponent plays a certain way each season (Blitz Happy, Soft Zone, Stacked Box, Ball Hawks, Soft Front, or Balanced). Book a **Scout Report** session (Monday or Tuesday) to see it, then counter it with the matching drill (Quick Release, Deep Ball, and so on) and the right focus. A good counter gives your offense an edge in simmed and played games. A bad focus hurts.
 - **Sessions**: study, film, passing, weights, speed, rest, media, quick release, deep ball, receiver work, lunch with the line, ice and physio (heals injuries faster), mentor sessions and visualization (fewer interceptions).
 - **Game plan focus**: Balanced, Air Raid, Ground And Pound, Quick Game, Ball Control, or Follow The Report.
 - **Combos**: some pairings click. Film and passing make you **Dialed In**, scout plus the right drill **Locks The Game Plan**, and so on. Nine to find. They are hidden until you trigger them, and the coach drops hints.
-- **Quick plans** fill a week in one tap, including an **Autopilot pick**.
+- **Coach's pick** resets the week to what autopilot would book.
 - **Auto sim ahead** now books every week for you. Autopilot rests you when you are tired, studies when grades slip, heals injuries, scouts and counters the opponent, and builds combos. Change its style (Balanced, Grind, Scholar, Spotlight) with the Autopilot button.
 
 ### Practice squad
@@ -212,3 +212,15 @@ See [LICENSE](LICENSE) for the full license text.
 ### Opposing defenses
 
 Every opponent has a named defense, and the best defenders (a pass rusher, a shutdown corner) are flagged in the weekly scouting report. In the real game each opposing defender is rated from his own spot on that roster, so a star plays like one. Your own defense works the same way: a loaded unit plays above its team number when the sim decides how many points you give up.
+
+### Scrambling
+
+Press **Q** (or tap the SCRAMBLE button) before or during a pass play and the arrow keys or WASD move your quarterback while the ball stays live to throw. Receivers whose routes run out keep working open space, and a scrambling quarterback draws two rushers and a backer. Press Q again to settle in and throw.
+
+### Defenders and custom plays
+
+Defenders no longer all chase the nearest receiver. Each live pass play gives every receiver one defender (backers stay underneath, corners take the wide men, safeties go over the top of the deepest route) and re-checks a few times a second.
+
+### Stat balance
+
+Quarterbacks across the league now spread out much more by rating: about a fifth of NFL starters pass for 4,000 yards and only a few percent in college. Division II and junior college rosters are weaker, and smaller-school quarterbacks are discounted by draft scouts. Academic suspension takes a repeat collapse, not one bad semester.

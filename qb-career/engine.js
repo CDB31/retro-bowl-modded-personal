@@ -15,7 +15,7 @@
   /* College programs stop short of the top level of every attribute. */
   var COLLEGE_CAP = { skill: 9, str: 9, spd: 6, sta: 9, pow: 9, iq: 9 };
   var YEAR_NAMES = ["", "Freshman", "Sophomore", "Junior", "Senior"];
-  var SLOTS = 3;
+  var SLOTS = 5; // one session for each practice day
   var DIFFICULTY = ["Dynamic", "Easy", "Medium", "Hard", "Extreme"];
   var LENGTHS = ["2 min", "3 min", "4 min", "5 min"];
 
@@ -303,11 +303,13 @@
     var rows = s.classes.map(function (c) { return [c.name, letterClass(c.grade), String(Math.round(c.grade))]; });
     if (kind === "midterm") {
       s.midtermDone = true;
-      if (g < 2) { s.ban += 2; s.flags.lowGpa = true; lines.push("ACADEMICALLY INELIGIBLE for the next 2 games."); }
+      if (g < 1.5) { s.ban += 1; s.flags.lowGpa = true; lines.push("Your grades are in the danger zone. You are ineligible for the next game while the staff sets up tutoring."); addGrades(s, 4); }
+      else if (g < 2) { s.flags.lowGpa = true; addGrades(s, 3); lines.push("Academic warning. The staff assigns you a tutor, and you are still eligible."); }
       else lines.push("You're eligible. Keep it up.");
     } else {
       s.finalsDone = true; s.gpaHist.push(g);
-      if (g < 2) { s.flags.postBan = true; s.flags.lowGpa = true; lines.push("You failed the semester. No postseason games for you."); }
+      if (g < 1.5) { s.flags.postBan = true; s.flags.lowGpa = true; lines.push("You failed the semester. No postseason games for you."); }
+      else if (g < 2) { s.flags.lowGpa = true; lines.push("A rough semester, but the academic office clears you on probation."); }
       else lines.push("Semester passed. Cleared for the postseason.");
       if (g >= 3.6) { s.flags.highGpa = true; }
     }
@@ -349,10 +351,17 @@
     return { opp: name, label: label, rivalry: !!rivalry, home: chance(s, 0.5), off: them.off + ri(s, -2, 2), def: them.def + ri(s, -2, 2) };
   }
 
+  /* Most starting quarterbacks are solid, a few are great, and a few are not good at all. */
+  function nflQbOvr(s, off) {
+    var v = 67 + off * 0.8 + ri(s, -6, 7);
+    if (chance(s, 0.2)) v += ri(s, 7, 15);
+    if (chance(s, 0.12)) v -= ri(s, 4, 9);
+    return clamp(Math.round(v), 58, 95);
+  }
   function initNflTeams(s) {
     if (s.teams) return;
     s.teams = D.NFL.map(function (t) {
-      return { off: t.off, def: t.def, qb: randomName(s), qbOvr: clamp(68 + t.off + ri(s, -4, 15), 66, 94), qbAge: ri(s, 23, 36) };
+      return { off: t.off, def: t.def, qb: randomName(s), qbOvr: nflQbOvr(s, t.off), qbAge: ri(s, 23, 36) };
     });
   }
   function rating(x) { return 58 + x * 3.5; }
@@ -518,24 +527,31 @@
     return clamp(e, -2, 4);
   }
 
-  function applyActivity(s, id) {
+  /* Five sessions a week instead of three, so each one pays a little less. */
+  var XP_SCALE = 0.5;
+  function weekTwist(s) { return D.TWISTS[hash("twist|" + s.calYear + "|" + (s.week || 0) + "|" + (s.name ? s.name.last : "")) % D.TWISTS.length]; }
+  var OUTDOOR = ["pass", "quick", "deep", "run"];
+  function applyActivity(s, id, twist) {
     var a = D.ACTIVITIES[id];
     if (!a) return;
+    var tw = twist ? twist.id : "none";
+    var rainy = tw === "rain" && OUTDOOR.indexOf(id) >= 0, indoor = tw === "rain" && (id === "film" || id === "lift" || id === "mind");
+    function xp(v) { addXP(s, v * XP_SCALE * (rainy ? 0.6 : indoor ? 1.3 : 1)); }
     if (id === "study") studyBlock(s);
-    if (id === "film") { addXP(s, 14); s.trust = clamp(s.trust + 1.8, 0, 100); }
-    if (id === "pass") { addXP(s, 24); s.trust = clamp(s.trust + 0.6, 0, 100); }
-    if (id === "lift") { addXP(s, 18); s.trust = clamp(s.trust + 0.3, 0, 100); }
-    if (id === "run") { addXP(s, 18); s.trust = clamp(s.trust + 0.3, 0, 100); }
-    if (id === "quick") { addXP(s, 17); s.trust = clamp(s.trust + 0.5, 0, 100); }
-    if (id === "deep") { addXP(s, 19); s.trust = clamp(s.trust + 0.4, 0, 100); }
-    if (id === "recv") { addXP(s, 11); applyFx(s, { wr: 5 }); }
-    if (id === "oline") { addXP(s, 5); applyFx(s, { ol: 6 }); }
-    if (id === "mentor") { addXP(s, 21); s.trust = clamp(s.trust + 1.2, 0, 100); }
-    if (id === "scoutteam") { addXP(s, 17); s.trust = clamp(s.trust + 2.5, 0, 100); }
+    if (id === "film") { xp(14); s.trust = clamp(s.trust + 1.8, 0, 100); }
+    if (id === "pass") { xp(24); s.trust = clamp(s.trust + 0.6, 0, 100); }
+    if (id === "lift") { xp(18); s.trust = clamp(s.trust + 0.3, 0, 100); }
+    if (id === "run") { xp(18); s.trust = clamp(s.trust + 0.3, 0, 100); }
+    if (id === "quick") { xp(17); s.trust = clamp(s.trust + 0.5, 0, 100); }
+    if (id === "deep") { xp(19); s.trust = clamp(s.trust + 0.4, 0, 100); }
+    if (id === "recv") { xp(11); applyFx(s, { wr: tw === "chemistry" ? 10 : 5 }); }
+    if (id === "oline") { xp(5); applyFx(s, { ol: tw === "chemistry" ? 12 : 6 }); }
+    if (id === "mentor") { xp(21); s.trust = clamp(s.trust + 1.2, 0, 100); }
+    if (id === "scoutteam") { xp(17); s.trust = clamp(s.trust + 2.5, 0, 100); }
     if (id === "ice" && s.injury > 0) s.injury = Math.max(0, s.injury - 1);
     if (s.wk && s.wk[id] !== undefined) s.wk[id]++; // this week's edge in the next game
-    if (id === "media") { s.pop = clamp(s.pop + 3, 0, 100); if (!isCollege(s)) s.money += 40; }
-    s.energy = clamp(s.energy + a.energy, 0, 100);
+    if (id === "media") { var k = tw === "crowd" ? 2 : 1; s.pop = clamp(s.pop + 3 * k, 0, 100); if (!isCollege(s)) s.money += 40 * k; }
+    s.energy = clamp(s.energy + a.energy + (tw === "fresh" && (id === "rest" || id === "ice") ? 6 : 0), 0, 100);
   }
   var COMBO_FX = {
     dialed: function (s) { s.wk.film++; s.trust = clamp(s.trust + 1.5, 0, 100); },
@@ -552,9 +568,10 @@
      grades, injuries, trust, the opponent and your autopilot style. */
   var BASE = { film: 5.5, pass: 7, lift: 4.5, run: 3.5, rest: 0, media: 1.5, scout: 1, quick: 4.5, deep: 5, recv: 4, oline: 2, ice: 0, mentor: 5, mind: 2.5, study: 0, scoutteam: 9 };
   var XP_ACTS = ["film", "pass", "lift", "run", "quick", "deep", "recv", "mentor", "scoutteam"];
+  /* The menu for one practice day, for this player right now. */
+  function dayMenu(s, i) { return D.DAYS[i].opts.filter(function (k) { return canBook(s, k); }); }
   function smartPlan(s) {
     var g = currentGame(s), trait = oppTrait(s, g), style = s.autoStyle || "balanced";
-    var list = Object.keys(D.ACTIVITIES).filter(function (k) { return canBook(s, k); });
     var gp = isCollege(s) ? gpa(s) : 4, lowE = Math.max(0, 55 - s.energy);
     var weight = function (k) {
       var v = BASE[k] || 0;
@@ -571,30 +588,60 @@
       if (style === "scholar" && k !== "study" && XP_ACTS.indexOf(k) >= 0) v *= 0.9;
       return v;
     };
-    var best = null, n = list.length;
-    for (var a = 0; a < n; a++) for (var b = a; b < n; b++) for (var c = b; c < n; c++) {
-      var plan = [list[a], list[b], list[c]], total = 0, seen = {}, en = s.energy + 20;
-      plan.forEach(function (k) { var rep = seen[k] || 0; total += weight(k) * (rep === 0 ? 1 : rep === 1 ? 0.55 : 0.25); seen[k] = rep + 1; en += D.ACTIVITIES[k].energy; });
-      var hits = comboHits(plan, trait), focus = "balanced";
-      if (plan.indexOf("scout") >= 0 && trait) focus = trait.focus; else if (style === "spotlight") focus = "air"; else if (s.energy < 45) focus = "control";
-      total += hits.length * 2.4 + weekEdge(plan, focus, plan.indexOf("scout") >= 0 ? trait : null, hits) * 3.6;
-      if (en < 45) total -= (45 - en) * 1.3;
-      if (en > 105) total -= (en - 105) * 0.5;
-      if (!best || total > best.total + 1e-9) best = { total: total, plan: plan, focus: focus };
+    var plan = [], seen = {}, en = s.energy;
+    for (var i = 0; i < SLOTS; i++) {
+      var best = null, left = SLOTS - i - 1;
+      dayMenu(s, i).forEach(function (k) {
+        var rep = seen[k] || 0, v = weight(k) * (rep === 0 ? 1 : rep === 1 ? 0.6 : 0.3);
+        if (trait && k === "scout" && !seen.scout) v += 7;                       // learn the opponent early
+        if (trait && trait.drill && k === trait.drill && !seen[k]) v += seen.scout ? 6 : 1.5; // then drill the answer
+        var after = en + D.ACTIVITIES[k].energy;
+        if (after < 42) v -= (42 - after) * 1.2;
+        if (left && after + D.ACTIVITIES[k].energy * 0 < 28) v -= 8;
+        var hits = comboHits(plan.concat(k), trait).length - comboHits(plan, trait).length;
+        v += hits * 2.4;
+        if (!best || v > best.v + 1e-9) best = { k: k, v: v };
+      });
+      var pick = best ? best.k : dayMenu(s, i)[0];
+      plan.push(pick); seen[pick] = (seen[pick] || 0) + 1; en += D.ACTIVITIES[pick].energy;
     }
-    return best || { plan: ["film", "pass", "lift"], focus: "balanced" };
+    var focus = "balanced";
+    if (plan.indexOf("scout") >= 0 && trait) focus = trait.focus; else if (style === "spotlight") focus = "air"; else if (s.energy < 45) focus = "control";
+    return { plan: plan, focus: focus };
+  }
+  /* Keep the plan five days long and legal. Anything missing or no longer on the menu gets the autopilot's choice. */
+  function normPlan(s) {
+    var base = null;
+    if (!Array.isArray(s.plan)) s.plan = [];
+    for (var i = 0; i < SLOTS; i++) {
+      if (s.plan[i] && dayMenu(s, i).indexOf(s.plan[i]) >= 0) continue;
+      base = base || smartPlan(s);
+      s.plan[i] = base.plan[i];
+    }
+    s.plan.length = SLOTS;
+    if (!s.focus || !D.FOCUS[s.focus]) s.focus = "balanced";
+    return s.plan;
+  }
+  /* A new week starts with the coach's suggestion already on the board. */
+  function freshWeek(s) {
+    var key = s.calYear + ":" + (s.week || 0) + ":" + s.level;
+    if (s.planWeek === key) return;
+    s.planWeek = key;
+    var sp = smartPlan(s);
+    s.plan = sp.plan.slice(); s.focus = sp.focus;
   }
   function autoPlan(s) { return smartPlan(s).plan; }
 
   function advanceWeek(s, fast) {
     var g = currentGame(s), trait = oppTrait(s, g), plan, focus;
     if (fast) { var sp = smartPlan(s); plan = sp.plan; focus = sp.focus; s.plan = plan.slice(); s.focus = focus; }
-    else { plan = s.plan.filter(function (k) { return canBook(s, k); }).slice(0, SLOTS); while (plan.length < SLOTS) plan.push("rest"); focus = s.focus || "balanced"; }
+    else { plan = normPlan(s).slice(); focus = s.focus || "balanced"; }
+    var twist = weekTwist(s);
     if (focus === "auto") focus = plan.indexOf("scout") >= 0 && trait ? trait.focus : "balanced";
     var hits = comboHits(plan, trait);
     s.wk = { film: 0, lift: 0, run: 0, mind: 0, focus: focus, trait: trait ? trait.id : null, scouted: plan.indexOf("scout") >= 0, combos: hits.map(function (c) { return c.id; }), edge: weekEdge(plan, focus, trait, hits) };
     if (s.bonusEdge) { s.wk.edge = clamp(s.wk.edge + s.bonusEdge, -2, 5); s.bonusEdge = 0; }
-    plan.forEach(function (id) { applyActivity(s, id); });
+    plan.forEach(function (id) { applyActivity(s, id, twist); });
     tickLater(s, fast);
     s.combos = s.combos || {};
     hits.forEach(function (c) {
@@ -603,7 +650,7 @@
       s.combos[c.id] = (s.combos[c.id] || 0) + 1;
     });
     if (onSquad(s) && !g.bye && chance(s, 0.004 + s.trust / 9000 + Math.max(0, ovr(s) - s.rival.ovr + 3) * 0.0014 + (s.rival.injured > 0 ? 0.07 : 0) + (plan.indexOf("scoutteam") >= 0 ? 0.005 : 0))) promote(s);
-    s.energy = clamp(s.energy + 20, 0, 100);
+    s.energy = clamp(s.energy + 30, 0, 100);
     Life.weekly(s);
     if (fast) Life.auto(s);
     if (isCollege(s)) {
@@ -770,12 +817,12 @@
     var ref = isCollege(s) ? 70 : 80;
     var week = (mine && s.wk) || { film: 0, run: 0 };
     var fc = week.focus || "balanced";
-    var perf = clamp(65 + (qbOvr - ref) * 1.0 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + (week.edge || 0) * 2.2 + gauss(s) * 10, 15, 105);
+    var perf = clamp(65 + (qbOvr - ref) * 1.35 - (oppDef - ref) * 0.45 + (off - ref) * 0.2 - Math.max(0, 50 - energy) * 0.22 + week.film * 1.5 + (week.edge || 0) * 2.2 + gauss(s) * 10, 15, 105);
     var dual = !!mine && s.arch === "dual";
     var att = ri(s, 24, 38) - (dual ? 4 : 0);
     var pct = clamp(0.4 + perf * 0.0034 + gauss(s) * 0.04 + (fc === "short" ? 0.03 : 0), 0.32, 0.84);
     var cmp = Math.round(att * pct);
-    var yds = Math.max(0, Math.round(att * clamp((isCollege(s) ? 3 : 2.8) + perf * 0.068 + gauss(s) * 0.7, 3.2, 12.5) * (fc === "air" ? 1.07 : fc === "short" ? 0.93 : fc === "control" ? 0.95 : 1)));
+    var yds = Math.max(0, Math.round(att * clamp((isCollege(s) ? 2.7 : 2.5) + perf * 0.066 + gauss(s) * 0.7, 3.2, 12.5) * (fc === "air" ? 1.07 : fc === "short" ? 0.93 : fc === "control" ? 0.95 : 1)));
     var tdRate = clamp((perf - 33) * (isCollege(s) ? 0.0018 : 0.0014), 0.004, 0.115);
     var intRate = clamp(0.078 - perf * 0.0008, 0.004, 0.09) * (mine ? clamp(1 - (s.rb.iq - 6) * 0.05, 0.75, 1.3) * (1 - 0.08 * (week.mind || 0)) * (fc === "air" ? 1.15 : fc === "control" ? 0.78 : 1) : 1);
     var td = 0, picks = 0, i;
@@ -1115,7 +1162,14 @@
     var g = clamp(gpa(s) + cfg.gpa + gauss(s) * 0.25, 0, 4);
     s.gpaHist.push(g);
     var text = "Spring semester GPA: " + g.toFixed(2) + ".";
-    if (g < 2) { s.ban = Math.max(s.ban, 3); s.flags.lowGpa = true; text += " You're suspended for the first 3 games of next season."; }
+    /* Real programs hand out tutors and probation long before a suspension. Losing a starter takes a collapse. */
+    if (g >= 2.3) s.flags.probation = false;
+    if (g < 2) {
+      s.flags.lowGpa = true;
+      if (g < 1.4 && s.flags.probation) { s.ban = Math.max(s.ban, 2); text += " After a second collapse you are ruled ineligible for the first 2 games of next season."; }
+      else if (s.flags.probation && g < 1.7) { s.ban = Math.max(s.ban, 1); text += " Still on academic probation, you sit out the season opener."; }
+      else { s.flags.probation = true; text += " You're placed on academic probation. The staff assigns a tutor. Another bad semester would cost you games."; addGrades(s, 4); }
+    }
     s.year++; s.calYear++; s.age++;
     progressRoom(s);
     newClasses(s);
@@ -1156,7 +1210,7 @@
     graded.forEach(function (h) { sum += h.grade * h.gs; n += h.gs; });
     var live = isCollege(s) && s.season && !s.season.done;
     if (live) { s.season.grades.forEach(function (g) { sum += g; n++; }); }
-    var prod = n ? (sum / n - 66) * 0.4 * clamp(n / 14, 0, 1) : 0;
+    var prod = n ? (sum / n - 66) * 0.4 * clamp(n / 14, 0, 1) * ({ d1: 1, d2: 0.75, juco: 0.55 }[L.tierOf(s)] || 1) : 0; // big numbers against weaker teams impress scouts less
     var exp = Math.min(starts, 36) * 0.1 - Math.max(0, 10 - starts) * 1.0;
     if (starts < 6) notes.push("Scouts have barely seen you play");
     /* Playing time in the last two seasons. An unplayed year in progress is projected. */
@@ -1744,16 +1798,16 @@
           else finishCamp(s);
         }
         break;
-      case "planadd": if (s.phase === "week" && canBook(s, b) && s.plan.length < SLOTS) s.plan.push(b); break;
+      case "day": {
+        var bits = [parts[1], parts[2]], di = Number(bits[0]);
+        if (s.phase === "week" && di >= 0 && di < SLOTS && dayMenu(s, di).indexOf(bits[1]) >= 0) { normPlan(s); s.plan[di] = bits[1]; }
+        break;
+      }
       case "focus": if (s.phase === "week" && D.FOCUS[b]) s.focus = b; break;
       case "preset":
-        if (s.phase === "week") {
-          var pr = b === "auto" ? smartPlan(s) : D.PRESETS[b];
-          if (pr) { s.plan = pr.plan.filter(function (k) { return canBook(s, k); }); while (s.plan.length < SLOTS) s.plan.push("rest"); s.focus = pr.focus; }
-        }
+        if (s.phase === "week" && b === "auto") { var pr = smartPlan(s); s.plan = pr.plan.slice(); s.focus = pr.focus; }
         break;
-      case "plandel": if (s.phase === "week") s.plan.splice(Number(b), 1); break;
-      case "advance": if (s.phase === "week" && s.plan.length === SLOTS) advanceWeek(s, false); break;
+      case "advance": if (s.phase === "week") advanceWeek(s, false); break;
       case "ffwd": if (s.phase === "week" || s.phase === "gameday") fastForward(s); break;
       case "play": if (s.phase === "gameday" && status(s) === "starter") return startMatch(s, "game"); break;
       case "sim": if (s.phase === "gameday" && !currentGame(s).bye) finishGame(s, simGame(s), false, false); break;
@@ -2070,30 +2124,39 @@
       if (starTxt.length) b.push({ t: "text", text: "Defenders to game-plan around: " + starTxt.join("; ") + ". Expect them to make plays on your drives." + (known ? "" : " Scout them to learn how to beat them.") });
       b.push({ t: "text", text: known && tr ? tr.name + ": " + tr.desc + (tr.drill ? " Counter with " + D.ACTIVITIES[tr.drill].name + " and the " + D.FOCUS[tr.focus].name + " focus." : "") : "Not scouted. Book a Scout Report session to see how " + oppName(g) + " plays, then counter it." });
     }
-    b.push({ t: "heading", text: "Plan your week (" + s.plan.length + "/" + SLOTS + ")" });
-    if (s.plan.length >= SLOTS) b.push({ t: "text", text: "Week is full. Tap a filled slot to clear it, then pick something else." });
-    b.push({ t: "plan", slots: SLOTS, chosen: s.plan.map(function (id, i) { return { id: "plandel:" + i, label: D.ACTIVITIES[id].name }; }),
-      options: Object.keys(D.ACTIVITIES).filter(function (k) { return canBook(s, k); }).map(function (k) {
-        var x = D.ACTIVITIES[k];
-        return btn("planadd:" + k, x.name, { desc: x.desc + " (" + (x.energy > 0 ? "+" : "") + x.energy + " energy)", disabled: s.plan.length >= SLOTS });
-      }) });
-    var focus = s.focus || "balanced", found = s.combos || {};
+    freshWeek(s); normPlan(s);
+    var tw = weekTwist(s), found = s.combos || {}, en = s.energy, days = [];
+    b.push({ t: "heading", text: "The week" });
+    if (tw.desc) b.push({ t: "text", text: tw.name + ". " + tw.desc, tone: "dim" });
+    s.plan.forEach(function (id, i) {
+      var a = D.ACTIVITIES[id];
+      en = clamp(en + a.energy + (tw.id === "fresh" && (id === "rest" || id === "ice") ? 6 : 0), 0, 100);
+      days.push({ day: D.DAYS[i].name, theme: D.DAYS[i].theme, pick: a.name, desc: a.desc, energy: Math.round(en), low: en < 35,
+        counter: !g.bye && trait0(s, g) && D.ACTIVITIES[id] && trait0(s, g).drill === id && s.plan.indexOf("scout") >= 0,
+        options: dayMenu(s, i).map(function (k) {
+          var x = D.ACTIVITIES[k];
+          return { id: "day:" + i + ":" + k, label: x.name, desc: x.desc + " (" + (x.energy > 0 ? "+" : "") + x.energy + " energy)", on: k === id };
+        }) });
+    });
+    b.push({ t: "week", days: days, end: Math.round(clamp(en + 30, 0, 100)) });
+    var focus = s.focus || "balanced";
     var live = comboHits(s.plan, g.bye ? null : oppTrait(s, g)).filter(function (c) { return found[c.id]; });
     if (live.length) b.push({ t: "text", text: "Combos on: " + live.map(function (c) { return c.name; }).join(", ") + "." });
-    b.push({ t: "heading", text: "Game plan focus" });
-    b.push({ t: "choices", items: Object.keys(D.FOCUS).map(function (k) { return btn("focus:" + k, (focus === k ? "[x] " : "") + D.FOCUS[k].name, { desc: D.FOCUS[k].desc, disabled: focus === k }); }) });
-    b.push({ t: "heading", text: "Quick plans" });
-    b.push({ t: "choices", items: Object.keys(D.PRESETS).filter(function (k) { return k !== "scholar" || isCollege(s); }).map(function (k) { return btn("preset:" + k, D.PRESETS[k].name, { desc: D.PRESETS[k].plan.map(function (x) { return D.ACTIVITIES[x].name; }).join(" + ") }); }).concat([btn("preset:auto", "Autopilot pick", { desc: "What autopilot would book this week" })]) });
+    b.push({ t: "heading", text: "Game plan" });
+    b.push({ t: "options", items: Object.keys(D.FOCUS).map(function (k) { return { id: "focus:" + k, label: D.FOCUS[k].name, on: focus === k }; }) });
+    b.push({ t: "text", text: D.FOCUS[focus].desc, tone: "dim" });
     var got = D.COMBOS.filter(function (c) { return found[c.id]; }).length, left = D.COMBOS.filter(function (c) { return !found[c.id]; });
-    b.push({ t: "text", text: "Combos discovered: " + got + " of " + D.COMBOS.length + (left.length ? ". Coach's tip: " + comboTip(s, left) : ". You found them all.") });
+    b.push({ t: "text", text: "Combos discovered: " + got + " of " + D.COMBOS.length + (left.length ? ". Coach's tip: " + comboTip(s, left) : ". You found them all."), tone: "dim" });
     depthBlock(s).forEach(function (x) { b.push(x); });
-    v.actions.push(btn("advance", g.bye ? "Finish week" : "To game day", { primary: true, disabled: s.plan.length !== SLOTS }));
+    v.actions.push(btn("preset:auto", "Coach's pick", { desc: "Reset the week to what autopilot would book" }));
+    v.actions.push(btn("advance", g.bye ? "Finish week" : "To game day", { primary: true }));
     v.actions.push(btn("opt:autostyle", "Autopilot: " + AUTO_NAMES[s.autoStyle || "balanced"], { desc: "How auto sim books your weeks" }));
     v.actions.push(btn("ffwd", "Auto sim ahead", { confirm: "Autopilot books each week for you: it rests when you're tired, studies when grades slip, scouts and counters the opponent, and heals injuries. It stops for exams, injuries, depth chart changes and the postseason." }));
   }
 
   var AUTO_NAMES = { balanced: "Balanced", grind: "Grind", scholar: "Scholar", spotlight: "Spotlight" };
   /* A hint that gives away one half of a combo you haven't found. */
+  function trait0(s, g) { return oppTrait(s, g); }
   function comboTip(s, left) {
     var c = left[(hash(s.name.last + (s.week || 0) + s.calYear) % left.length)];
     var first = c.need[0].charAt(0) === "*" ? c.need[1] : c.need[0];

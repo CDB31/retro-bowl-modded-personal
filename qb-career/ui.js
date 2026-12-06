@@ -7,6 +7,7 @@
   var ACTIVE_KEY = "jaxqb_active_slot"; // per tab, so a page reload after a game comes back to the same career
   var REOPEN_KEY = "jaxqb_reopen";
   var SLOTS = 3;
+  var openDay = -1; // the practice day whose menu is open
   var E = window.QBEngine, M = window.QBMatch;
   /* A page reload after a game brings you back to that career. Any other load starts at the save screen. */
   var reopen = null;
@@ -368,6 +369,38 @@
         card.appendChild(x);
         d.appendChild(card);
       });
+      return d;
+    },
+    week: function (b) {
+      var d = el("div", "qbc-week");
+      b.days.forEach(function (day, i) {
+        var row = el("div", "qbc-day" + (openDay === i ? " open" : "") + (day.counter ? " counter" : ""));
+        var head = button("", "qbc-day-head", function () { openDay = openDay === i ? -1 : i; render(); });
+        head.dataset.day = String(i);
+        head.appendChild(el("span", "qbc-day-name", day.day));
+        var mid = el("span", "qbc-day-mid");
+        mid.appendChild(el("span", "qbc-day-pick", day.pick + (day.counter ? "  [counter]" : "")));
+        mid.appendChild(el("span", "qbc-day-theme", day.theme));
+        head.appendChild(mid);
+        var bar = el("span", "qbc-day-energy" + (day.low ? " low" : ""));
+        var fill = el("span", "qbc-day-fill"); fill.style.width = Math.max(4, day.energy) + "%";
+        bar.appendChild(fill);
+        head.appendChild(bar);
+        row.appendChild(head);
+        if (openDay === i) {
+          var menu = el("div", "qbc-day-menu");
+          day.options.forEach(function (o) {
+            var x = button("", "qbc-day-opt" + (o.on ? " on" : ""), function () { openDay = -1; send({ id: o.id }); });
+            x.dataset.action = o.id;
+            x.appendChild(el("span", "qbc-choice-label", o.label));
+            x.appendChild(el("span", "qbc-choice-desc", o.desc));
+            menu.appendChild(x);
+          });
+          row.appendChild(menu);
+        }
+        d.appendChild(row);
+      });
+      d.appendChild(el("p", "qbc-day-note", "Bars show your energy after each day. You recover 30 more by kickoff: ends the week at " + b.end + "."));
       return d;
     },
     plan: function (b) {

@@ -60,7 +60,64 @@
     return yards + (power >= 8 ? 0.4 : 0);
   }
 
-  var QBDefense = { adjust: adjust, runShare: runShare, sneakTarget: sneakTarget };
+  /* Who covers whom while a pass play is live.
+     The game's own defenders each chase the nearest offensive player, so two of them often
+     shadow one receiver while another runs free, and a crosser walks away from everyone.
+     This hands every receiver one defender, matched by the receiver's depth and the
+     defender's role, then gives the leftover defenders a job: a safety goes over the top of the
+     deepest receiver, a backer sits on the most open one, and a scrambling quarterback draws
+     a spy. Inputs are plain {id, x, y, role} objects. Returns { defenderId: targetId }.
+     c: { scrimX, facing, qb: {id, x, y, startX, startY} | null, scramble, last: previous result }. */
+  function depthTo(p, c) { return (p.x - c.scrimX) * c.facing; }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function cover(defenders, receivers, c) {
+    var out = {}, taken = {}, covered = {};
+    var cover = defenders.filter(function (d) { return d.role === BACKER || d.role === CORNER || d.role === SAFETY; });
+    var rushers = defenders.filter(function (d) { return d.role === LINE; });
+    /* A quarterback on the move draws the two closest rushers and a backer. */
+    var q = c.qb, loose = false;
+    if (q && c.scramble) {
+      var wandered = Math.hypot(q.x - q.startX, q.y - q.startY);
+      loose = wandered > 50 || depthTo(q, c) > 5;
+    }
+    if (loose) {
+      var near = rushers.concat(cover.filter(function (d) { return d.role === BACKER; })).sort(function (a, b) { return dist(a, q) - dist(b, q); });
+      near.slice(0, 3).forEach(function (d) { out[d.id] = q.id; taken[d.id] = true; });
+      if (depthTo(q, c) > 25) { // he is past the line: someone deep comes down too
+        var safe = cover.filter(function (d) { return d.role === SAFETY && !taken[d.id]; }).sort(function (a, b) { return dist(a, q) - dist(b, q); })[0];
+        if (safe) { out[safe.id] = q.id; taken[safe.id] = true; }
+      }
+    }
+    var pool = cover.filter(function (d) { return !taken[d.id]; });
+    var order = receivers.slice().sort(function (a, b) { return depthTo(b, c) - depthTo(a, c); });
+    order.forEach(function (r) {
+      var deep = depthTo(r, c) >= 140, best = null, bestCost = 1e9;
+      pool.forEach(function (d) {
+        if (taken[d.id]) return;
+        var cost = dist(d, r);
+        if (d.role === BACKER && deep) cost += 110;          // backers stay out of deep races
+        if (d.role === SAFETY && !deep) cost += 50;          // safeties help over the top
+        if (d.role === CORNER && depthTo(r, c) < 60 && Math.abs(r.y - c.scrimY) < 70) cost += 40; // inside targets belong to backers
+        if (c.last && c.last[d.id] === r.id) cost -= 45;     // stick with what you had unless it is clearly wrong
+        if (cost < bestCost) { bestCost = cost; best = d; }
+      });
+      if (best) { out[best.id] = r.id; taken[best.id] = true; covered[r.id] = best; }
+    });
+    /* Whoever is left helps: over the top of the deepest, under the loosest. */
+    var spare = pool.filter(function (d) { return !taken[d.id]; });
+    spare.sort(function (a, b) { return (a.role === SAFETY ? 0 : 1) - (b.role === SAFETY ? 0 : 1); });
+    spare.forEach(function (d) {
+      var pick = null, score = -1e9;
+      order.forEach(function (r) {
+        var cb = covered[r.id], gap = cb ? dist(cb, r) : 400, s = d.role === SAFETY ? depthTo(r, c) * 0.6 + gap * 0.4 : gap - dist(d, r) * 0.5;
+        if (s > score) { score = s; pick = r; }
+      });
+      if (pick) out[d.id] = pick.id;
+    });
+    return out;
+  }
+
+  var QBDefense = { adjust: adjust, runShare: runShare, sneakTarget: sneakTarget, cover: cover };
   root.QBDefense = QBDefense;
   if (typeof module !== "undefined" && module.exports) module.exports = QBDefense;
 })(typeof window !== "undefined" ? window : globalThis);

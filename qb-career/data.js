@@ -106,9 +106,9 @@
   var TIERS = {
     d1: { id: "d1", name: "Division I", short: "D1", games: 12, field: 12, bye: 4, poll: "Top 25", shift: 0, need: 0, stock: 0, nil: 1, bowl: 6,
       rounds: ["Playoff First Round", "Playoff Quarterfinal", "Playoff Semifinal", "National Championship"] },
-    d2: { id: "d2", name: "Division II", short: "D2", games: 11, field: 8, bye: 0, poll: "D2 Poll", shift: 7, need: 6, stock: 4, nil: 0.3, bowl: 6,
+    d2: { id: "d2", name: "Division II", short: "D2", games: 11, field: 8, bye: 0, poll: "D2 Poll", shift: 10, need: 6, stock: 11, nil: 0.3, bowl: 6,
       rounds: ["Playoff Quarterfinal", "Playoff Semifinal", "D2 National Championship"] },
-    juco: { id: "juco", name: "Junior College", short: "JUCO", games: 10, field: 4, bye: 0, poll: "JUCO Poll", shift: 11, need: 11, stock: 7, nil: 0.1, bowl: 5,
+    juco: { id: "juco", name: "Junior College", short: "JUCO", games: 10, field: 4, bye: 0, poll: "JUCO Poll", shift: 15, need: 11, stock: 17, nil: 0.1, bowl: 5,
       rounds: ["JUCO Semifinal", "JUCO National Championship"] }
   };
 
@@ -240,6 +240,24 @@
     spotlight: { name: "Spotlight", plan: ["media", "recv", "pass"], focus: "air" }
   };
   var AUTO_STYLES = ["balanced", "grind", "scholar", "spotlight"];
+
+  /* The practice week, day by day. Each day has its own theme and its own short menu. */
+  var DAYS = [
+    { id: "mon", name: "MON", theme: "Film and recovery", opts: ["film", "scout", "study", "mentor", "rest"] },
+    { id: "tue", name: "TUE", theme: "Install day", opts: ["pass", "quick", "deep", "run", "scout", "scoutteam"] },
+    { id: "wed", name: "WED", theme: "Full pads", opts: ["pass", "lift", "run", "recv", "scoutteam"] },
+    { id: "thu", name: "THU", theme: "Situational work", opts: ["film", "quick", "deep", "mind", "recv", "oline"] },
+    { id: "fri", name: "FRI", theme: "Walkthrough", opts: ["rest", "ice", "mind", "media", "oline", "study"] }
+  ];
+  /* What makes this week different from the last. Chosen by the calendar, the same every time you look. */
+  var TWISTS = [
+    { id: "none", name: "A normal week", desc: "" },
+    { id: "none2", name: "A normal week", desc: "" },
+    { id: "rain", name: "Rain all week", desc: "Outdoor throwing sessions give less. Film, weights and visualization give more." },
+    { id: "crowd", name: "Cameras at practice", desc: "Media sessions pay double this week." },
+    { id: "fresh", name: "Fresh legs", desc: "Everybody is healthy. Rest and recovery restore extra energy." },
+    { id: "chemistry", name: "Chemistry week", desc: "Receiver and lineman sessions build twice the chemistry." }
+  ];
 
   /* Weekly events. fx keys: grades, energy, pop, trust, iq, acc, arm, spd, sta, char, money.
      risk: { p: chance, text, fx } */
@@ -614,7 +632,7 @@
 
   var QBData = {
     COLLEGES: COLLEGES, TIERS: TIERS, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
-    ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES, FOCUS: FOCUS, TRAITS: TRAITS, COMBOS: COMBOS, PRESETS: PRESETS, AUTO_STYLES: AUTO_STYLES,
+    ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES, FOCUS: FOCUS, TRAITS: TRAITS, COMBOS: COMBOS, PRESETS: PRESETS, AUTO_STYLES: AUTO_STYLES, DAYS: DAYS, TWISTS: TWISTS,
     EVENTS: EVENTS, DILEMMAS: DILEMMAS, FOLLOWUPS: FOLLOWUPS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
   };
   root.QBData = QBData;
