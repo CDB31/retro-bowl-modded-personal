@@ -73,25 +73,29 @@ The game opens straight into career mode. Pick one of three save slots, then cre
 
 The career opens at the start of your **senior year of high school**. Pick your play style, a **1 to 5 star** rating, and a real high school: 1,475 real schools across all 50 states, 5 per district or region, or leave it random. A school's football reputation (1 to 5) decides how well it wins and how many scouts show up. Everything that happens at those schools is made up.
 
-**How many schools want you depends on your rank.** You start with:
+**Schools find you.** Real recruiting runs from the school to the player, and so does this game. Each month schools send questionnaires, coaches call your high school coach, and offers arrive on their own. Whether they do depends on:
+
+- **Star rating and your season**: your recruit grade (see below) sets how big a program looks at you and how many do.
+- **Location**: most recruiting is local. Schools in your own state notice you first, then your region. Division II schools rarely look across the country, junior colleges recruit nationwide, and only big programs chase a top player from anywhere.
+- **Grades**: Division I needs a 2.3 GPA to offer a scholarship, Division II 2.2. Each school has its own minimum, and strong grades (3.5 and up) attract academic schools. A bad semester can cost you offers.
+- **Their needs**: a school only offers if it is taking a quarterback this class. Others take a quarterback while you wait, and elite programs give you a short window to answer.
+- **Exposure**: a school with a strong football reputation gets more scouts to your games. Posting highlights helps.
 
 | Rating | Offers going into senior year |
 | --- | --- |
-| 5 star | 12 to 18, mostly top Division I programs, with more arriving as the season goes on |
-| 4 star | 6 to 10 |
+| 5 star | 9 to 18, mostly top Division I programs |
+| 4 star | 6 to 11 |
 | 3 star | 2 to 4 |
 | 2 star | 0 or 1 |
-| 1 star | none. Expect Division II or junior college unless you have a huge senior year |
+| 1 star | none. Expect Division II or junior college, or a walk-on spot |
 
-Your board has **no cap**. Any school that could plausibly want you can start scouting you, and you can reach out to any other school yourself with **Find more schools** (free). Schools near your own level chase you hardest, and a school in your home state notices you sooner. A 1 star has to chase schools. A 5 star has them chasing him.
+**What you can do.** Cold outreach almost never works. You can send film to two schools a month, but a reply only means they've heard of you. Better routes: play well, work the June camps, train, study, post highlights and answer the coaches who call.
 
-- **Play your senior season**: 10 regular season games plus a playoff run, September to November. Each game is a **real game** in the game engine (your school against a real district rival, with made-up ratings) or a quick **sim**, your choice. Whatever you don't play, "End month" simulates. Your performance in every game moves your **recruit grade**, so your star rating can go **up or down**: a 5 star who struggles can slide to 4 stars and lose offers, and a 2 star with a monster year can climb. Win a title, post big numbers and you can be named All-District or All-State. Quarterback rank shows nationally and in your state.
-- **Realistic interest**: top programs don't scout a low rated quarterback. Schools only start watching players near their own level, and you can still reach out to a long shot yourself.
-- **Four actions a month** on schools or yourself. Per school: research the program (free), call the coach, send film, attend a camp, an unofficial visit (in-state only, no limit) or one of 5 official visits. Visits can go well or badly.
-- **What you want**: your family cares about two things (playing time, winning, NIL money, academics, staying close to home or scheme fit). Each school gets a **fit score** from that. Better fit means a school keeps chasing you and you start with more coach trust.
-- **Offers and deadlines**: offers need interest, a good enough grade and the school's GPA minimum. Elite programs give you a short window and may pull the offer, and sweeten NIL money when they are fighting for you. Other quarterbacks take spots too.
-- **Work on yourself**: train, study, post highlights (more schools find you), a family meeting, or the June national showcase.
-- **Board filters** for offers, Division I, D2 and JUCO and in-state schools.
+- **Play your senior season**: 10 regular season games plus a playoff run, September to November. Each game is a **real game** in the game engine (your school against a real district rival, with made-up ratings) or a quick **sim**. "End month" simulates whatever you skip. Every game moves your **recruit grade**, so your stars can go **up or down**: a struggling 5 star can slide to 4 and lose offers, and a 2 star with a monster year can climb. Titles and big numbers can earn All-District or All-State. Your quarterback rank shows nationally and in your state.
+- **Three actions a month**, spent on schools or yourself. For a school that is already on your board: research the program (free), return their call, send updated film (a small bump), ask your high school coach to call them (works sometimes), attend their camp (the best way for a small prospect to be seen), an unofficial visit (within your region), or an official visit (**by invitation only**, 5 total). Visits can go well or badly.
+- **What you want**: your family cares about two things (playing time, winning, NIL money, academics, staying close to home or scheme fit). Each school gets a **fit score**, and a better fit means a school keeps chasing you.
+- **Work on yourself**: train, study, post highlights, a family meeting, or the June national showcase.
+- **Board filters** for offers, Division I, D2 and JUCO, and in-state schools. Schools show how they feel about you: on their radar, sending letters, calling, interested or pursuing.
 - **Verbal commitment** locks your spot and starts you with more trust, while other schools cool off. Backing out costs character. **Early signing** in December gets extra XP and trust. Otherwise pick on National Signing Day.
 - **Skip to Signing Day** handles the rest for you.
 

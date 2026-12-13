@@ -425,6 +425,13 @@
   /* Share of the nation's recruits, for state rankings. */
   var BIG = { TX: 0.11, CA: 0.1, FL: 0.085, GA: 0.045, OH: 0.04, PA: 0.035, NY: 0.03, NJ: 0.03, IL: 0.03, MI: 0.028, NC: 0.03, AL: 0.025,
     LA: 0.022, TN: 0.022, VA: 0.022, SC: 0.02, MS: 0.015, IN: 0.022, MO: 0.018, WA: 0.015, AZ: 0.018, MD: 0.018 };
+  /* Nine broad regions. Schools recruit hardest at home, then in their region. */
+  var DIVISIONS = { NE: "ME NH VT MA RI CT", MA: "NY NJ PA DE MD WV VA", SE: "NC SC GA FL", DS: "AL MS TN KY AR LA", MW: "OH MI IN IL WI MN IA MO",
+    PL: "KS NE SD ND", SW: "TX OK NM AZ", MT: "CO UT ID WY MT NV", PC: "CA OR WA AK HI" };
+  var DIV_OF = {};
+  Object.keys(DIVISIONS).forEach(function (d) { DIVISIONS[d].split(" ").forEach(function (st) { DIV_OF[st] = d; }); });
+  /* 0 same state, 1 same region, 2 far away */
+  function dist(a, b) { return a === b ? 0 : DIV_OF[a] && DIV_OF[a] === DIV_OF[b] ? 1 : 2; }
   function weight(st) { return BIG[st] || 0.008; }
 
   function states() { return Object.keys(STATES).sort(function (a, b) { return STATES[a].name < STATES[b].name ? -1 : 1; }); }
@@ -455,7 +462,7 @@
   function stateRank(score, st) { return Math.max(1, Math.round(natRank(score) * weight(st) * 0.9)); }
 
   var api = { STATES: STATES, COLLEGE_ST: COLLEGE_ST, states: states, regions: regions, schools: schools, find: find, random: random,
-    count: count, natRank: natRank, stateRank: stateRank, weight: weight };
+    count: count, dist: dist, natRank: natRank, stateRank: stateRank, weight: weight };
   root.QBHighSchools = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
