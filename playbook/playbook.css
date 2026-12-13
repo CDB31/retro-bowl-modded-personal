@@ -61,3 +61,5 @@
 .pb-choice.scramble.on{background:#1a9a3c;opacity:1}
 #pb-live:not(.show) .pb-choice.scramble{display:none}
 @media (pointer:coarse){.pb-key{display:none}}
+
+.pb-tag { display: block; margin-top: 2px; font-size: 9px; letter-spacing: 0.08em; color: #ffd400; }

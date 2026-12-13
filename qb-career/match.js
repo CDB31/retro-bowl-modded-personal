@@ -71,6 +71,11 @@
     if (uid === active.oppUid) return active.cfg.opp;
     return null;
   }
+  /* How the level being played changes the game (see playbook/levels.js). */
+  function tierOf(cfg) {
+    var c = cfg || (active && active.cfg), L = window.QBLevels;
+    return L.tier(c && c.tier || (c && c.level === "college" ? "college" : "pro"));
+  }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function to10(rating) { return clamp(Math.round((rating - 48) / 5), 1, 10); }
   function hex(c) { return "$" + c.replace("#", ""); }
@@ -100,14 +105,20 @@
     wrap("_Y41", function (original) {
       return function (self, other) {
         if (!active) return original.apply(this, arguments);
-        var pos = Number(self._O01), defs = active.cfg.opp && active.cfg.opp.defs, mine = false;
-        if (!defs || !(pos >= 6 && pos <= 9) || !defs[pos] || !defs[pos].length) return original.apply(this, arguments);
+        var pos = Number(self._O01), defs = active.cfg.opp && active.cfg.opp.defs;
+        if (!(pos >= 6 && pos <= 9)) return original.apply(this, arguments);
+        var level = tierOf().defShift; // defenders are slower and softer in high school, faster in the pros
+        var has = defs && defs[pos] && defs[pos].length;
+        if (!has && !level) return original.apply(this, arguments);
         var m = window._jj(self, other, 71), arr = m._151, idx = window._7v(!m._0z ? 1 : 0, arr), old = arr[idx];
-        var n = active.defSeen[pos] = (active.defSeen[pos] || 0) + 1;
-        var onField = { 6: 4, 7: 4, 8: 2, 9: 1 }[pos]; // defenders of each kind in a play, in the order the game creates them
-        var man = defs[pos][Math.min((n - 1) % onField, defs[pos].length - 1)];
+        var delta = level;
+        if (has) {
+          var n = active.defSeen[pos] = (active.defSeen[pos] || 0) + 1;
+          var onField = { 6: 4, 7: 4, 8: 2, 9: 1 }[pos]; // defenders of each kind in a play, in the order the game creates them
+          delta += defs[pos][Math.min((n - 1) % onField, defs[pos].length - 1)].delta;
+        }
         try {
-          arr[idx] = clamp(Number(old) + man.delta, 1, 15);
+          arr[idx] = clamp(Number(old) + delta, 1, 15);
           return original.apply(this, arguments);
         } finally { arr[idx] = old; }
       };
@@ -136,7 +147,7 @@
     });
     /* s_get_num_audibles: per half, set by Football IQ */
     wrap("_m51", function (original) {
-      return function () { return active ? clamp(Math.ceil(active.cfg.qb.iq / 2), 1, 5) : original.apply(this, arguments); };
+      return function () { return active ? clamp(Math.ceil(active.cfg.qb.iq / 2), 1, tierOf().audibles) : original.apply(this, arguments); };
     });
     /* s_qb_run: once the quarterback takes off, Strength decides how hard he is to bring down */
     wrap("_b11", function (original) {
@@ -289,7 +300,7 @@
     try { backup(); } catch (e) { return "Browser storage is full, so your save couldn't be backed up. The game was not started."; }
     installHooks();
     var college = cfg.level === "college";
-    window._jaxPace = college ? 1 : 1.035; // the pros are a touch faster, on both sides of the ball
+    window._jaxPace = tierOf(cfg).pace; // high schoolers are slower, the pros a touch faster, on both sides of the ball
     var myUid = college ? 0 : cfg.my.uid, oppUid = college ? 1 : cfg.opp.uid;
     active = { cfg: cfg, ended: false, myUid: myUid, oppUid: oppUid, homeUid: cfg.home ? myUid : oppUid,
       onResult: callbacks.onResult, onAbort: callbacks.onAbort, qbMap: null, defSeen: {} };
@@ -322,5 +333,6 @@
   }
 
   window.QBMatch = { launch: launch, leave: leave, problem: problem, inMatch: inMatch, running: function () { return !!active && !active.ended; },
-    qb: function () { return active && !active.ended ? active.cfg.qb : null; } }; // the playbook reads his style
+    qb: function () { return active && !active.ended ? active.cfg.qb : null; }, // the playbook reads his style
+    context: function () { return active && !active.ended && active.cfg.tier ? { tier: active.cfg.tier, scheme: active.cfg.scheme, coach: active.cfg.coach, fit: active.cfg.fit } : null; } };
 })();

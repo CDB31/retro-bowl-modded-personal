@@ -15,7 +15,9 @@
    type "handoff": the running back gets the ball at the snap.
    type "qbrun": the quarterback tucks it and goes, starting along `qb.pts`.
    type "option": the quarterback runs and chooses to give or pitch while the play is live.
-   styles: which quarterback styles have the play (leave it out for everyone). */
+   styles: which quarterback styles have the play (leave it out for everyone).
+   tiers: the levels that run it (hs, college, pro); schemes: the schemes that run it. Leave either out for all.
+   reach: "short" or "deep", which an aggressive or conservative coach leans toward. */
 (function (root) {
   "use strict";
 
@@ -65,79 +67,90 @@
   };
 
   var PASS = [
-    { id: "slants", name: "Quick Slants", formation: "spread", tip: "Fast throws inside", routes: { x: "slant", y: "flat", h: "slant", z: "slant", rb: "check" } },
-    { id: "verts", name: "Four Verts", formation: "spread", tip: "Attack deep", routes: { x: "go", y: "seam", h: "seam", z: "fade", rb: "check" } },
-    { id: "mesh", name: "Mesh", formation: "spread", tip: "Crossers beat man", routes: { x: "corner", y: "drag", h: "deepDrag", z: "post", rb: "swing" } },
-    { id: "smash", name: "Smash", formation: "trips", tip: "High-low the corners", routes: { x: "corner", y: "corner", h: "flat", z: "hitch", rb: "block" } },
-    { id: "flood", name: "Flood", formation: "trips", tip: "Three levels, one side", routes: { x: "post", y: "flat", h: "out", z: "fade", rb: "block" } },
-    { id: "bunch", name: "Bunch Cross", formation: "bunch", tip: "Free a man in traffic", routes: { x: "dig", h: "drag", y: "corner", z: "flat", rb: "wheel" } },
-    { id: "stick", name: "Empty Wheel", formation: "empty", tip: "Five out, no help", routes: { x: "hitch", y: "whip", h: "dig", rb: "wheel", z: "curl" } },
-    { id: "shot", name: "Deep Shot", formation: "iform", tip: "Max protect, go long", routes: { x: "post", y: "block", h: "deepDrag", z: "sluggo", rb: "block" } },
-    { id: "sail", name: "Pistol Sail", formation: "pistol", tip: "Double move outside", routes: { x: "outUp", y: "dig", h: "corner", z: "curl", rb: "leak" } },
-    { id: "levels", name: "Levels", formation: "spread", tip: "Pick the open depth", styles: ["pocket", "general"], routes: { x: "dig", y: "drag", h: "deepDrag", z: "curl", rb: "check" } },
-    { id: "spacing", name: "Spacing", formation: "twins", tip: "Five quick, easy throws", routes: { x: "hitch", y: "stick", h: "flat", z: "curl", rb: "check" } },
-    { id: "dagger", name: "Dagger", formation: "trips", tip: "A seam clears the dig", routes: { x: "dig", y: "seam", h: "curl", z: "go", rb: "block" } },
-    { id: "ycross", name: "Y Cross", formation: "spread", tip: "Deep crosser over the top", routes: { x: "curl", y: "flat", h: "deepDrag", z: "post", rb: "check" } },
-    { id: "texas", name: "Texas", formation: "twins", tip: "Back works the middle", routes: { x: "post", y: "dig", h: "out", z: "go", rb: "texas" } },
-    { id: "boot", name: "Play Action Boot", formation: "iform", tip: "Fake the run, then throw", routes: { x: "post", y: "leak", h: "flat", z: "comeback", rb: "block" } },
-    { id: "stutter", name: "Stutter Go", formation: "quads", tip: "Freeze the corner, run past", routes: { x: "stutter", y: "angle", h: "seam", z: "outUp", rb: "chip" } },
-    { id: "jerk", name: "Jerk Route", formation: "spread", tip: "Sit down late in the zone", routes: { x: "jerk", y: "crossFlat", h: "slant", z: "comeback", rb: "swing" } },
-    { id: "bomb", name: "Bomb", formation: "trips", tip: "For the big arm", styles: ["gun"], routes: { x: "go", y: "post", h: "seam", z: "go", rb: "block" } }
+    { id: "slants", tiers: ["hs", "college", "pro"], reach: "short", name: "Quick Slants", formation: "spread", tip: "Fast throws inside", routes: { x: "slant", y: "flat", h: "slant", z: "slant", rb: "check" } },
+    { id: "verts", tiers: ["hs", "college", "pro"], schemes: ["Air Raid", "Spread", "Vertical", "Pro Style"], reach: "deep", name: "Four Verts", formation: "spread", tip: "Attack deep", routes: { x: "go", y: "seam", h: "seam", z: "fade", rb: "check" } },
+    { id: "mesh", tiers: ["college", "pro"], schemes: ["Air Raid", "Spread", "West Coast", "Pro Style"], name: "Mesh", formation: "spread", tip: "Crossers beat man", routes: { x: "corner", y: "drag", h: "deepDrag", z: "post", rb: "swing" } },
+    { id: "smash", tiers: ["hs", "college", "pro"], name: "Smash", formation: "trips", tip: "High-low the corners", routes: { x: "corner", y: "corner", h: "flat", z: "hitch", rb: "block" } },
+    { id: "flood", tiers: ["hs", "college", "pro"], name: "Flood", formation: "trips", tip: "Three levels, one side", routes: { x: "post", y: "flat", h: "out", z: "fade", rb: "block" } },
+    { id: "bunch", tiers: ["college", "pro"], schemes: ["Spread", "Pro Style", "West Coast", "Air Raid"], name: "Bunch Cross", formation: "bunch", tip: "Free a man in traffic", routes: { x: "dig", h: "drag", y: "corner", z: "flat", rb: "wheel" } },
+    { id: "stick", tiers: ["college", "pro"], schemes: ["Air Raid", "Spread"], reach: "short", name: "Empty Wheel", formation: "empty", tip: "Five out, no help", routes: { x: "hitch", y: "whip", h: "dig", rb: "wheel", z: "curl" } },
+    { id: "shot", tiers: ["college", "pro"], schemes: ["Pro Style", "Vertical", "Power Run"], reach: "deep", name: "Deep Shot", formation: "iform", tip: "Max protect, go long", routes: { x: "post", y: "block", h: "deepDrag", z: "sluggo", rb: "block" } },
+    { id: "sail", tiers: ["college", "pro"], schemes: ["Pro Style", "Vertical", "West Coast"], reach: "deep", name: "Pistol Sail", formation: "pistol", tip: "Double move outside", routes: { x: "outUp", y: "dig", h: "corner", z: "curl", rb: "leak" } },
+    { id: "levels", tiers: ["college", "pro"], schemes: ["Pro Style", "West Coast", "Air Raid"], name: "Levels", formation: "spread", tip: "Pick the open depth", styles: ["pocket", "general"], routes: { x: "dig", y: "drag", h: "deepDrag", z: "curl", rb: "check" } },
+    { id: "spacing", tiers: ["hs", "college", "pro"], reach: "short", name: "Spacing", formation: "twins", tip: "Five quick, easy throws", routes: { x: "hitch", y: "stick", h: "flat", z: "curl", rb: "check" } },
+    { id: "dagger", tiers: ["college", "pro"], schemes: ["Pro Style", "Vertical", "Air Raid", "West Coast"], reach: "deep", name: "Dagger", formation: "trips", tip: "A seam clears the dig", routes: { x: "dig", y: "seam", h: "curl", z: "go", rb: "block" } },
+    { id: "ycross", tiers: ["college", "pro"], schemes: ["Pro Style", "Vertical", "Air Raid", "West Coast"], name: "Y Cross", formation: "spread", tip: "Deep crosser over the top", routes: { x: "curl", y: "flat", h: "deepDrag", z: "post", rb: "check" } },
+    { id: "texas", tiers: ["college", "pro"], schemes: ["Pro Style", "West Coast", "Power Run"], name: "Texas", formation: "twins", tip: "Back works the middle", routes: { x: "post", y: "dig", h: "out", z: "go", rb: "texas" } },
+    { id: "boot", tiers: ["hs", "college", "pro"], schemes: ["Pro Style", "Option", "Power Run", "West Coast"], name: "Play Action Boot", formation: "iform", tip: "Fake the run, then throw", routes: { x: "post", y: "leak", h: "flat", z: "comeback", rb: "block" } },
+    { id: "stutter", tiers: ["college", "pro"], schemes: ["Air Raid", "Vertical", "Spread"], reach: "deep", name: "Stutter Go", formation: "quads", tip: "Freeze the corner, run past", routes: { x: "stutter", y: "angle", h: "seam", z: "outUp", rb: "chip" } },
+    { id: "jerk", tiers: ["pro"], schemes: ["West Coast", "Pro Style"], name: "Jerk Route", formation: "spread", tip: "Sit down late in the zone", routes: { x: "jerk", y: "crossFlat", h: "slant", z: "comeback", rb: "swing" } },
+    { id: "bomb", tiers: ["college", "pro"], schemes: ["Air Raid", "Vertical"], reach: "deep", name: "Bomb", formation: "trips", tip: "For the big arm", styles: ["gun"], routes: { x: "go", y: "post", h: "seam", z: "go", rb: "block" } }
   ];
+
+  /* Short plays for the level where the passing game is simple. */
+  PASS.push(
+    { id: "bubble", name: "Bubble Screen", formation: "trips", tip: "Quick throw outside, let him run", tiers: ["hs", "college"], schemes: ["Spread", "Air Raid", "Option"], reach: "short", routes: { x: "block", y: "swing", h: "flat", z: "hitch", rb: "block" } },
+    { id: "hbscreen", name: "RB Screen", formation: "spread", tip: "Let them rush, then dump it", tiers: ["hs", "college", "pro"], schemes: ["West Coast", "Pro Style", "Spread"], reach: "short", routes: { x: "go", y: "block", h: "block", z: "go", rb: "swing" } },
+    { id: "curlflat", name: "Curl Flat", formation: "twins", tip: "Two easy reads", tiers: ["hs", "college", "pro"], reach: "short", routes: { x: "curl", y: "flat", h: "stick", z: "hitch", rb: "check" } },
+    { id: "quickout", name: "Quick Outs", formation: "spread", tip: "Throw before they react", tiers: ["hs", "college"], reach: "short", routes: { x: "out", y: "stick", h: "out", z: "out", rb: "check" } },
+    { id: "dposts", name: "Double Posts", formation: "trips", tip: "Two deep, one safety", tiers: ["college", "pro"], schemes: ["Vertical", "Pro Style", "Air Raid"], reach: "deep", routes: { x: "post", y: "corner", h: "post", z: "go", rb: "block" } },
+    { id: "wcslant", name: "West Coast Slants", formation: "twins", tip: "Timing: slant, flat, check", tiers: ["college", "pro"], schemes: ["West Coast", "Pro Style"], reach: "short", routes: { x: "slant", y: "flat", h: "drag", z: "slant", rb: "check" } },
+    { id: "hbwheel", name: "Fullback Flat", formation: "iform", tip: "Hit the back out of the backfield", tiers: ["hs", "college", "pro"], schemes: ["Power Run", "Pro Style", "West Coast"], reach: "short", routes: { x: "go", y: "block", h: "flat", z: "post", rb: "swing" } }
+  );
 
   var RUN = [
     /* handoffs */
-    { id: "dive", name: "HB Dive", type: "handoff", formation: "iform", tip: "Straight up the gut",
+    { id: "dive", tiers: ["hs", "college", "pro"], name: "HB Dive", type: "handoff", formation: "iform", tip: "Straight up the gut",
       routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [130, 6], [250, 6]] } },
-    { id: "offtackle", name: "Off Tackle", type: "handoff", formation: "heavy", tip: "Behind the tight ends",
+    { id: "offtackle", tiers: ["hs", "college", "pro"], name: "Off Tackle", type: "handoff", formation: "heavy", tip: "Behind the tight ends",
       routes: { x: "block", y: "block", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [70, 30], [150, 60], [260, 66]] } },
-    { id: "zone", name: "Outside Zone", type: "handoff", formation: "pistol", tip: "Pick a lane outside",
+    { id: "zone", tiers: ["hs", "college", "pro"], schemes: ["Spread", "Pro Style", "West Coast", "Option"], name: "Outside Zone", type: "handoff", formation: "pistol", tip: "Pick a lane outside",
       routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [60, 55], [115, 105], [240, 120]] } },
-    { id: "toss", name: "HB Toss", type: "handoff", formation: "trips", tip: "Get to the edge",
+    { id: "toss", tiers: ["hs", "college"], schemes: ["Spread", "Option", "Power Run"], name: "HB Toss", type: "handoff", formation: "trips", tip: "Get to the edge",
       routes: { x: "go", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [16, 70], [65, 125], [230, 140]] } },
-    { id: "hbcounter", name: "HB Counter", type: "handoff", formation: "pistol", tip: "Cut back short side", runSide: -1,
+    { id: "hbcounter", tiers: ["college", "pro"], schemes: ["Pro Style", "Power Run", "Option", "West Coast"], name: "HB Counter", type: "handoff", formation: "pistol", tip: "Cut back short side", runSide: -1,
       routes: { x: "block", y: "lead", h: "block", z: "go", rb: "run" }, paths: { rb: [[0, 0], [50, 20], [110, -40], [240, -70]] } },
-    { id: "hbdraw", name: "HB Draw", type: "handoff", formation: "spread", tip: "Run at a spread out defense",
+    { id: "hbdraw", tiers: ["college", "pro"], schemes: ["Spread", "Air Raid", "West Coast", "Pro Style"], name: "HB Draw", type: "handoff", formation: "spread", tip: "Run at a spread out defense",
       routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "run" }, paths: { rb: [[0, 0], [40, 0], [80, -26], [240, -34]] } },
-    { id: "hbpower", name: "Power O", type: "handoff", formation: "wing", tip: "Pull a guard and follow",
+    { id: "hbpower", tiers: ["hs", "college", "pro"], schemes: ["Power Run", "Pro Style", "Option"], name: "Power O", type: "handoff", formation: "wing", tip: "Pull a guard and follow",
       routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [50, 28], [120, 50], [250, 54]] } },
-    { id: "stretch", name: "HB Stretch", type: "handoff", formation: "twins", tip: "Press the edge, then cut",
+    { id: "stretch", tiers: ["college", "pro"], schemes: ["West Coast", "Pro Style", "Spread", "Vertical"], name: "HB Stretch", type: "handoff", formation: "twins", tip: "Press the edge, then cut",
       routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [24, 90], [80, 130], [250, 120]] } },
-    { id: "hbiso", name: "HB Iso", type: "handoff", formation: "heavy", tip: "Fullback leads the way",
+    { id: "hbiso", tiers: ["hs", "college", "pro"], schemes: ["Power Run", "Pro Style", "Option"], name: "HB Iso", type: "handoff", formation: "heavy", tip: "Fullback leads the way",
       routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [90, -6], [210, -10]] } },
-    { id: "trap", name: "HB Trap", type: "handoff", formation: "pistol", tip: "Let them come, then hit the gap",
+    { id: "trap", tiers: ["hs", "college"], schemes: ["Power Run", "Option", "Pro Style"], name: "HB Trap", type: "handoff", formation: "pistol", tip: "Let them come, then hit the gap",
       routes: { x: "go", y: "block", h: "block", z: "go", rb: "run" }, paths: { rb: [[0, 0], [60, 4], [150, -24], [250, -30]] } },
     /* quarterback runs */
-    { id: "sneak", name: "QB Sneak", type: "qbrun", formation: "heavy", tip: "A yard or two", qb: { pts: null },
+    { id: "sneak", tiers: ["hs", "college", "pro"], name: "QB Sneak", type: "qbrun", formation: "heavy", tip: "A yard or two", qb: { pts: null },
       routes: { x: "block", y: "block", h: "block", z: "block", rb: "block" } },
-    { id: "draw", name: "QB Draw", type: "qbrun", formation: "spread", tip: "Drop back, then go", styles: ["dual", "general"], qb: { pts: [[0, 0], [-52, 0]] },
+    { id: "draw", tiers: ["college", "pro"], name: "QB Draw", type: "qbrun", formation: "spread", tip: "Drop back, then go", styles: ["dual", "general"], qb: { pts: [[0, 0], [-52, 0]] },
       routes: { x: "go", y: "corner", h: "corner", z: "go", rb: "block" } },
-    { id: "power", name: "QB Power", type: "qbrun", formation: "iform", tip: "Follow the lead blockers", styles: ["dual"], qb: { pts: [[0, 0], [8, 48]] },
+    { id: "power", tiers: ["hs", "college"], name: "QB Power", type: "qbrun", formation: "iform", tip: "Follow the lead blockers", styles: ["dual"], qb: { pts: [[0, 0], [8, 48]] },
       routes: { x: "go", y: "lead", h: "block", z: "block", rb: "lead" } },
-    { id: "sweep", name: "QB Sweep", type: "qbrun", formation: "trips", tip: "Race to the wide side", styles: ["dual"], qb: { pts: [[0, 0], [-14, 62], [-6, 118]] },
+    { id: "sweep", tiers: ["hs", "college"], name: "QB Sweep", type: "qbrun", formation: "trips", tip: "Race to the wide side", styles: ["dual"], qb: { pts: [[0, 0], [-14, 62], [-6, 118]] },
       routes: { x: "go", y: "block", h: "block", z: "block", rb: "lead" } },
-    { id: "bootleg", name: "QB Bootleg", type: "qbrun", formation: "iform", tip: "Fake the handoff, run the other way", styles: ["dual", "general"], runSide: -1, qb: { pts: [[0, 0], [-10, -40], [10, -90]] },
+    { id: "bootleg", tiers: ["hs", "college", "pro"], name: "QB Bootleg", type: "qbrun", formation: "iform", tip: "Fake the handoff, run the other way", styles: ["dual", "general"], runSide: -1, qb: { pts: [[0, 0], [-10, -40], [10, -90]] },
       routes: { x: "go", y: "corner", h: "flat", z: "post", rb: "block" } },
-    { id: "qbiso", name: "QB Iso", type: "qbrun", formation: "wing", tip: "Power up the middle", styles: ["dual"], qb: { pts: [[0, 0], [6, 14]] },
+    { id: "qbiso", tiers: ["hs", "college"], name: "QB Iso", type: "qbrun", formation: "wing", tip: "Power up the middle", styles: ["dual"], qb: { pts: [[0, 0], [6, 14]] },
       routes: { x: "block", y: "lead", h: "block", z: "block", rb: "lead" } },
-    { id: "counter", name: "QB Counter", type: "qbrun", formation: "pistol", tip: "Hit the short side", styles: ["dual"], runSide: -1, qb: { pts: [[0, 0], [-16, 20], [-2, -66]] },
+    { id: "counter", tiers: ["hs", "college"], name: "QB Counter", type: "qbrun", formation: "pistol", tip: "Hit the short side", styles: ["dual"], runSide: -1, qb: { pts: [[0, 0], [-16, 20], [-2, -66]] },
       routes: { x: "block", y: "lead", h: "block", z: "go", rb: "lead" } }
   ];
 
   var OPTION = [
-    { id: "zoneread", name: "Zone Read", type: "option", formation: "spread", tip: "Give it or keep it", styles: ["dual", "general"],
+    { id: "zoneread", tiers: ["hs", "college", "pro"], schemes: ["Spread", "Option", "Air Raid"], name: "Zone Read", type: "option", formation: "spread", tip: "Give it or keep it", styles: ["dual", "general"],
       option: { give: "rb", window: 1500 }, qb: { pts: [[0, 0], [-6, 32], [24, 80], [190, 96]] },
       routes: { x: "block", y: "block", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [70, -40], [220, -55]] } },
-    { id: "speed", name: "Speed Option", type: "option", formation: "pistol", tip: "Keep it or pitch it", styles: ["dual"],
+    { id: "speed", tiers: ["hs", "college"], schemes: ["Option"], name: "Speed Option", type: "option", formation: "pistol", tip: "Keep it or pitch it", styles: ["dual"],
       option: { pitch: "rb" }, qb: { pts: [[0, 0], [12, 62], [50, 110], [220, 128]] },
       routes: { x: "block", y: "block", h: "lead", z: "block", rb: "run" }, paths: { rb: [[0, 0], [4, 90], [60, 170], [250, 190]] } },
-    { id: "midline", name: "Midline", type: "option", formation: "flex", tip: "Read the middle, give or keep", styles: ["dual", "general"],
+    { id: "midline", tiers: ["hs", "college"], schemes: ["Option", "Spread", "Power Run"], name: "Midline", type: "option", formation: "flex", tip: "Read the middle, give or keep", styles: ["dual", "general"],
       option: { give: "rb", window: 1000 }, qb: { pts: [[0, 0], [-4, 22], [28, 60], [190, 78]] },
       routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [60, 2], [220, 4]] } },
-    { id: "load", name: "Load Option", type: "option", formation: "wing", tip: "Pitch it to the edge", styles: ["dual"],
+    { id: "load", tiers: ["hs"], schemes: ["Option", "Power Run"], name: "Load Option", type: "option", formation: "wing", tip: "Pitch it to the edge", styles: ["dual"],
       option: { pitch: "rb" }, qb: { pts: [[0, 0], [10, 58], [46, 104], [210, 118]] },
       routes: { x: "block", y: "lead", h: "block", z: "block", rb: "run" }, paths: { rb: [[0, 0], [6, 82], [56, 160], [240, 178]] } },
-    { id: "triple", name: "Triple Option", type: "option", formation: "iform", tip: "Give, keep or pitch", styles: ["dual"],
+    { id: "triple", tiers: ["hs", "college"], schemes: ["Option"], name: "Triple Option", type: "option", formation: "iform", tip: "Give, keep or pitch", styles: ["dual"],
       option: { give: "y", pitch: "rb", window: 1300 }, qb: { pts: [[0, 0], [-4, 40], [34, 92], [220, 112]] },
       routes: { x: "block", y: "run", h: "block", z: "block", rb: "run" }, paths: { y: [[0, 0], [110, 8], [240, 10]], rb: [[0, 0], [0, 70], [40, 145], [240, 172]] } }
   ];
@@ -158,8 +171,29 @@
   }
   function forStyle(list, style) { return list.filter(function (p) { return !p.styles || p.styles.indexOf(style) >= 0; }); }
 
+
+  /* The book a coach actually hands you: your style, the level, the scheme and the coach's temperament.
+     ctx is { tier, scheme, coach } or null for a plain game (every play). Plays the scheme is built on
+     come first and are marked as staples; an aggressive coach puts the deep shots up front, a
+     conservative one the short throws. */
+  function book(list, style, ctx) {
+    var plays = forStyle(list, style);
+    if (!ctx) return plays.map(function (p) { return { play: p, staple: false }; });
+    var out = plays.filter(function (p) {
+      if (p.tiers && ctx.tier && p.tiers.indexOf(ctx.tier) < 0) return false;
+      if (p.schemes && ctx.scheme && p.schemes.indexOf(ctx.scheme) < 0) return false;
+      return true;
+    }).map(function (p) {
+      var staple = !!(p.schemes && ctx.scheme && p.schemes.indexOf(ctx.scheme) >= 0);
+      var lean = ctx.coach === "aggressive" ? "deep" : ctx.coach === "conservative" ? "short" : null;
+      return { play: p, staple: staple, lean: !!(lean && p.reach === lean) };
+    });
+    function rank(x) { return (x.staple ? 0 : 2) + (x.lean ? 0 : 1); }
+    return out.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return rank(a) - rank(b) || a.i - b.i; });
+  }
+
   var QBPlays = { ROUTES: ROUTES, FORMATIONS: FORMATIONS, PASS: PASS, RUN: RUN, OPTION: OPTION, BLOCKS: BLOCKS,
-    STYLES: STYLES, styleOf: styleOf, forStyle: forStyle };
+    STYLES: STYLES, styleOf: styleOf, forStyle: forStyle, book: book };
   root.QBPlays = QBPlays;
   if (typeof module !== "undefined" && module.exports) module.exports = QBPlays;
 })(typeof window !== "undefined" ? window : globalThis);

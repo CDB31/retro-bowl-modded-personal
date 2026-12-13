@@ -6,6 +6,7 @@
   var L = root.QBLeague || (typeof require === "function" ? require("./league.js") : null);
   var Market = root.QBRecruit || (typeof require === "function" ? require("./recruit.js") : null);
   var HS = root.QBHighSchools || (typeof require === "function" ? require("./hs.js") : null);
+  var Lv = root.QBLevels || (typeof require === "function" ? require("../playbook/levels.js") : null);
   var Life = root.QBLife || (typeof require === "function" ? require("./life.js") : null);
 
   var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
@@ -1718,6 +1719,9 @@
       postseason: !!(g && s.post),
       home: g ? g.home : true
     };
+    var tierName = isCollege(s) ? "college" : "pro", teamName = myTeamName(s);
+    var lvl = Lv.context(tierName, teamName, s.arch, isCollege(s) ? s.school.scheme : null);
+    cfg.tier = tierName; cfg.scheme = lvl.scheme; cfg.coach = lvl.coach; cfg.fit = lvl.fit;
     function side(name, off, def, rec) {
       var c = college(name);
       return { name: name, tla: c ? c.tla : "SCT", c1: c ? c.c1 : "#555555", c2: c ? c.c2 : "#ffffff", off: off, def: def, record: rec };
@@ -1762,6 +1766,8 @@
       my: hsSide(s.hs ? s.hs.name : "Your High School", team.off, team.def, [se.w, se.l]),
       opp: hsSide(g.opp, g.off, g.def, [0, 0])
     };
+    var lvl = Lv.context("hs", s.hs ? s.hs.name : "Your High School", s.arch);
+    cfg.tier = "hs"; cfg.scheme = lvl.scheme; cfg.coach = lvl.coach; cfg.fit = lvl.fit;
     return { type: "match", cfg: cfg };
   }
 

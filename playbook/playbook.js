@@ -273,6 +273,15 @@
     return { style: P.styleOf(null, speed || 5, arm || 5), power: 5 };
   }
 
+  /* The level, scheme and coach of a career game (null in a plain game). */
+  function levelContext() {
+    var c = window.QBMatch && window.QBMatch.context && window.QBMatch.context();
+    if (!c) return null;
+    var T = window.QBLevels, tier = T.tier(c.tier), co = T.COACH[c.coach] || T.COACH.balanced;
+    return { tier: c.tier, scheme: c.scheme, coach: c.coach, fit: c.fit,
+      label: tier.short + " · " + c.scheme + " · " + co.name + " coach" };
+  }
+
   /* ---------- coverage ---------- */
   function coverActive(b) { var s = Number(b._kp); return (s === LIVE_FIRST || s === LIVE_LAST) && !live; }
   function onOffenseSide() { var q = onOffense(1); return q ? q._lT : -999; }
@@ -593,9 +602,10 @@
   var LISTS = { pass: "PASS", run: "RUN", option: "OPTION" };
   var info, kickRow, choices, giveButton, giveWord, keepButton;
   function renderCards() {
-    var m = match(), qb = quarterback(), plays = P.forStyle(P[LISTS[tab]], qb.style);
+    var m = match(), qb = quarterback(), ctx = levelContext(), plays = P.book(P[LISTS[tab]], qb.style, ctx);
     grid.textContent = "";
-    plays.forEach(function (play) {
+    plays.forEach(function (entry) {
+      var play = entry.play;
       var card = button("pb-card" + (current && current.id === play.id ? " on" : ""), "", function () {
         if (call(play)) showPanel(false); else renderCards();
       });
@@ -603,11 +613,12 @@
       card.appendChild(diagram(play));
       card.appendChild(el("span", "pb-name", play.name));
       card.appendChild(el("span", "pb-tip", P.FORMATIONS[play.formation].name + " · " + play.tip));
+      if (entry.staple || entry.lean) card.appendChild(el("span", "pb-tag", entry.staple ? "SCHEME STAPLE" : "COACH'S FAVORITE"));
       grid.appendChild(card);
     });
-    if (!plays.length) grid.appendChild(el("p", "pb-none", "A " + P.STYLES[qb.style].toLowerCase() + " doesn't run the option."));
+    if (!plays.length) grid.appendChild(el("p", "pb-none", ctx ? "Your " + (ctx.scheme || "") + " coaches don't call these here." : "A " + P.STYLES[qb.style].toLowerCase() + " doesn't run the option."));
     var audibles = m ? Math.max(0, Number(m._l51) || 0) : 0;
-    info.textContent = P.STYLES[qb.style] + " · Audibles: " + audibles +
+    info.textContent = P.STYLES[qb.style] + (ctx ? " · " + ctx.label : "") + " · Audibles: " + audibles +
       (notice ? " · " + notice : called ? " · Changing the play costs 1" : "");
     kickRow.textContent = "";
     if (m && canKick(m)) {
@@ -624,7 +635,7 @@
     var m = match(), b = ball(), c = controller();
     if (!m || !b || !preSnap(m, b)) return null;
     var under = onOffense(1) || holderOf(b), map = under && under._7j;
-    var result = S.apply(m, c, map, quarterback().style === "dual", target);
+    var result = S.apply(m, c, map, quarterback().style === "dual", target, levelContext());
     current = null; called = false; live = null;
     return result;
   }

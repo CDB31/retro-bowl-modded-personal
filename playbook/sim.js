@@ -33,14 +33,24 @@
     return TARGETS.filter(function (t) { var at = stopAt(t.id, g.length); return at === null ? now < 4 * g.length : now < at; });
   }
 
+  /* Level, scheme and coach shape every drive. A game with none plays like college. */
+  function params(g, mine) {
+    var L = root.QBLevels || (typeof require === "function" ? require("./levels.js") : null);
+    var legacy = { passShare: (g.qb && g.qb.dual) ? 0.52 : 0.64, runShare: (g.qb && g.qb.dual) ? 0.2 : 0.035, ypc: [10, 15], cmp: 0, lost: 1, td: 1, fg: 1, fit: 0 };
+    if (!L || !g.ctx) return legacy;
+    /* the other team has the level's tempo but not your scheme or coach */
+    var p = L.simParams(mine ? g.ctx : { tier: g.ctx.tier, scheme: "Pro Style", coach: "balanced", fit: 0 }, !!(g.qb && g.qb.dual));
+    return p;
+  }
+
   /* How one possession ends. team is 0 or 1; field is its line of scrimmage. */
   function drive(g, team, field, random, share) {
     var edge = g.offense[team] - g.defense[1 - team];
-    var mine = team === g.human, qb = g.qb || {};
-    var help = mine ? ((qb.skill || 6) - 6) * 0.012 + ((qb.arm || 6) - 6) * 0.006 : 0;
-    var td = clamp(0.25 + edge * 0.022 + help + (field - KICKOFF_SPOT) * 0.0035, 0.05, 0.7) * share;
-    var fg = clamp(0.17 + (field - KICKOFF_SPOT) * 0.0015, 0.05, 0.3) * (0.4 + 0.6 * share);
-    var lost = clamp(0.11 - edge * 0.006 - help, 0.03, 0.22) * share;
+    var mine = team === g.human, qb = g.qb || {}, lv = params(g, mine);
+    var help = mine ? ((qb.skill || 6) - 6) * 0.012 + ((qb.arm || 6) - 6) * 0.006 + lv.fit * 0.012 : 0;
+    var td = clamp(0.25 + edge * 0.022 + help + (field - KICKOFF_SPOT) * 0.0035, 0.05, 0.7) * lv.td * share;
+    var fg = clamp(0.17 + (field - KICKOFF_SPOT) * 0.0015, 0.05, 0.3) * lv.fg * (0.4 + 0.6 * share);
+    var lost = clamp(0.11 - edge * 0.006 - help, 0.03, 0.22) * lv.lost * share;
     var x = random(), end = x < td ? "td" : x < td + fg ? "fg" : x < td + fg + lost ? "lost" : "punt";
     var toGo = 50 - field, gain;
     if (end === "td") gain = toGo;
@@ -51,14 +61,14 @@
   }
 
   /* Your quarterback's share of one of your drives. */
-  function quarterbackLine(d, qb, random) {
+  function quarterbackLine(d, qb, random, ctx) {
     var q = { att: 0, cmp: 0, yds: 0, td: 0, int: 0, ratt: 0, ryds: 0, rtd: 0 };
-    var skill = qb.skill || 6, runner = !!qb.dual;
-    var passShare = runner ? 0.52 : 0.64, runShare = runner ? 0.2 : 0.035;
+    var skill = qb.skill || 6, runner = !!qb.dual, lv = params({ ctx: ctx, qb: qb }, true);
+    var passShare = lv.passShare, runShare = lv.runShare;
     q.yds = Math.min(d.gain, Math.round(d.gain * passShare * (0.75 + random() * 0.5)));
     if (q.yds > 0) {
-      q.cmp = Math.max(1, Math.round(q.yds / (10 + random() * 5)));
-      q.att = q.cmp + Math.floor(q.cmp * (1 / clamp(0.58 + skill * 0.017, 0.5, 0.82) - 1) + random());
+      q.cmp = Math.max(1, Math.round(q.yds / (lv.ypc[0] + random() * (lv.ypc[1] - lv.ypc[0]))));
+      q.att = q.cmp + Math.floor(q.cmp * (1 / clamp(0.58 + lv.cmp + skill * 0.017, 0.4, 0.85) - 1) + random());
     } else if (random() < 0.5) q.att = 1 + Math.floor(random() * 2);
     if (runner ? random() < 0.8 : random() < 0.2) {
       q.ratt = 1 + (runner ? Math.floor(random() * 3) : 0);
@@ -95,7 +105,7 @@
       d.time = now;
       drives.push(d);
       if (team === g.human) {
-        var q = quarterbackLine(d, g.qb || {}, random);
+        var q = quarterbackLine(d, g.qb || {}, random, g.ctx);
         Object.keys(total).forEach(function (k) { total[k] += q[k]; });
       }
       last = d;
@@ -140,7 +150,7 @@
   var STATS = { att: "stat_attempts", cmp: "stat_complete", yds: "stat_yards", td: "stat_touchdowns", int: "stat_int",
     ratt: "stat_rush_attempts", ryds: "stat_rush_yards", rtd: "stat_rush_touchdowns" };
 
-  function read(m, c, qbMap, dual) {
+  function read(m, c, qbMap, dual, ctx) {
     var length = (2 + Number(c._Ws)) * 60; // quarter length option
     function value(key) { return Number(root._Ai(qbMap, key)) || 0; }
     return {
@@ -148,12 +158,13 @@
       field: Number(m._6F), human: Number(m._0z) ? 1 : 0, opening: Number(m.__y) ? 1 : 0, // kickoff team
       score: [Number(m._Sb1[0]), Number(m._Sb1[1])],
       offense: [Number(m.__41[0]), Number(m.__41[1])], defense: [Number(m._151[0]), Number(m._151[1])],
+      ctx: ctx || null,
       qb: qbMap === undefined || qbMap === null ? { dual: dual } : { skill: value("skill"), arm: value("strength"), dual: dual }
     };
   }
 
-  function apply(m, c, qbMap, dual, target) {
-    var g = read(m, c, qbMap, dual);
+  function apply(m, c, qbMap, dual, target, ctx) {
+    var g = read(m, c, qbMap, dual, ctx);
     var p = plan(g, target, Math.random);
     p.lines = summary(p, g, target, [String(m._bL[0]), String(m._bL[1])]); // team names
     root._yb1(m, m); // clear the field
