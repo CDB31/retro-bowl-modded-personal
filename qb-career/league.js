@@ -156,11 +156,12 @@
     }
     if (mine) { // your own quarterback room
       var room = [{ key: "me", me: true, name: s.name.first + " " + s.name.last, pos: "QB", age: s.age, year: s.year, rb: s.rb, ovr: Math.round(overall(KITS.QB, s.rb)) }];
-      [s.rival, s.third].forEach(function (q, i) {
+      [s.rival, s.third].concat(s.extra || []).forEach(function (q, i) {
         if (!q) return;
-        room.push(finishPlayer({ key: i ? "third" : "rival", name: q.name, pos: "QB", age: isCollege(s) ? 17 + (q.yr || 1) : 24 + (i ? 0 : 3), year: q.yr || 1 }, Math.round(q.ovr), "room|" + q.name + Math.round(q.ovr)));
+        room.push(finishPlayer({ key: i === 0 ? "rival" : i === 1 ? "third" : "room" + i, name: q.name, pos: "QB", age: isCollege(s) ? 17 + (q.yr || 1) : 24 + (i ? 0 : 3), year: q.yr || 1 }, Math.round(q.ovr), "room|" + q.name + Math.round(q.ovr)));
       });
-      var depth = s.starter ? room : [room[1], room[0]].concat(room.slice(2));
+      var rest = room.slice(1).sort(function (a, b) { return b.ovr - a.ovr; }), at = s.starter ? 0 : Math.min(rest.length, Math.max(1, (s.depthRank || 2) - 1));
+      var depth = rest.slice(0, at).concat([room[0]], rest.slice(at));
       list = depth.filter(Boolean).concat(list.filter(function (p) { return p.pos !== "QB"; }));
     }
     return list;

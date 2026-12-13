@@ -85,7 +85,8 @@ The career opens at the start of your **senior year of high school**. Pick your 
 
 Your board has **no cap**. Any school that could plausibly want you can start scouting you, and you can reach out to any other school yourself with **Find more schools** (free). Schools near your own level chase you hardest, and a school in your home state notices you sooner. A 1 star has to chase schools. A 5 star has them chasing him.
 
-- **A real senior season**: three months of games with win-loss records, stat lines, a playoff run and a possible All-District or All-State honor. Your production moves your **recruit grade**. A monster game can go viral, and some seniors simply have a better year than their rating suggests. Quarterback rank shows nationally and in your state.
+- **Play your senior season**: 10 regular season games plus a playoff run, September to November. Each game is a **real game** in the game engine (your school against a real district rival, with made-up ratings) or a quick **sim**, your choice. Whatever you don't play, "End month" simulates. Your performance in every game moves your **recruit grade**, so your star rating can go **up or down**: a 5 star who struggles can slide to 4 stars and lose offers, and a 2 star with a monster year can climb. Win a title, post big numbers and you can be named All-District or All-State. Quarterback rank shows nationally and in your state.
+- **Realistic interest**: top programs don't scout a low rated quarterback. Schools only start watching players near their own level, and you can still reach out to a long shot yourself.
 - **Four actions a month** on schools or yourself. Per school: research the program (free), call the coach, send film, attend a camp, an unofficial visit (in-state only, no limit) or one of 5 official visits. Visits can go well or badly.
 - **What you want**: your family cares about two things (playing time, winning, NIL money, academics, staying close to home or scheme fit). Each school gets a **fit score** from that. Better fit means a school keeps chasing you and you start with more coach trust.
 - **Offers and deadlines**: offers need interest, a good enough grade and the school's GPA minimum. Elite programs give you a short window and may pull the offer, and sweeten NIL money when they are fighting for you. Other quarterbacks take spots too.
@@ -95,6 +96,12 @@ Your board has **no cap**. Any school that could plausibly want you can start sc
 - **Skip to Signing Day** handles the rest for you.
 
 Each college has a **scheme** (Pro Style, Spread, Air Raid or Option) and a **QB coach** rated 1 to 5. A good fit and a good coach mean faster XP and more trust. **NIL money** is paid every college season.
+
+### The quarterback room
+
+Every team has a real room, not just one rival. A big program carries four or five quarterbacks, a small school two or three, each with a year, a rating and a trust level. Camp sets your place on the **depth chart**: QB1, QB2, **third string** or the bottom of the room. A third stringer barely plays, gets little mop-up time and only starts if the two men ahead of him are hurt. Classes graduate, backups transfer and new recruits arrive every year.
+
+If you finish camp clearly last, you can be **cut**: a walk-on at a crowded school is at real risk, a scholarship player much less so. A college cut sends you into the transfer portal and you have to find a team (and then camp starts there). In the NFL, a quarterback who is third string and well behind can be cut at camp, signed to the practice squad, or released.
 
 ### Division II and junior college
 

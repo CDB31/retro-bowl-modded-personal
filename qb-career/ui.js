@@ -123,7 +123,7 @@
   function perform(id, payload) {
     notice = "";
     if (!state) return;
-    if ((id === "play" || id === "scrim:play") && M.problem()) { notice = M.problem(); return render(); }
+    if ((id === "play" || id === "scrim:play" || id === "mk:hsplay") && M.problem()) { notice = M.problem(); return render(); }
     var snapshot = JSON.stringify(state);
     try {
       var effect = E.act(state, id, payload);

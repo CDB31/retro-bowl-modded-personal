@@ -152,11 +152,12 @@
       m.score = Math.round((range[0] + rnd(s) * (range[1] - range[0])) * 10) / 10;
       m.startStars = s.stars;
       m.gpa = Math.round((2.6 + rnd(s)) * 100) / 100;
-      m.season = { g: 0, w: 0, l: 0, cmp: 0, att: 0, yds: 0, td: 0, int: 0, po: "", honor: "" };
+      m.season = newSeason();
+      m.sched = buildSchedule(s);
       /* Every school that could plausibly want you has heard of you, some more than others. */
       D.COLLEGES.forEach(function (c) {
         var gap = m.score - need("hs", c);
-        if (gap < -10 || gap > REACH[c.tier || "d1"]) return;
+        if (gap < -5 || gap > REACH[c.tier || "d1"]) return;
         if (chance(s, clamp(0.92 - Math.abs(gap - 2) * 0.03, 0.05, 0.95) * Math.min(1.15, exposure(s)) * (isHome(s, c) ? 1.3 : 1))) addCollege(s, c);
       });
       /* How many have already offered depends on your rank. */
@@ -177,6 +178,112 @@
     }
     /* How well known you are: a one star has to chase schools, a five star has them chasing him. */
     function visibility(s) { return clamp((s.market.score - 60) / 35, 0.2, 1); }
+    function newSeason() { return { g: 0, w: 0, l: 0, cmp: 0, att: 0, yds: 0, td: 0, int: 0, ratt: 0, ryds: 0, rtd: 0, po: "", honor: "", rounds: 0, done: false }; }
+
+    /* ---------- the senior season ---------- */
+    var ROUNDS = ["First Round", "Quarterfinal", "Semifinal", "State Final"];
+    function hsOff(s) { return Math.round(48 + (s.hs ? s.hs.p : 3) * 6 + (api.ovr(s) - 55) * 0.3); }
+    function hsDef(s) { return Math.round(48 + (s.hs ? s.hs.p : 3) * 6); }
+    function buildSchedule(s) {
+      var h = s.hs, pool = [], me = h ? h.name : "";
+      if (h) {
+        api.HS.regions(h.st).forEach(function (r) {
+          api.HS.schools(h.st, r).forEach(function (x) { if (x[0] !== me) pool.push({ name: x[0], p: x[2], near: r === h.region }); });
+        });
+      }
+      var near = shuffle(s, pool.filter(function (x) { return x.near; })), far = shuffle(s, pool.filter(function (x) { return !x.near; }));
+      var opp = near.concat(far).slice(0, 10);
+      while (opp.length < 10) opp.push({ name: "Rival HS " + (opp.length + 1), p: ri(s, 1, 4) });
+      var per = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
+      return opp.map(function (o, i) {
+        return { opp: o.name, p: o.p, off: Math.round(48 + o.p * 6 + gauss(s) * 3), def: Math.round(48 + o.p * 6 + gauss(s) * 3), period: per[i], home: i % 2 === 0, played: false };
+      });
+    }
+    function nextGame(m) { return (m.sched || []).filter(function (g) { return !g.played && g.period === m.step; })[0]; }
+    function gradeBar(m) { var o = baseOvr(m.startStars); return api.gameGrade({ att: 26, cmp: Math.round(26 * clamp(0.5 + (o - 55) * 0.006, 0.35, 0.85)), yds: Math.round(185 + (o - 55) * 6), td: Math.max(0, Math.round(1.8 + (o - 55) * 0.07)), int: 1, ratt: 0, ryds: 0, rtd: 0, fum: 0 }, true, true); }
+
+    /* A game you don't play: a stat line from your rating, the opponent and how your season is going. */
+    function simHsGame(s, g) {
+      var m = s.market, o = api.ovr(s);
+      if (m.form === undefined) m.form = gauss(s); // some seniors just have a year, good or bad, that carries through every game
+      var flow = clamp(1 + m.form * 0.14, 0.65, 1.7), breakout = chance(s, 0.04);
+      var adj = clamp(1 + (hsOff(s) - g.def) * 0.012, 0.75, 1.3), mult = (breakout ? 1.7 : 1) * flow * adj;
+      var att = ri(s, 20, 32), pct = clamp(0.5 + (o - 55) * 0.006 + gauss(s) * 0.05, 0.35, 0.85);
+      var q = { att: att, cmp: Math.round(att * pct), yds: Math.round(clamp(185 + (o - 55) * 6 + gauss(s) * 40, 70, 440) * mult), fum: 0,
+        td: Math.max(0, Math.round(clamp((1.8 + (o - 55) * 0.07) * (0.5 + flow * 0.5) * adj + gauss(s) * 0.9, 0, 7) + (breakout ? 2 : 0))),
+        int: Math.max(0, Math.round(clamp(0.8 - (o - 55) * 0.02 + gauss(s) * 0.7, 0, 3))), ratt: 0, ryds: 0, rtd: 0 };
+      if (s.arch === "dual") { q.ratt = ri(s, 6, 12); q.ryds = Math.round(q.ratt * clamp(4 + gauss(s), 2, 8)); q.rtd = chance(s, 0.4) ? 1 : 0; }
+      var my = Math.max(Math.round(20 + (hsOff(s) - g.def) * 0.5 + (q.td - 1.8) * 2.5 + gauss(s) * 6), (q.td + q.rtd) * 7 + (chance(s, 0.5) ? 3 : 0));
+      var their = Math.max(0, Math.round(17 + (g.off - hsDef(s)) * 0.5 + (q.int - 0.8) * 2 + gauss(s) * 6));
+      if (my === their) { if (chance(s, 0.5)) my += 3; else their += 3; }
+      if (breakout) { say(s, "Monster game against " + g.opp + ": " + q.yds + " yards. The clip is everywhere."); m.buzz = Math.min(2.5, (m.buzz || 1) + 0.3); }
+      return { q: q, my: my, opp: their };
+    }
+
+    /* Book a finished game, played or simulated: record, stats, grade, and what it does to your ranking. */
+    function recordGame(s, g, q, my, opp, played) {
+      var m = s.market, se = m.season, won = my > opp;
+      g.played = true; g.my = my; g.their = opp; g.q = q;
+      se.g++; if (won) se.w++; else se.l++;
+      ["att", "cmp", "yds", "td", "int", "ratt", "ryds", "rtd"].forEach(function (k) { se[k] += q[k] || 0; });
+      var grade = api.gameGrade(q, won, true);
+      var amt = clamp((grade - gradeBar(m)) * 0.06, -1.1, 1.4) + (won ? 0.12 : -0.12) + ({ 1: -0.02, 2: -0.26, 3: 0, 4: 0.11, 5: -0.09 }[m.startStars] || 0);
+      if (g.round !== undefined) amt *= 1.3;
+      api.addXP(s, 10 + (won ? 6 : 2) + (played ? 8 : 0));
+      say(s, (g.round !== undefined ? ROUNDS[g.round] + ": " : "") + (won ? "W " : "L ") + my + "-" + opp + " vs " + g.opp + (played ? "" : " (simmed)") + ": " + q.cmp + "/" + q.att + ", " + q.yds + " yds, " + q.td + " TD, " + q.int + " INT.");
+      shift(s, amt, "", true);
+      /* a playoff run extends one round at a time */
+      if (g.round !== undefined) {
+        if (won && g.round < 3) m.sched.push({ opp: opponentFor(s), p: Math.min(5, ri(s, 3, 5)), off: playoffStrength(s, g.round + 1), def: playoffStrength(s, g.round + 1), period: m.step, home: g.round >= 2 ? false : chance(s, 0.5), played: false, round: g.round + 1 });
+        else { se.rounds = g.round + (won ? 1 : 0); se.po = won ? "State champions" : ["Lost in the first round", "Lost in the quarterfinal", "Lost in the semifinal", "Lost in the state final"][g.round]; se.poDone = true; }
+      } else if (!se.poDone && !m.sched.some(function (x) { return !x.played && x.round === undefined; }) && !m.sched.some(function (x) { return x.round !== undefined; })) {
+        if (se.w >= 5) { say(s, "You made the playoffs at " + se.w + "-" + se.l + "."); m.sched.push({ opp: opponentFor(s), p: ri(s, 2, 4), off: playoffStrength(s, 0), def: playoffStrength(s, 0), period: 3, home: se.w >= 8, played: false, round: 0 }); }
+        else { se.po = "Missed the playoffs"; se.poDone = true; say(s, "Missed the playoffs at " + se.w + "-" + se.l + "."); }
+      }
+    }
+    function playoffStrength(s, round) { return Math.round(52 + (s.hs ? s.hs.p : 3) * 5 + round * 2 + gauss(s) * 3); }
+    function opponentFor(s) { var h = s.hs; if (!h) return "State Rival"; var r = api.HS.regions(h.st), pool = api.HS.schools(h.st, pick(s, r)).filter(function (x) { return x[0] !== h.name; }); return pick(s, pool.length ? pool : [["State Rival"]])[0]; }
+
+    function simNext(s) {
+      var g = nextGame(s.market);
+      if (!g) return false;
+      var r = simHsGame(s, g);
+      recordGame(s, g, r.q, r.my, r.opp, false);
+      return true;
+    }
+    /* Whatever you didn't play this month gets simulated. */
+    function highSchoolGames(s, period) {
+      var m = s.market, guard = 0;
+      while (nextGame(m) && guard++ < 12) simNext(s);
+      var se = m.season;
+      if (period.playoffs) {
+        var bonus = 0;
+        if (!se.poDone) { se.po = "Missed the playoffs"; se.poDone = true; }
+        if (se.po === "State champions") bonus += 1; else if (se.rounds >= 2) bonus += 0.4;
+        if (se.yds >= 2400 && se.td >= 26 && se.w / se.g >= 0.6 || se.yds >= 3000) { se.honor = se.yds >= 3400 ? "All-State first team" : "All-District first team"; bonus += se.yds >= 3400 ? 2 : 1; say(s, "You were named " + se.honor + ".");
+        } else if (se.yds / Math.max(1, se.g) >= 190) se.honor = "All-District honorable mention";
+        say(s, se.po + ".");
+        say(s, "Senior season: " + se.w + "-" + se.l + ", " + se.cmp + "/" + se.att + ", " + se.yds + " yds, " + se.td + " TD, " + se.int + " INT.");
+        se.done = true;
+        if (bonus) shift(s, bonus, "With that season", false);
+      }
+      say(s, "Season so far: " + se.w + "-" + se.l + ", " + se.yds + " yds, " + se.td + " TD. Recruit grade " + m.score.toFixed(1) + ".");
+    }
+    function playNext(s) {
+      var g = nextGame(s.market);
+      if (!g || !api.hsMatch) return null;
+      (s.market.sched || []).forEach(function (x) { x.live = false; });
+      g.live = true;
+      return api.hsMatch(s, g, { off: hsOff(s), def: hsDef(s) });
+    }
+    /* Called by the engine when a real game ends. */
+    function hsResult(s, q, my, opp) {
+      var m = s.market, g = m && (m.sched || []).filter(function (x) { return x.live; })[0];
+      if (!g) return;
+      g.live = false; m.news = [];
+      recordGame(s, g, q, my, opp, true);
+      review(s);
+    }
     function exposure(s) { return 0.8 + (s.hs ? s.hs.p : 3) * 0.1; }
     /* Elite programs give you a short window before the offer goes to somebody else. */
     function setDeadline(s, e) {
@@ -189,7 +296,7 @@
       D.COLLEGES.forEach(function (c) {
         if (onBoard(s, c.name) || (s.school && s.school.name === c.name)) return;
         var gap = m.score - need("hs", c);
-        if (gap < -10 || gap > REACH[c.tier || "d1"]) return;
+        if (gap < -5 || gap > REACH[c.tier || "d1"]) return;
         var p = clamp(0.2 - Math.abs(gap - 2) * 0.01, 0.02, 0.2) * exposure(s) * (isHome(s, c) ? 1.5 : 1) * (m.buzz || 1) * (mult || 1);
         if (chance(s, p)) { addCollege(s, c, clamp(Math.round(28 + gap * 1.5 + gauss(s) * 6), 12, 52)); found.push(c.name); }
       });
@@ -227,7 +334,7 @@
       /* Division II schools are always an option, and the way back up from junior college. */
       var low = clamp(Math.round((m.score - 50) / 8), 1, 4);
       [low, low - 1, low - 2].slice(0, here.tier === "d1" ? 2 : 3).forEach(function (q) { addSchool(s, clamp(q, 1, 4), undefined, "d2"); });
-      m.must = here.tier === "juco";
+      m.must = here.tier === "juco" || !!s.flags.campCut;
       var home = here.prestige;
       if (!m.must && (s.starter || m.score >= need("portal", here) + 3)) {
         m.keep = { nil: Math.round((s.school.nil || [0, 4, 15, 45, 140, 380][home] * 0.4) * (s.starter ? 0.35 : 0.2)) + 5, starter: !!s.starter };
@@ -306,6 +413,7 @@
       if (!m.prios) m.prios = shuffle(s, Object.keys(PRIOS)).slice(0, 2);
       if (!m.filter) m.filter = "all";
       if (m.buzz === undefined) m.buzz = 1;
+      if (m.kind === "hs" && !m.sched) { m.sched = buildSchedule(s); m.season = newSeason(); }
       if (m.kind === "hs" && !m.season) m.season = { g: 0, w: 0, l: 0, cmp: 0, att: 0, yds: 0, td: 0, int: 0, po: "", honor: "" };
     }
 
@@ -318,6 +426,8 @@
       if (id === "end") { if (!m.final) endPeriod(s); return; }
       if (id === "skip") { if (m.kind === "hs") skip(s); return; }
       if (id === "stay") { if (m.kind === "portal" && !m.must) stay(s); return; }
+      if (id === "hssim") { if (m.kind === "hs" && nextGame(m)) { m.news = []; simNext(s); review(s); } return; }
+      if (id === "hsplay") { return m.kind === "hs" ? playNext(s) : undefined; }
       if (id === "browse") { m.browse = true; m.focus = null; return; }
       if (id === "closebrowse") { m.browse = false; return; }
       if (id === "filter") { m.filter = name || "all"; return; }
@@ -399,56 +509,17 @@
     function baseOvr(starCount) { return D.RECRUIT.filter(function (r) { return r.stars === starCount; })[0].base; }
 
     /* Your recruiting grade moves; a new star brings bigger schools calling. */
-    function shift(s, amount, when) {
+    function shift(s, amount, when, quiet) {
       var m = s.market, before = s.stars;
       m.score = Math.round(clamp(m.score + amount, 60, 99.9) * 10) / 10;
       s.stars = starsFor(m.score);
-      say(s, when + " your grade went " + (amount >= 0.05 ? "up" : amount <= -0.05 ? "down" : "nowhere") + ": " + m.score.toFixed(1) + ".");
+      if (!quiet) say(s, when + " your grade went " + (amount >= 0.05 ? "up" : amount <= -0.05 ? "down" : "nowhere") + ": " + m.score.toFixed(1) + ".");
       if (s.stars > before) {
         say(s, "You're now a " + s.stars + " star recruit!");
         var n = discover(s, 3);
         m.schools.forEach(function (e) { if (e.status === "watch") bump(s, e, 4); });
         if (!n) say(s, "More coaches are paying attention.");
       } else if (s.stars < before) say(s, "You dropped to " + s.stars + " stars.");
-    }
-
-    /* A real senior season: each game gets a result and a stat line, and your production moves your grade. */
-    function highSchoolGames(s, period) {
-      var m = s.market, o = api.ovr(s), se = m.season, p = s.hs ? s.hs.p : 3;
-      var winP = clamp(0.38 + p * 0.075 + (o - 55) * 0.006, 0.15, 0.92);
-      var w0 = se.w, g0 = se.g, y0 = se.yds, t0 = se.td;
-      if (m.form === undefined) m.form = gauss(s); // some seniors just have a year, good or bad, that carries through every game
-      var flow = clamp(1 + m.form * 0.14, 0.65, 1.7);
-      for (var i = 0; i < period.games; i++) {
-        var breakout = chance(s, 0.04), mult = (breakout ? 1.7 : 1) * flow;
-        var att = ri(s, 20, 32), pct = clamp(0.5 + (o - 55) * 0.006 + gauss(s) * 0.05, 0.35, 0.85);
-        var yds = Math.round(clamp(185 + (o - 55) * 6 + gauss(s) * 40, 70, 440) * mult);
-        var td = Math.max(0, Math.round(clamp((1.8 + (o - 55) * 0.07) * (0.5 + flow * 0.5) + gauss(s) * 0.9, 0, 7) + (breakout ? 2 : 0)));
-        var int = Math.max(0, Math.round(clamp(0.8 - (o - 55) * 0.02 + gauss(s) * 0.7, 0, 3)));
-        se.g++; se.att += att; se.cmp += Math.round(att * pct); se.yds += yds; se.td += td; se.int += int;
-        if (chance(s, winP + (breakout ? 0.1 : 0))) se.w++; else se.l++;
-        if (breakout) { say(s, "You had a monster game: " + yds + " yards and " + td + " touchdowns. The clip is everywhere."); m.buzz = Math.min(2.5, (m.buzz || 1) + 0.3); }
-      }
-      var gp = se.g - g0, wins = se.w - w0, ypg = (se.yds - y0) / gp, tpg = (se.td - t0) / gp;
-      say(s, "Your team went " + wins + "-" + (gp - wins) + " this month: " + (se.yds - y0) + " yds, " + (se.td - t0) + " TD.");
-      api.addXP(s, 18 + wins * 4);
-      var base = baseOvr(m.startStars), expY = 185 + (base - 55) * 6, expT = 1.8 + (base - 55) * 0.07;
-      var amount = clamp(gauss(s) * 0.9 + (ypg - expY) / 55 + (tpg - expT) * 0.35 + (wins / gp - 0.6) * 1.2, -2.5, 3.5);
-      var bonus = 0;
-      if (period.playoffs) {
-        var made = se.w >= Math.ceil(se.g * 0.5), rounds = 0;
-        if (made) {
-          while (rounds < 4 && chance(s, clamp(winP - 0.08, 0.1, 0.85))) rounds++;
-          se.po = rounds >= 4 ? "State champions" : rounds === 3 ? "Lost in the state final" : rounds === 2 ? "Lost in the state semifinal" : rounds === 1 ? "Lost in the quarterfinal" : "Lost in the first round";
-          if (rounds >= 4) bonus += 1; else if (rounds >= 2) bonus += 0.4;
-        } else se.po = "Missed the playoffs";
-        say(s, se.po + ".");
-        var line = se.yds / se.g;
-        if (se.yds >= 2400 && se.td >= 26 && se.w / se.g >= 0.6 || se.yds >= 3000) { se.honor = se.yds >= 3400 ? "All-State first team" : "All-District first team"; bonus += se.yds >= 3400 ? 2 : 1; say(s, "You were named " + se.honor + ".");
-        } else if (line >= 190) se.honor = "All-District honorable mention";
-        say(s, "Senior season: " + se.w + "-" + se.l + ", " + se.cmp + "/" + se.att + ", " + se.yds + " yds, " + se.td + " TD, " + se.int + " INT.");
-      }
-      shift(s, clamp(amount + bonus, -2.5, 6), "After those games");
     }
 
     function endPeriod(s) {
@@ -630,6 +701,17 @@
       if (m.browse) return browseView(s, v);
       v.title = hs ? period.name + ": " + period.title : "Transfer Portal: " + period.title;
       if (m.news.length) b.push({ t: "list", items: m.news.slice() });
+      if (hs && period.games) {
+        var gl = (m.sched || []).filter(function (g) { return g.period === m.step; }), ng = nextGame(m);
+        b.push({ t: "heading", text: "Friday nights" });
+        b.push({ t: "table", head: ["Game", "Result"], rows: gl.map(function (g) {
+          return [(g.round !== undefined ? ROUNDS[g.round] + ": " : "") + (g.home ? "vs " : "at ") + g.opp, g.played ? (g.my > g.their ? "W " : "L ") + g.my + "-" + g.their : "-"];
+        }) });
+        if (ng) b.push({ t: "choices", items: [
+          btn("mk:hsplay", "Play: " + (ng.home ? "vs " : "at ") + ng.opp, { desc: "A real game. How you play moves your recruit grade" }),
+          btn("mk:hssim", "Sim the game", { desc: "Quick result from your rating and the opponent" })] });
+        else b.push({ t: "text", text: gl.length ? "That's every game this month." : "No games this month." });
+      }
       if (hs) {
         var se = m.season, hsr = s.hs;
         var rows = [["Recruit grade", m.score.toFixed(1) + " (" + s.stars + " star)"]];
@@ -645,7 +727,7 @@
         b.push({ t: "kv", rows: m.why.map(function (r, i) { return [r[0], (i && r[1] > 0 ? "+" : "") + r[1]]; })
           .concat([["Market value", String(m.score)], [period.name + " of 3, actions", String(m.actions)], ["Visits left", String(m.visits)]]) });
         if (m.transfers) b.push({ t: "text", text: "You've transferred before, so schools are warier." });
-        if (m.must) b.push({ t: "text", text: "Junior college lasts two years. Find a four year school." });
+        if (m.must) b.push({ t: "text", text: s.flags.campCut ? "You were cut at camp. Find a team that wants a quarterback." : "Junior college lasts two years. Find a four year school." });
         else b.push({ t: "text", text: m.keep
           ? s.school.name + " wants you back: " + api.money(m.keep.nil) + " in NIL money if you stay."
           : s.school.name + " isn't fighting to keep you. Coming back will cost coach trust." });
@@ -673,7 +755,7 @@
       var mine = personalActions(s);
       if (mine.length) { b.push({ t: "heading", text: "Work on yourself" }); b.push({ t: "choices", items: mine }); }
       if (hs) {
-        v.actions.push(btn("mk:end", m.step === PERIODS.hs.length - 1 ? "Go to Signing Day" : "End " + period.name, { primary: true }));
+        v.actions.push(btn("mk:end", m.step === PERIODS.hs.length - 1 ? "Go to Signing Day" : (period.games && nextGame(m) ? "Sim the rest of " : "End ") + period.name, { primary: true }));
         v.actions.push(btn("mk:skip", "Skip to Signing Day", { confirm: "Let your coach handle the rest of recruiting?" }));
       } else {
         if (!m.final) v.actions.push(btn("mk:end", "End " + period.name, { primary: true }));
@@ -694,7 +776,7 @@
       return lines;
     }
 
-    return { openHigh: openHigh, openPortal: openPortal, perform: perform, view: view, offerLines: offerLines,
+    return { hsResult: hsResult, openHigh: openHigh, openPortal: openPortal, perform: perform, view: view, offerLines: offerLines,
       fit: fit, scheme: scheme, marketValue: marketValue };
   }
 

@@ -243,8 +243,15 @@
       dev: offer.scheme ? 1 + fit * 0.07 + (offer.coach - 3) * 0.05 : 1 };
     var starter = { name: offer.starter.name, ovr: offer.starter.ovr, yr: offer.starter.yr, trust: 66, form: [], injured: 0, pot: Math.min(88, offer.starter.ovr + ri(s, 3, 9)) };
     s.rival = starter;
-    s.third = makeRecruit(s, starter.ovr - ri(s, 6, 12));
+    s.third = makeRecruit(s, starter.ovr - ri(s, 9, 17));
+    s.third.yr = ri(s, 1, 3);
+    s.extra = [];
+    var more = c.prestige >= 4 ? 2 : c.prestige === 3 ? 1 : (chance(s, 0.4) ? 1 : 0);
+    for (var qi = 0; qi < more; qi++) { var ex = makeRecruit(s, starter.ovr - ri(s, 9, 20)); ex.yr = ri(s, 1, 3); s.extra.push(ex); }
+    orderRoom(s);
+    s.school.walkOn = !!offer.walkOn;
     s.starter = false;
+    s.depthRank = depth(s);
     var gap = ovr(s) - starter.ovr;
     s.trust = offer.walkOn ? 28 : clamp(48 + Math.round(gap * 0.8), 38, 60);
     if (transfer) s.trust = clamp(48 + Math.round(gap * 0.5), 40, 58);
@@ -267,6 +274,12 @@
   function transferTo(s, offer) {
     joinSchool(s, offer, true);
     s.offers = []; s.phase = "offseason";
+    if (s.flags.campCut) { // cut at camp: no spring, the new school's camp is about to start
+      s.flags.campCut = false;
+      s.queue.push({ k: "msg", title: "Transferred", blocks: [{ t: "big", text: s.school.name.toUpperCase(), tone: "gold" }, { t: "text", text: "New home: " + s.school.name + ". Their camp is open, and there's a quarterback room waiting for you." }] });
+      startSeason(s);
+      return;
+    }
     s.queue.push({ k: "msg", title: "Transferred", blocks: [{ t: "big", text: s.school.name.toUpperCase(), tone: "gold" }, { t: "text", text: "New home: " + s.school.name + ". Now pick your spring focus." }] });
   }
   function makeRecruit(s, o) {
@@ -409,15 +422,29 @@
   }
 
   /* ---------- depth chart ---------- */
-  function formAdj(f) { return f.length ? (avg(f.slice(-3)) - 65) * 0.16 : 0; }
+  function formAdj(f) { return f && f.length ? (avg(f.slice(-3)) - 65) * 0.16 : 0; }
   function myEval(s) { return rawOvr(s) + (s.trust - 50) * 0.2 + formAdj(s.form); }
   function rivalEval(r) { return r.ovr + (r.trust - 50) * 0.2 + formAdj(r.form); }
+  /* The rest of the quarterback room, best first once orderRoom has run. */
+  function others(s) { return [s.rival, s.third].concat(s.extra || []).filter(Boolean); }
+  function orderRoom(s) {
+    var o = others(s).sort(function (a, b) { return rivalEval(b) - rivalEval(a); });
+    s.rival = o[0]; s.third = o[1] || s.third; s.extra = o.slice(2);
+  }
+  /* Where you sit on the depth chart: 1 is the starter. */
+  function depth(s) {
+    if (s.starter) return 1;
+    var me = myEval(s), n = 1;
+    others(s).forEach(function (o) { if (rivalEval(o) > me) n++; });
+    return Math.max(2, n);
+  }
+  function roomLabel(n) { return n === 1 ? "QB1" : n === 2 ? "QB2" : n === 3 ? "third string" : "QB" + n + ", bottom of the room"; }
 
   function status(s) {
     if (s.ban > 0 || (s.post && s.flags.postBan)) return "banned";
     if (s.injury > 0) return "injured";
     if (onSquad(s)) return "backup";
-    if (s.starter || s.rival.injured > 0) return "starter";
+    if (s.starter || (s.rival.injured > 0 && depth(s) <= 2)) return "starter";
     return "backup";
   }
 
@@ -462,20 +489,39 @@
     s.starter = had ? me >= him - 3 : me > him;
     s.trust = clamp(s.trust + pts * 1.2, 0, 100);
     if (had && !s.starter) s.flags.backup = true;
-    var title = s.starter ? "You Win The Job" : "You're The Backup";
+    orderRoom(s);
+    var rank = depth(s); s.depthRank = rank;
+    var title = s.starter ? "You Win The Job" : rank >= 3 ? "Third String" : "You're The Backup";
     var text = s.starter
       ? "You are QB1 for " + myTeamName(s) + ". " + s.rival.name + " is right behind you."
+      : rank >= 3 ? "You are " + roomLabel(rank) + " behind " + s.rival.name + " (" + Math.round(s.rival.ovr) + " OVR) and " + (rank > 3 ? "others" : s.third.name) + ". You'll barely see the field unless you pass somebody. Win reps in practice or the staff may cut you."
       : s.rival.name + " (" + Math.round(s.rival.ovr) + " OVR) starts. Practice hard, watch film and be ready: the job can change any week.";
-    s.queue.push({ k: "msg", title: title, blocks: [
-      { t: "bars", rows: [["You", Math.round(me), 110, ""], [s.rival.name, Math.round(him), 110, ""]] },
-      { t: "text", text: text }] });
+    var bars = [["You", Math.round(me), 110, s.starter ? "good" : ""]];
+    others(s).forEach(function (o) { bars.push([o.name, Math.round(rivalEval(o) + (o === s.rival ? 0 : 0)), 110, ""]); });
+    s.queue.push({ k: "msg", title: title, blocks: [{ t: "bars", rows: bars }, { t: "text", text: text }] });
     s.phase = "week";
+    if (isCollege(s) && collegeCut(s)) return;
     campCut(s, me - him);
+  }
+  /* A college coach with too many quarterbacks cuts the one who is clearly last, especially a walk-on. */
+  function collegeCut(s) {
+    var rank = depth(s), room = others(s);
+    if (s.starter || rank < 3 || rank <= room.length || s.flags.campCut) return false;
+    var worst = Math.min.apply(null, room.map(rivalEval)), gap = worst - myEval(s);
+    var p = (gap >= 10 ? 0.5 : gap >= 6 ? 0.2 : 0) * (s.school.walkOn ? 1.6 : 0.3) * (s.trust < 40 ? 1.2 : s.trust > 55 ? 0.5 : 1);
+    if (!chance(s, clamp(p, 0, 0.85))) return false;
+    s.flags.campCut = true;
+    s.queue.length = 0;
+    s.queue.push({ k: "msg", title: "Cut From The Team", blocks: [{ t: "big", text: "You were cut", tone: "bad" }, { t: "text", text: s.school.name + " has too many quarterbacks and you're last in the room. The staff tells you they'll release you and help you find somewhere to play. You're in the transfer portal, and you have to take a spot somewhere." }] });
+    R.openPortal(s);
+    return true;
   }
   /* Cut down day. Camp invites and late picks have to earn a roster spot. */
   function campCut(s, margin) {
-    if (isCollege(s) || s.year !== 1 || !s.contract || s.cutYear === s.calYear) return;
-    var fringe = s.contract.role === "Camp invite" || (s.draftPick >= 190 && s.contract.role !== "Starter");
+    if (isCollege(s) || !s.contract || s.cutYear === s.calYear) return;
+    var lagging = depth(s) >= 3 && margin < -8 && s.contract.role !== "Starter";
+    if (s.year !== 1 && !lagging) return;
+    var fringe = lagging || s.contract.role === "Camp invite" || (s.draftPick >= 190 && s.contract.role !== "Starter");
     if (!fringe) return;
     var roll = margin + gauss(s) * 4 + (s.draftPick ? (200 - Math.min(s.draftPick, 240)) * 0.06 : 0) + (s.trust - 40) * 0.08;
     if (roll >= -9) {
@@ -858,8 +904,9 @@
     var score = simScore(s, g, his.perf, his.q);
     var res = { my: score[0], opp: score[1], qb: null, started: false, other: his.q };
     if (st === "backup" && !onSquad(s)) {
-      var hurt = chance(s, 0.045);
-      if (hurt || (res.my - res.opp >= 17 && chance(s, 0.75))) {
+      var rank = depth(s);
+      var hurt = chance(s, rank <= 2 ? 0.045 : 0.01);
+      if (hurt || (res.my - res.opp >= 17 && chance(s, rank <= 2 ? 0.75 : 0.2))) {
         var relief = simStats(s, ovr(s), s.attr.spd, g.def - (hurt ? 0 : 6), me.off, 90, true);
         var frac = hurt ? 0.55 : 0.28;
         var q = relief.q;
@@ -1181,23 +1228,32 @@
   }
 
   function progressRoom(s) {
-    var p = college(s.school.name).prestige, shift = D.TIERS[L.tierOf(s)].shift;
-    var r = s.rival, news = "";
-    r.yr++; r.ovr = Math.min(r.pot, r.ovr + ri(s, 1, 5));
-    s.third.yr++; s.third.ovr = Math.min(s.third.pot, s.third.ovr + ri(s, 2, 6));
-    if (r.yr > 4 || (s.starter && chance(s, 0.4))) {
-      news = r.name + (r.yr > 4 ? " graduated. " : " entered the transfer portal. ");
-      s.rival = s.third; s.rival.trust = 50;
-      s.third = makeRecruit(s, [0, 52, 58, 62, 66, 72][p] - shift + ri(s, -5, 3));
-    }
+    var c = college(s.school.name), p = c.prestige, shift = D.TIERS[L.tierOf(s)].shift;
+    var news = [], keep = [];
+    others(s).forEach(function (r) {
+      r.yr++; r.ovr = Math.min(r.pot, r.ovr + (r === s.rival ? ri(s, 1, 5) : ri(s, 2, 6)));
+      if (r.yr > 4) news.push(r.name + " graduated.");
+      else if ((r === s.rival && s.starter && chance(s, 0.4)) || (r !== s.rival && r.yr >= 2 && chance(s, 0.15))) news.push(r.name + " entered the transfer portal.");
+      else keep.push(r);
+    });
+    var target = 2 + (p >= 4 ? 2 : p === 3 ? 1 : chance(s, 0.4) ? 1 : 0);
+    var lvl = [0, 52, 58, 62, 66, 72][p] - shift;
+    while (keep.length < target) { var nr = makeRecruit(s, lvl + ri(s, -5, 3)); keep.push(nr); }
     if (chance(s, 0.25)) {
       var star = makeRecruit(s, [0, 56, 62, 68, 74, 78][p] - shift + ri(s, -2, 5));
-      if (star.ovr > s.rival.ovr) { news += star.name + " (" + Math.round(star.ovr) + " OVR) joined the QB room. Competition!"; s.third = s.rival; s.rival = star; }
+      news.push(star.name + " (" + Math.round(star.ovr) + " OVR) joined the QB room. Competition!");
+      keep.push(star);
     }
+    keep.forEach(function (r) { if (r.yr === 1 && !r.fresh) r.fresh = 1; });
+    var sorted = keep.sort(function (a, b) { return rivalEval(b) - rivalEval(a); });
+    /* a crowded room sheds its bottom man */
+    if (sorted.length > target + 1) news.push(sorted.pop().name + " left the program.");
+    s.rival = sorted[0]; s.rival.trust = Math.max(s.rival.trust, 50);
+    s.third = sorted[1]; s.extra = sorted.slice(2);
     var base = L.baseOf(college(s.school.name));
     s.school.off = clamp(s.school.off + ri(s, -4, 4), base - 7, base + 6);
     s.school.def = clamp(s.school.def + ri(s, -4, 4), base - 7, base + 6);
-    if (news) s.queue.push({ k: "msg", title: "QB Room News", blocks: [{ t: "text", text: news }] });
+    if (news.length) s.queue.push({ k: "msg", title: "QB Room News", blocks: [{ t: "text", text: news.join(" ") }] });
   }
 
   /* ---------- draft ---------- */
@@ -1684,6 +1740,31 @@
     return cfg;
   }
 
+  /* A high school game uses the same game engine as college, with made-up teams. */
+  var HS_COLORS = ["#b22234", "#1f4fa8", "#0b6b3a", "#6a1b9a", "#e08a00", "#222222", "#0a7d8c", "#8a1538"];
+  function hsSide(full, off, def, rec) {
+    var name = full.replace(/ (High School|HS)$/i, "").slice(0, 15);
+    var h = 7, i;
+    for (i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 99991;
+    var w = name.split(" ");
+    return { name: name, tla: (w.length > 1 ? w.map(function (x) { return x[0]; }).join("") : w[0]).slice(0, 4).toUpperCase(),
+      c1: HS_COLORS[h % HS_COLORS.length], c2: h % 3 === 0 ? "#ffd400" : "#ffffff", off: off, def: def, record: rec };
+  }
+  function hsMatch(s, g, team) {
+    s.pending = { id: ++s.gameSeq, kind: "hsgame" };
+    var se = s.market.season;
+    var cfg = {
+      id: s.pending.id, kind: "hsgame", level: "college", difficulty: s.opts.difficulty, length: s.opts.length,
+      qb: { first: s.name.first, last: s.name.last, arch: s.arch, age: 21, energy: s.energy,
+        skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, pow: s.rb.pow, iq: s.rb.iq, ovr: ovr(s) },
+      label: (g.round !== undefined ? ["First Round", "Quarterfinal", "Semifinal", "State Final"][g.round] : "Friday Night"),
+      bigGame: false, postseason: g.round !== undefined, home: g.home, mates: {},
+      my: hsSide(s.hs ? s.hs.name : "Your High School", team.off, team.def, [se.w, se.l]),
+      opp: hsSide(g.opp, g.off, g.def, [0, 0])
+    };
+    return { type: "match", cfg: cfg };
+  }
+
   function startMatch(s, kind) {
     s.pending = { id: ++s.gameSeq, kind: kind };
     return { type: "match", cfg: matchConfig(s, kind) };
@@ -1699,6 +1780,7 @@
     var kind = s.pending.kind; s.pending = null;
     var q = sanitize(r.qb), my = Math.round(r.my) || 0, opp = Math.round(r.opp) || 0;
     if (kind === "scrimmage") return scrimmageDone(s, q, my > opp, true);
+    if (kind === "hsgame") return R.hsResult(s, q, my, opp);
     finishGame(s, { my: my, opp: opp, qb: q, started: true }, true, false);
   }
   function scrimmageDone(s, q, won, real) {
@@ -1791,7 +1873,7 @@
         if (s.phase === "commit" && s.offers[b]) enroll(s, s.offers[b]);
         break;
       case "life": Life.act(s, b, parts.slice(2)); break;
-      case "mk": R.perform(s, b, parts.slice(2).join(":")); break;
+      case "mk": { var mr = R.perform(s, b, parts.slice(2).join(":")); if (mr && mr.type === "match") return mr; break; }
       case "drill": if (s.phase === "camp" && s.camp.step < 3) campDrill(s, b); break;
       case "scrim":
         if (s.phase === "camp" && s.camp.step >= 3) {
@@ -1947,9 +2029,13 @@
     return { t: "bars", rows: s.classes.map(function (c) { return [c.name, Math.round(c.grade), 100, letterClass(c.grade), c.grade < 70 ? "bad" : c.grade >= 85 ? "good" : ""]; }) };
   }
   function depthBlock(s) {
-    var me = ["You", Math.round(myEval(s)), 110, starText(ovr(s)) + " " + ovr(s), s.starter ? "good" : ""];
-    var him = [s.rival.name + (s.rival.injured ? " (hurt)" : ""), Math.round(rivalEval(s.rival)), 110, starText(s.rival.ovr) + " " + Math.round(s.rival.ovr), s.starter ? "" : "good"];
-    return [{ t: "heading", text: "QB battle - coach's rating" }, { t: "bars", rows: s.starter ? [me, him] : [him, me] }];
+    var rank = depth(s);
+    var rows = [["You", Math.round(myEval(s)), 110, starText(ovr(s)) + " " + ovr(s) + " | " + roomLabel(rank), s.starter ? "good" : ""]];
+    others(s).forEach(function (o) {
+      rows.push([o.name + (o.injured ? " (hurt)" : ""), Math.round(rivalEval(o)), 110, (YEAR_NAMES[o.yr] || "") + " " + Math.round(o.ovr), ""]);
+    });
+    rows.sort(function (a, z) { return z[1] - a[1]; });
+    return [{ t: "heading", text: "QB room - coach's rating (you are " + roomLabel(rank) + ")" }, { t: "bars", rows: rows }];
   }
 
   function phaseView(s) {
@@ -2379,7 +2465,7 @@
   /* recruiting and the transfer portal */
   var R = Market({ D: D, clamp: clamp, rnd: rnd, ri: ri, chance: chance, gauss: gauss, pick: pick, shuffle: shuffle, randomName: randomName,
     college: college, ovr: ovr, addXP: addXP, btn: btn, money: money, stars: stars, cumGpa: cumGpa,
-    yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf, HS: HS });
+    gameGrade: gameGrade, hsMatch: hsMatch, yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf, HS: HS });
 
   Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege });
 
