@@ -19,15 +19,21 @@
     };
     /* How good you must look before a school of each prestige offers. */
     var NEED = { hs: [0, 72, 79, 84, 89, 94], portal: [0, 56, 64, 71, 78, 85] };
-    var BOARD = { 5: [5, 5, 5, 5, 5, 4, 4, 4, 3, 3], 4: [5, 5, 5, 4, 4, 4, 4, 3, 3, 2],
-      3: [5, 4, 4, 3, 3, 3, 3, 2, 2, 1], 2: [4, 3, 2, 2, 2, 2, 1, 1, 1, 1] };
-    var START_SCORE = { 2: [76, 80], 3: [83, 87], 4: [90, 93], 5: [95.5, 98] };
+    /* Offers in hand going into senior year, by recruiting rank. A one star starts with none. */
+    var OFFER_N = { 5: [12, 18], 4: [6, 10], 3: [2, 4], 2: [0, 1], 1: [0, 0] };
+    var START_SCORE = { 1: [60, 70], 2: [76, 80.5], 3: [82.5, 86.5], 4: [89.5, 92.5], 5: [95.5, 98] };
+    /* A school only looks at players who might plausibly come: the most it will chase above its own bar. */
+    var REACH = { d1: 24, d2: 10, juco: 12 };
+    var PRIOS = { time: "Playing time", prestige: "Winning and prestige", nil: "NIL money", school: "Academics", home: "Staying close to home", scheme: "An offense that fits you" };
+    var VISIT_EVENTS = [["Your host was great and the facilities blew you away.", 3], ["The head coach spent an hour with you and your family.", 4],
+      ["You hit it off with the quarterback room.", 2], ["A quiet weekend. Nothing special.", 0], ["The town was dead and the dorms were old.", -3],
+      ["The quarterback coach was distracted and barely talked to you.", -2]];
     var PERIODS = {
       hs: [
         { name: "June", title: "Camp Season", camp: true },
-        { name: "September", title: "Season Opener", games: true },
-        { name: "October", title: "District Play", games: true },
-        { name: "November", title: "State Playoffs", games: true },
+        { name: "September", title: "Season Opener", games: 3 },
+        { name: "October", title: "District Play", games: 4 },
+        { name: "November", title: "State Playoffs", games: 3, playoffs: true },
         { name: "December", title: "Early Signing Period", early: true },
         { name: "January", title: "Final Visits" }
       ],
@@ -37,7 +43,7 @@
         { name: "Week 3", title: "Decision Week" }
       ]
     };
-    var ACTIONS = { hs: 3, portal: 2 };
+    var ACTIONS = { hs: 4, portal: 2 };
     var VISITS = { hs: 5, portal: 2 };
 
     function tierOf(c) { return D.TIERS[c.tier || "d1"]; }
@@ -45,7 +51,6 @@
     function need(kind, c) { return NEED[kind][c.prestige] - tierOf(c).need; }
     function worth(c) { return { d1: 200, d2: 100, juco: 0 }[c.tier || "d1"] + c.prestige * 12; }
     function level(c) { return tierOf(c).short + " " + c.prestige; }
-    var LOWER_BOARD = { 2: [["d2", 3], ["d2", 2], ["juco", 3], ["juco", 2]], 3: [["d2", 4], ["d2", 3], ["juco", 2]], 4: [["d2", 4]], 5: [] };
 
     function scheme(name) {
       var h = 0;
@@ -55,7 +60,7 @@
     function fit(arch, name) { return (FIT[arch] && FIT[arch][name]) || 0; }
     function fitText(f) { return f > 0 ? "great fit" : f < 0 ? "poor fit" : "fine"; }
     function minGpa(c) { return [0, 2.0, 2.0, 2.4, 2.9, 3.3][c.academics]; }
-    function starsFor(score) { return score >= 95 ? 5 : score >= 89 ? 4 : score >= 81.5 ? 3 : 2; }
+    function starsFor(score) { return score >= 95 ? 5 : score >= 89 ? 4 : score >= 81.5 ? 3 : score >= 75.5 ? 2 : 1; }
 
     function profile(s, c, kind) {
       var p = c.prestige, m = s.market;
@@ -88,13 +93,13 @@
         var c = college(e.school), gap = gapFor(s, e), grades = gpaOf(s) >= minGpa(c);
         var before = e.status;
         if (grades && e.interest >= 65 && gap >= -2) e.status = "offer";
-        else if (e.status === "watch" && grades && e.interest >= 55 && gap >= -8 && gap < -2) e.status = "walkon";
-        if (offered(e) && m.verbal !== e.school && (gap < -9 || gpaOf(s) < minGpa(c) - 0.15 || e.interest < 40)) {
-          e.status = "watch"; e.promise = false;
+        else if (e.status === "watch" && grades && e.interest >= 55 && gap >= -8 && gap < -2 && (m.kind !== "hs" || (c.tier || "d1") !== "d1" || c.prestige <= s.stars + 1)) e.status = "walkon";
+        if (offered(e) && m.verbal !== e.school && (gap < -9 || gpaOf(s) < minGpa(c) - 0.15 || e.interest < (m.kind === "hs" ? 30 : 40))) {
+          e.status = "watch"; e.promise = false; e.deadline = undefined;
           if (!quiet) say(s, e.school + (gpaOf(s) < minGpa(c) - 0.15 ? " pulled its offer over your grades." : " pulled its offer."));
-        } else if (!quiet && e.status !== before) {
-          if (e.status === "offer") say(s, e.school + " offered you a scholarship!");
-          else if (e.status === "walkon") say(s, e.school + " offered a walk-on spot.");
+        } else if (e.status !== before) {
+          if (e.status === "offer") { setDeadline(s, e); if (!quiet) say(s, e.school + " offered you a scholarship!" + (e.deadline !== undefined ? " They want an answer soon." : "")); }
+          else if (e.status === "walkon" && !quiet) say(s, e.school + " offered a walk-on spot.");
         }
       });
     }
@@ -105,17 +110,41 @@
       if (s.school) skip[s.school.name] = 1;
       var pool = D.COLLEGES.filter(function (c) { return c.prestige === prestige && (c.tier || "d1") === (tier || "d1") && !skip[c.name]; });
       if (!pool.length) return null;
-      var c = pick(s, pool), e = profile(s, c, m.kind);
+      return addCollege(s, pick(s, pool), interest);
+    }
+    function addCollege(s, c, interest) {
+      var m = s.market, e = profile(s, c, m.kind);
       var gap = m.score - need(m.kind, c);
       var keen = m.kind === "hs" ? 52 : 47; // transfers have to sell themselves
-      e.interest = clamp(Math.round(interest === undefined ? keen + gap * 2.6 + gauss(s) * 7 - (m.penalty || 0) : interest), 8, Math.min(82, ceiling(gap)));
+      e.interest = clamp(Math.round(interest === undefined ? keen + gap * 2.6 + gauss(s) * 7 - (m.penalty || 0) + (isHome(s, c) ? 5 : 0) : interest), 8, Math.min(82, ceiling(gap)));
       m.schools.push(e);
       return e;
     }
+    function isHome(s, c) { var st = s.hs && api.HS.COLLEGE_ST[c.name]; return !!st && st === s.hs.st; }
+    function onBoard(s, name) { return !!entry(s, name); }
 
     function newMarket(s, kind) {
-      return { kind: kind, step: 0, actions: ACTIONS[kind], visits: VISITS[kind], schools: [], news: [], done: {}, focus: null, verbal: null, penalty: 0 };
+      var m = { kind: kind, step: 0, actions: ACTIONS[kind], visits: VISITS[kind], schools: [], news: [], done: {}, focus: null, verbal: null, penalty: 0,
+        filter: "all", browse: false, buzz: 1, prios: shuffle(s, Object.keys(PRIOS)).slice(0, 2) };
+      if (s.arch === "pocket" && !m.prios.some(function (k) { return k === "scheme"; }) && chance(s, 0.5)) m.prios[1] = "scheme";
+      return m;
     }
+
+    /* ---------- what you and your family want ---------- */
+    function fitParts(s, e) {
+      var c = college(e.school), p = {};
+      p.time = clamp(50 + (api.ovr(s) - e.starter.ovr) * 3 + (e.starter.yr >= 3 ? 8 : 0), 0, 100);
+      p.prestige = clamp([0, 15, 35, 55, 78, 95][c.prestige] - { d1: 0, d2: 20, juco: 35 }[c.tier || "d1"], 0, 100);
+      p.nil = e.status === "walkon" ? 0 : clamp(Math.sqrt(e.nil / 200) * 100, 0, 100);
+      p.school = c.academics * 20;
+      p.home = isHome(s, c) ? 100 : 35;
+      p.scheme = 50 + fit(s.arch, e.scheme) * 40;
+      var keys = Object.keys(PRIOS), main = s.market.prios, rest = keys.filter(function (k) { return main.indexOf(k) < 0; });
+      var total = (p[main[0]] + p[main[1]]) * 0.35 + rest.reduce(function (n, k) { return n + p[k]; }, 0) / rest.length * 0.3;
+      return { total: Math.round(total), parts: p };
+    }
+    function fitOf(s, e) { return fitParts(s, e).total; }
+    function knows(e) { return !!(e.visited || e.known); }
 
     function openHigh(s) {
       var m = s.market = newMarket(s, "hs");
@@ -123,16 +152,49 @@
       m.score = Math.round((range[0] + rnd(s) * (range[1] - range[0])) * 10) / 10;
       m.startStars = s.stars;
       m.gpa = Math.round((2.6 + rnd(s)) * 100) / 100;
-      (BOARD[s.stars] || BOARD[3]).forEach(function (p) { addSchool(s, p); });
-      (LOWER_BOARD[s.stars] || []).forEach(function (t) { addSchool(s, t[1], undefined, t[0]); }); // Division II and junior colleges
+      m.season = { g: 0, w: 0, l: 0, cmp: 0, att: 0, yds: 0, td: 0, int: 0, po: "", honor: "" };
+      /* Every school that could plausibly want you has heard of you, some more than others. */
+      D.COLLEGES.forEach(function (c) {
+        var gap = m.score - need("hs", c);
+        if (gap < -10 || gap > REACH[c.tier || "d1"]) return;
+        if (chance(s, clamp(0.92 - Math.abs(gap - 2) * 0.03, 0.05, 0.95) * Math.min(1.15, exposure(s)) * (isHome(s, c) ? 1.3 : 1))) addCollege(s, c);
+      });
+      /* How many have already offered depends on your rank. */
+      var n = OFFER_N[s.stars][0] + Math.floor(rnd(s) * (OFFER_N[s.stars][1] - OFFER_N[s.stars][0] + 1));
+      var cands = m.schools.filter(function (e) { var c = college(e.school); return gapFor(s, e) >= -2 && gpaOf(s) >= minGpa(c) && c.prestige <= s.stars + 1; })
+        .map(function (e) { return { e: e, k: worth(college(e.school)) + gauss(s) * 30 + (isHome(s, college(e.school)) ? 12 : 0) }; })
+        .sort(function (x, y) { return y.k - x.k; });
+      var chosen = {};
+      cands.slice(0, n).forEach(function (x) { x.e.status = "offer"; x.e.interest = Math.max(x.e.interest, 66); chosen[x.e.school] = 1; });
+      m.schools.forEach(function (e) { if (!chosen[e.school]) e.interest = Math.max(12, Math.min(e.interest, s.stars >= 3 ? 60 : 54) - ri(s, 0, 26)); });
       review(s, true);
-      if (!offers(s).length) { // somebody always wants you
-        var best = m.schools.slice().sort(function (a, b) { return gapFor(s, b) - gapFor(s, a); })[0];
-        best.interest = 66; best.status = gapFor(s, best) >= -2 ? "offer" : "walkon";
-      }
+      m.schools.forEach(function (e) { if (e.status === "offer") setDeadline(s, e); });
       s.offers = [];
       s.phase = "recruit";
-      say(s, "Your senior year starts now. " + offers(s).length + " school" + (offers(s).length > 1 ? "s have" : " has") + " already offered.");
+      var k = offers(s).length;
+      say(s, "Your senior year starts now. " + (k ? k + " school" + (k > 1 ? "s have" : " has") + " already offered." : "Nobody has offered yet. " + (m.schools.length ? m.schools.length + " school" + (m.schools.length > 1 ? "s are" : " is") + " keeping an eye on you." : "No school is watching you yet.")));
+      if (s.hs) say(s, "Home: " + s.hs.name + ", " + s.hs.city + ", " + s.hs.st + ".");
+    }
+    /* How well known you are: a one star has to chase schools, a five star has them chasing him. */
+    function visibility(s) { return clamp((s.market.score - 60) / 35, 0.2, 1); }
+    function exposure(s) { return 0.8 + (s.hs ? s.hs.p : 3) * 0.1; }
+    /* Elite programs give you a short window before the offer goes to somebody else. */
+    function setDeadline(s, e) {
+      var c = college(e.school);
+      if (s.market.kind === "hs" && (c.tier || "d1") === "d1" && c.prestige >= 4 && !s.market.final) e.deadline = s.market.step + 2;
+    }
+    /* New schools notice you as your grade, your exposure and your film improve. */
+    function discover(s, mult) {
+      var m = s.market, found = [];
+      D.COLLEGES.forEach(function (c) {
+        if (onBoard(s, c.name) || (s.school && s.school.name === c.name)) return;
+        var gap = m.score - need("hs", c);
+        if (gap < -10 || gap > REACH[c.tier || "d1"]) return;
+        var p = clamp(0.2 - Math.abs(gap - 2) * 0.01, 0.02, 0.2) * exposure(s) * (isHome(s, c) ? 1.5 : 1) * (m.buzz || 1) * (mult || 1);
+        if (chance(s, p)) { addCollege(s, c, clamp(Math.round(28 + gap * 1.5 + gauss(s) * 6), 12, 52)); found.push(c.name); }
+      });
+      if (found.length) say(s, found.length <= 3 ? found.join(", ") + (found.length > 1 ? " are" : " is") + " now scouting you." : found.slice(0, 2).join(", ") + " and " + (found.length - 2) + " more schools are now scouting you.");
+      return found.length;
     }
 
     /* What the portal thinks you're worth, and why. */
@@ -188,7 +250,9 @@
         list.push(o);
       }
       if (e.status === "gone") return list;
+      if (!knows(e)) add("research", "Research the program", "Free: see their QB room, scheme and money", 0);
       if (!m.final) {
+        if (m.kind === "hs" && isHome(s, college(e.school))) add("unofficial", "Unofficial visit (in-state)", "Drive over for the day. Interest up, no official visit used", 1);
         add("call", "Call the coach", "Interest up a little", 1);
         if (!offered(e)) add("film", "Send your film", "Interest up a little, more if you're good enough", 1);
         if (period.camp) add("camp", "Attend their camp", "Show out for a big jump, flop and lose interest", 1);
@@ -212,7 +276,9 @@
 
     function personalActions(s) {
       var m = s.market, list = [];
-      if (m.kind !== "hs" || m.final) return list;
+      if (m.final) return list;
+      list.push(btn("mk:browse", "Find more schools", { desc: "Free: put any school on your board, there is no limit" }));
+      if (m.kind !== "hs") return list;
       function add(id, label, desc) {
         var used = m.done[id];
         var o = btn("mk:" + id, label, { desc: used ? "Done for this month" : desc });
@@ -222,17 +288,29 @@
       if (PERIODS.hs[m.step].camp) add("showcase", "National showcase", "Your recruiting rank can jump, or slide");
       add("train", "Train", "XP toward your ratings");
       add("study", "Study", "Raises your high school GPA");
-      add("media", "Post highlights", "More fans, a little interest everywhere");
+      add("media", "Post highlights", "More fans, more schools find you");
+      add("family", "Family meeting", "Talk through what matters. A few schools' fit becomes clear");
       return list;
     }
 
     function offerFrom(s, e) {
       return { school: e.school, walkOn: e.status === "walkon", off: e.off, def: e.def, starter: e.starter,
         scheme: e.scheme, coach: e.coach, nil: e.status === "walkon" ? 0 : e.nil, promise: !!e.promise,
-        visited: e.visited, loyal: s.market.verbal === e.school };
+        visited: e.visited, loyal: s.market.verbal === e.school, match: fitOf(s, e), home: isHome(s, college(e.school)) };
+    }
+
+    /* Saves from before the senior-year rework have no priorities or season yet. */
+    function repair(s) {
+      var m = s.market;
+      if (!m) return;
+      if (!m.prios) m.prios = shuffle(s, Object.keys(PRIOS)).slice(0, 2);
+      if (!m.filter) m.filter = "all";
+      if (m.buzz === undefined) m.buzz = 1;
+      if (m.kind === "hs" && !m.season) m.season = { g: 0, w: 0, l: 0, cmp: 0, att: 0, yds: 0, td: 0, int: 0, po: "", honor: "" };
     }
 
     function perform(s, id, name) {
+      repair(s);
       var m = s.market;
       if (!m || (s.phase !== "recruit" && s.phase !== "portal")) return;
       if (id === "open") { if (entry(s, name)) m.focus = name; return; }
@@ -240,6 +318,20 @@
       if (id === "end") { if (!m.final) endPeriod(s); return; }
       if (id === "skip") { if (m.kind === "hs") skip(s); return; }
       if (id === "stay") { if (m.kind === "portal" && !m.must) stay(s); return; }
+      if (id === "browse") { m.browse = true; m.focus = null; return; }
+      if (id === "closebrowse") { m.browse = false; return; }
+      if (id === "filter") { m.filter = name || "all"; return; }
+      if (id === "add") {
+        var c = D.COLLEGES.filter(function (x) { return x.name === name; })[0];
+        if (c && !onBoard(s, name)) {
+          var g = m.score - need(m.kind, c);
+          var ne = addCollege(s, c, clamp(Math.round(24 + g * 1.2), 8, 40));
+          m.news = []; say(s, "You reached out to " + name + ". They've got your name now.");
+          m.focus = name; m.browse = false;
+          if (ne) review(s);
+        }
+        return;
+      }
 
       var e = m.focus && entry(s, m.focus);
       var list = e ? schoolActions(s, e) : personalActions(s);
@@ -250,7 +342,11 @@
         m.done[id] = 1; m.actions--;
         if (id === "train") { var got = api.addXP(s, 24); say(s, got ? "Good work in the weight room and on the field. +" + got + " XP." : "Good work, but you're at your ceiling for now."); }
         if (id === "study") { m.gpa = Math.min(4, Math.round((m.gpa + 0.2) * 100) / 100); say(s, "GPA is now " + m.gpa.toFixed(2) + "."); }
-        if (id === "media") { s.pop = clamp(s.pop + 5, 0, 100); m.schools.forEach(function (x) { if (x.status !== "gone") bump(s, x, 2); }); say(s, "Your highlights are getting around."); }
+        if (id === "media") { s.pop = clamp(s.pop + 5, 0, 100); m.buzz = Math.min(2.5, (m.buzz || 1) + 0.3); m.schools.forEach(function (x) { if (x.status !== "gone") bump(s, x, 2); }); say(s, "Your highlights are getting around."); discover(s, 1.5); }
+        if (id === "family") {
+          m.schools.filter(function (x) { return x.status !== "gone" && !knows(x); }).sort(function (a, z) { return z.interest - a.interest; }).slice(0, 3).forEach(function (x) { x.known = true; });
+          say(s, "Your family says what matters most: " + PRIOS[m.prios[0]].toLowerCase() + " and " + PRIOS[m.prios[1]].toLowerCase() + ". Your top schools are now easier to judge.");
+        }
         if (id === "showcase") shift(s, clamp(gauss(s) * 1.6 + 0.5 + (api.ovr(s) - baseOvr(m.startStars)) * 0.12, -2.5, 3.5), "At the showcase");
         review(s);
         return;
@@ -266,7 +362,13 @@
         say(s, "You decommitted from " + e.school + ". They've moved on.");
         return;
       }
+      if (id === "research") {
+        m.done[id + e.school] = 1; e.known = true;
+        say(s, "You dug into " + e.school + ": their quarterback room, scheme and money are on the page now.");
+        return;
+      }
       m.done[id + e.school] = 1; m.actions--;
+      if (id === "unofficial") { e.known = true; bump(s, e, ri(s, 4, 8)); say(s, "You spent a day at " + e.school + " without using an official visit."); }
       if (id === "call") { var up = ri(s, 4, 8); bump(s, e, up); say(s, "Good talk with the " + e.school + " coaches."); }
       if (id === "film") { bump(s, e, ri(s, 2, 7) + (gapFor(s, e) > 0 ? 3 : 0)); say(s, e.school + " has your film."); }
       if (id === "camp") {
@@ -275,8 +377,10 @@
         say(s, show >= 12 ? "You lit up the " + e.school + " camp." : show >= 2 ? "A solid day at the " + e.school + " camp." : "Rough day at the " + e.school + " camp.");
       }
       if (id === "visit") {
-        m.visits--; e.visited = true; bump(s, e, ri(s, 9, 15));
-        say(s, "Great visit to " + e.school + ". You got a look at the quarterback room.");
+        m.visits--; e.visited = true;
+        var ev = pick(s, VISIT_EVENTS);
+        bump(s, e, ri(s, 9, 15) + ev[1]);
+        say(s, "Visit to " + e.school + ": " + ev[0] + " You saw the quarterback room.");
       }
       if (id === "nil") {
         e.asked.nil = true;
@@ -297,38 +401,70 @@
     /* Your recruiting grade moves; a new star brings bigger schools calling. */
     function shift(s, amount, when) {
       var m = s.market, before = s.stars;
-      m.score = Math.round(clamp(m.score + amount, 72, 99.9) * 10) / 10;
+      m.score = Math.round(clamp(m.score + amount, 60, 99.9) * 10) / 10;
       s.stars = starsFor(m.score);
       say(s, when + " your grade went " + (amount >= 0.05 ? "up" : amount <= -0.05 ? "down" : "nowhere") + ": " + m.score.toFixed(1) + ".");
       if (s.stars > before) {
         say(s, "You're now a " + s.stars + " star recruit!");
-        [Math.min(5, s.stars), Math.max(1, s.stars - 1)].forEach(function (p) {
-          var e = addSchool(s, p);
-          if (e) { e.interest = Math.max(e.interest, 56); say(s, e.school + " started recruiting you."); }
-        });
+        var n = discover(s, 3);
+        m.schools.forEach(function (e) { if (e.status === "watch") bump(s, e, 4); });
+        if (!n) say(s, "More coaches are paying attention.");
       } else if (s.stars < before) say(s, "You dropped to " + s.stars + " stars.");
     }
 
-    function highSchoolGames(s) {
-      var m = s.market, games = ri(s, 3, 4), o = api.ovr(s);
-      var wins = clamp(Math.round(games * (0.6 + (o - 55) * 0.012) + gauss(s) * 0.8), 0, games);
-      var yards = Math.round(games * clamp(185 + (o - 55) * 6 + gauss(s) * 35, 80, 420));
-      var td = Math.max(0, Math.round(games * clamp(1.8 + (o - 55) * 0.07 + gauss(s) * 0.5, 0.3, 5)));
-      var int = Math.max(0, Math.round(games * clamp(0.8 - (o - 55) * 0.02 + gauss(s) * 0.3, 0, 2)));
-      say(s, "Your team went " + wins + "-" + (games - wins) + ": " + yards + " yds, " + td + " TD, " + int + " INT.");
-      api.addXP(s, 22 + wins * 4);
-      shift(s, clamp(gauss(s) * 1.2 + (o - baseOvr(m.startStars)) * 0.15 + (wins / games - 0.55) * 1.2, -2.5, 2.5), "After those games");
+    /* A real senior season: each game gets a result and a stat line, and your production moves your grade. */
+    function highSchoolGames(s, period) {
+      var m = s.market, o = api.ovr(s), se = m.season, p = s.hs ? s.hs.p : 3;
+      var winP = clamp(0.38 + p * 0.075 + (o - 55) * 0.006, 0.15, 0.92);
+      var w0 = se.w, g0 = se.g, y0 = se.yds, t0 = se.td;
+      if (m.form === undefined) m.form = gauss(s); // some seniors just have a year, good or bad, that carries through every game
+      var flow = clamp(1 + m.form * 0.14, 0.65, 1.7);
+      for (var i = 0; i < period.games; i++) {
+        var breakout = chance(s, 0.04), mult = (breakout ? 1.7 : 1) * flow;
+        var att = ri(s, 20, 32), pct = clamp(0.5 + (o - 55) * 0.006 + gauss(s) * 0.05, 0.35, 0.85);
+        var yds = Math.round(clamp(185 + (o - 55) * 6 + gauss(s) * 40, 70, 440) * mult);
+        var td = Math.max(0, Math.round(clamp((1.8 + (o - 55) * 0.07) * (0.5 + flow * 0.5) + gauss(s) * 0.9, 0, 7) + (breakout ? 2 : 0)));
+        var int = Math.max(0, Math.round(clamp(0.8 - (o - 55) * 0.02 + gauss(s) * 0.7, 0, 3)));
+        se.g++; se.att += att; se.cmp += Math.round(att * pct); se.yds += yds; se.td += td; se.int += int;
+        if (chance(s, winP + (breakout ? 0.1 : 0))) se.w++; else se.l++;
+        if (breakout) { say(s, "You had a monster game: " + yds + " yards and " + td + " touchdowns. The clip is everywhere."); m.buzz = Math.min(2.5, (m.buzz || 1) + 0.3); }
+      }
+      var gp = se.g - g0, wins = se.w - w0, ypg = (se.yds - y0) / gp, tpg = (se.td - t0) / gp;
+      say(s, "Your team went " + wins + "-" + (gp - wins) + " this month: " + (se.yds - y0) + " yds, " + (se.td - t0) + " TD.");
+      api.addXP(s, 18 + wins * 4);
+      var base = baseOvr(m.startStars), expY = 185 + (base - 55) * 6, expT = 1.8 + (base - 55) * 0.07;
+      var amount = clamp(gauss(s) * 0.9 + (ypg - expY) / 55 + (tpg - expT) * 0.35 + (wins / gp - 0.6) * 1.2, -2.5, 3.5);
+      var bonus = 0;
+      if (period.playoffs) {
+        var made = se.w >= Math.ceil(se.g * 0.5), rounds = 0;
+        if (made) {
+          while (rounds < 4 && chance(s, clamp(winP - 0.08, 0.1, 0.85))) rounds++;
+          se.po = rounds >= 4 ? "State champions" : rounds === 3 ? "Lost in the state final" : rounds === 2 ? "Lost in the state semifinal" : rounds === 1 ? "Lost in the quarterfinal" : "Lost in the first round";
+          if (rounds >= 4) bonus += 1; else if (rounds >= 2) bonus += 0.4;
+        } else se.po = "Missed the playoffs";
+        say(s, se.po + ".");
+        var line = se.yds / se.g;
+        if (se.yds >= 2400 && se.td >= 26 && se.w / se.g >= 0.6 || se.yds >= 3000) { se.honor = se.yds >= 3400 ? "All-State first team" : "All-District first team"; bonus += se.yds >= 3400 ? 2 : 1; say(s, "You were named " + se.honor + ".");
+        } else if (line >= 190) se.honor = "All-District honorable mention";
+        say(s, "Senior season: " + se.w + "-" + se.l + ", " + se.cmp + "/" + se.att + ", " + se.yds + " yds, " + se.td + " TD, " + se.int + " INT.");
+      }
+      shift(s, clamp(amount + bonus, -2.5, 6), "After those games");
     }
 
     function endPeriod(s) {
       var m = s.market, period = PERIODS[m.kind][m.step];
       m.news = [];
-      if (period.games) highSchoolGames(s);
+      if (period.games) highSchoolGames(s, period);
       m.schools.forEach(function (e) {
         if (e.status === "gone") return;
         if (m.verbal === e.school) { bump(s, e, 2); return; }
         var contacted = ["call", "film", "camp", "visit"].some(function (a) { return m.done[a + e.school]; });
-        var drift = clamp(gapFor(s, e) * 0.7, -5, 4) + gauss(s) * 2.5 - (contacted ? 0 : 2) - (m.verbal ? 7 : 0);
+        var drift = clamp(gapFor(s, e) * 0.7, -5, 4) + gauss(s) * 2.5 - (contacted ? 0 : 2) - (m.verbal ? 7 : 0) + (fitOf(s, e) - 55) * 0.05;
+        if (m.kind === "hs") {
+          /* a school keeps chasing players around its own level, and loses interest in ones far above or below it */
+          var g = gapFor(s, e), target = 82 - (g < 2 ? (2 - g) * 2.4 : (g - 2) * 1.0) - (1 - visibility(s)) * 55 + (fitOf(s, e) - 55) * 0.15 + (contacted ? 4 : 0);
+          drift = clamp((target - e.interest) * 0.4, -8, 8) + gauss(s) * 2 - (m.verbal ? 7 : 0);
+        }
         bump(s, e, Math.round(drift));
       });
       /* Other quarterbacks take spots while you wait. */
@@ -336,11 +472,30 @@
         if (m.verbal === e.school || offers(s).length < 2) return;
         var p = Math.min(5, college(e.school).prestige + ({ d1: 1, d2: 0, juco: -1 }[college(e.school).tier || "d1"]));
         var risk = (m.kind === "hs" ? 0.03 : 0.07) + Math.max(0, p - 2) * 0.045;
+        if (m.kind === "hs") risk *= clamp((6 - s.stars) * 0.25, 0.25, 1); // a highly rated quarterback is the one they are all chasing
         if (m.kind === "hs" && m.step === 0) risk = 0;
         if (chance(s, risk * (e.interest >= 80 ? 0.4 : 1))) { e.status = "gone"; say(s, e.school + " took another quarterback."); }
       });
-      if (m.kind === "hs") m.gpa = Math.max(1.5, Math.round((m.gpa - 0.06) * 100) / 100);
+      if (m.kind === "hs") {
+        m.gpa = Math.max(1.5, Math.round((m.gpa - 0.06) * 100) / 100);
+        /* the best programs sweeten offers to win a quarterback, and want an answer */
+        var bids = 0;
+        offers(s).forEach(function (e) {
+          if (bids < 2 && e.status === "offer" && e.interest >= 75 && m.verbal !== e.school && chance(s, 0.2)) {
+            e.nil = Math.round(e.nil * 1.12) + 3; bids++; say(s, e.school + " sweetened its NIL offer to " + api.money(e.nil) + ".");
+          }
+        });
+      }
       m.step++;
+      if (m.kind === "hs") {
+        m.buzz = 1 + ((m.buzz || 1) - 1) * 0.6;
+        offers(s).forEach(function (e) {
+          if (e.deadline === undefined || m.verbal === e.school || e.deadline > m.step) return;
+          if (chance(s, (e.interest >= 80 ? 0.2 : 0.35) * clamp((6 - s.stars) * 0.3, 0.3, 1))) { e.status = "gone"; e.deadline = undefined; say(s, e.school + " pulled its offer after you didn't commit."); }
+          else { e.deadline = m.step + 1; say(s, e.school + " is losing patience. Last call."); }
+        });
+        if (m.step < PERIODS.hs.length) discover(s, 1);
+      }
       m.actions = ACTIONS[m.kind]; m.done = {}; m.focus = null;
       review(s);
       if (m.step >= PERIODS[m.kind].length) {
@@ -366,6 +521,7 @@
         list = [offerFrom(s, last)];
       }
       list.forEach(function (o) { o.gpa = m.gpa; });
+      if (s.hs) s.hs.season = m.season;
       s.offers = list;
       s.market = null;
       s.phase = "commit";
@@ -375,6 +531,7 @@
       var m = s.market, offer = offerFrom(s, e);
       if (m.kind === "hs") {
         offer.early = true; offer.gpa = m.gpa;
+        if (s.hs) s.hs.season = m.season;
         s.market = null;
         api.enroll(s, offer);
       } else {
@@ -425,17 +582,23 @@
 
     function schoolView(s, v, e) {
       var m = s.market, c = college(e.school), b = v.blocks, f = fit(s.arch, e.scheme);
-      var known = e.visited;
+      var known = knows(e), fp = known ? fitParts(s, e) : null;
       v.title = c.name;
       if (m.news.length) b.push({ t: "list", items: m.news.slice() });
       b.push({ t: "bars", rows: [["Interest in you", Math.round(e.interest), 100, statusWord(s, e), offered(e) ? "good" : e.status === "gone" ? "bad" : ""]] });
-      var rows = [["Level", tierOf(c).name], ["Prestige", api.stars(c.prestige)], ["Conference", c.conf],
+      var rows = [["Level", tierOf(c).name], ["Prestige", api.stars(c.prestige)], ["Conference", c.conf + (api.HS.COLLEGE_ST[c.name] ? ", " + api.HS.COLLEGE_ST[c.name] + (isHome(s, c) ? " (your home state)" : "") : "")],
         ["Scheme", e.scheme + " (" + fitText(f) + ")"], ["Offense / Defense", e.off + " / " + e.def],
         ["Academics", "Needs " + minGpa(c).toFixed(1) + " GPA (yours " + gpaOf(s).toFixed(2) + ")"],
         ["QB1", known ? e.starter.name + ", " + e.starter.ovr + " OVR " + api.yearName(e.starter.yr) : "Visit to find out"],
         ["QB coach", known ? e.coach + " of 5" : "Visit to find out"],
         ["NIL a year", e.status === "walkon" ? "None for walk-ons" : offered(e) || known ? api.money(e.nil) : "Unknown"]];
       if (e.promise) rows.push(["Promise", "First shot at the starting job"]);
+      if (fp) rows.push(["Fit with what you want", fp.total + " of 100"]);
+      if (fp) m.prios.forEach(function (k) { rows.push(["  " + PRIOS[k], Math.round(fp.parts[k]) + ""]); });
+      if (e.deadline !== undefined && offered(e) && m.verbal !== e.school) {
+        var last = PERIODS.hs[Math.min(PERIODS.hs.length - 1, Math.max(0, e.deadline - 1))];
+        rows.push(["Offer expires", "After " + last.name]);
+      }
       b.push({ t: "kv", rows: rows });
       var list = schoolActions(s, e);
       if (list.length) {
@@ -445,16 +608,38 @@
       v.actions.push(btn("mk:back", "Back to the board", { primary: true }));
     }
 
+    function browseView(s, v) {
+      var m = s.market, b = v.blocks;
+      v.title = "Find more schools";
+      var rest = D.COLLEGES.filter(function (c) { return !onBoard(s, c.name) && !(s.school && s.school.name === c.name); })
+        .sort(function (a, z) { return worth(z) - worth(a); });
+      b.push({ t: "text", text: "Any school can scout you. Reach out and they'll look at your film. Anyone you contact is added to your board, and there's no limit. " + rest.length + " schools aren't watching yet." });
+      function chanceWord(c) { var g = m.score - need(m.kind, c); return g >= 8 ? "Strong" : g >= -2 ? "Match" : g >= -8 ? "Reach" : "Long shot"; }
+      if (rest.length) b.push({ t: "table", head: ["School", "Lvl", "State", "Chance"],
+        rows: rest.map(function (c) { return [c.name, level(c), api.HS.COLLEGE_ST[c.name] || "", chanceWord(c)]; }),
+        act: rest.map(function (c) { return "mk:add:" + c.name; }) });
+      v.actions.push(btn("mk:closebrowse", "Back to the board", { primary: true }));
+      return v;
+    }
+
     function view(s, v) {
+      repair(s);
       var m = s.market, hs = m.kind === "hs", period = PERIODS[m.kind][m.step], b = v.blocks;
       var e = m.focus && entry(s, m.focus);
       if (e) return schoolView(s, v, e);
+      if (m.browse) return browseView(s, v);
       v.title = hs ? period.name + ": " + period.title : "Transfer Portal: " + period.title;
       if (m.news.length) b.push({ t: "list", items: m.news.slice() });
       if (hs) {
-        b.push({ t: "kv", rows: [["Recruit grade", m.score.toFixed(1) + " (" + s.stars + " star)"], ["High school GPA", m.gpa.toFixed(2)],
-          ["Visits left", String(m.visits)], ["Actions this month", String(m.actions)],
-          ["Commitment", m.verbal || "Open"]] });
+        var se = m.season, hsr = s.hs;
+        var rows = [["Recruit grade", m.score.toFixed(1) + " (" + s.stars + " star)"]];
+        if (hsr) rows.push(["Quarterback rank", "#" + api.HS.natRank(m.score) + " nationally, #" + api.HS.stateRank(m.score, hsr.st) + " in " + hsr.state],
+          ["High school", hsr.name + ", " + hsr.city + " (" + hsr.region + ")"]);
+        if (se && se.g) rows.push(["Senior season", se.w + "-" + se.l + ", " + se.yds + " yds, " + se.td + " TD, " + se.int + " INT" + (se.po ? " | " + se.po : "")]);
+        rows.push(["What you want", m.prios.map(function (k) { return PRIOS[k]; }).join(" and ")],
+          ["High school GPA", m.gpa.toFixed(2)], ["Offers", String(offers(s).length) + " of " + m.schools.filter(function (x) { return x.status !== "gone"; }).length + " schools"],
+          ["Visits left", String(m.visits)], ["Actions this month", String(m.actions)], ["Commitment", m.verbal || "Open"]);
+        b.push({ t: "kv", rows: rows });
         if (period.early) b.push({ t: "text", text: "Early signing is open: pick a school with an offer to sign now, or wait for February." });
       } else {
         b.push({ t: "kv", rows: m.why.map(function (r, i) { return [r[0], (i && r[1] > 0 ? "+" : "") + r[1]]; })
@@ -465,14 +650,26 @@
           ? s.school.name + " wants you back: " + api.money(m.keep.nil) + " in NIL money if you stay."
           : s.school.name + " isn't fighting to keep you. Coming back will cost coach trust." });
       }
+      var live = m.schools.filter(function (x) { return x.status !== "gone"; });
+      var FILTERS = [["all", "All", live.length], ["offers", "Offers", live.filter(offered).length],
+        ["d1", "Division I", live.filter(function (x) { return (college(x.school).tier || "d1") === "d1"; }).length],
+        ["lower", "D2 and JUCO", live.filter(function (x) { return (college(x.school).tier || "d1") !== "d1"; }).length],
+        ["home", "In-state", live.filter(function (x) { return isHome(s, college(x.school)); }).length]];
+      var flt = m.filter || "all";
       b.push({ t: "heading", text: "Your board - tap a school" });
-      var board = m.schools.slice().sort(function (a, z) {
+      b.push({ t: "options", items: FILTERS.map(function (f) { return { id: "mk:filter:" + f[0], label: f[1] + " " + f[2], on: flt === f[0] }; }) });
+      var board = m.schools.filter(function (x) {
+        var c = college(x.school), t = c.tier || "d1";
+        return flt === "all" ? true : flt === "offers" ? offered(x) : flt === "d1" ? t === "d1" && x.status !== "gone" : flt === "lower" ? t !== "d1" && x.status !== "gone" : isHome(s, c) && x.status !== "gone";
+      }).sort(function (a, z) {
         function rank(x) { return m.verbal === x.school ? 3 : offered(x) ? 2 : x.status === "gone" ? 0 : 1; }
-        return rank(z) - rank(a) || z.interest - a.interest;
+        return rank(z) - rank(a) || worth(college(z.school)) * (offered(z) ? 1 : 0) - worth(college(a.school)) * (offered(a) ? 1 : 0) || z.interest - a.interest;
       });
-      b.push({ t: "table", head: ["School", "Lvl", "Int", "Status"],
-        rows: board.map(function (x) { return [x.school, level(college(x.school)), x.status === "gone" ? "-" : String(Math.round(x.interest)), statusWord(s, x)]; }),
+      if (!board.length) b.push({ t: "text", text: flt === "offers" ? "No offers yet. Camps, film and a big season will change that." : "Nothing here." });
+      else b.push({ t: "table", head: ["School", "Lvl", "Int", "Fit", "Status"],
+        rows: board.map(function (x) { return [x.school + (isHome(s, college(x.school)) ? " *" : ""), level(college(x.school)), x.status === "gone" ? "-" : String(Math.round(x.interest)), knows(x) && x.status !== "gone" ? String(fitOf(s, x)) : "?", statusWord(s, x)]; }),
         act: board.map(function (x) { return "mk:open:" + x.school; }) });
+      if (hs || m.kind === "portal") b.push({ t: "text", text: "* is in your home state. Fit shows once you've researched or visited a school." });
       var mine = personalActions(s);
       if (mine.length) { b.push({ t: "heading", text: "Work on yourself" }); b.push({ t: "choices", items: mine }); }
       if (hs) {
@@ -491,6 +688,8 @@
       var lines = ["Scheme: " + o.scheme + " (" + fitText(fit(s.arch, o.scheme)) + ")",
         o.visited ? "QB coach " + o.coach + " of 5" : "QB coach: never visited",
         o.walkOn ? "No NIL money" : "NIL " + api.money(o.nil) + " a year"];
+      if (o.match !== undefined) lines.push("Fit with what you want: " + o.match + " of 100");
+      if (o.home) lines.push("In your home state");
       if (o.loyal) lines.unshift("You committed here");
       return lines;
     }

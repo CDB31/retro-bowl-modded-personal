@@ -71,22 +71,34 @@ The game opens straight into career mode. Pick one of three save slots, then cre
 
 ### Recruiting
 
-Your senior year runs from June to February. Each month you get 3 actions to spend on schools or on yourself.
+The career opens at the start of your **senior year of high school**. Pick your play style, a **1 to 5 star** rating, and a real high school: 1,475 real schools across all 50 states, 5 per district or region, or leave it random. A school's football reputation (1 to 5) decides how well it wins and how many scouts show up. Everything that happens at those schools is made up.
 
-- **Your board** lists about 10 schools with their interest in you. Tap a school to call the coach, send film, attend its June camp or take one of 5 official visits.
-- **Work on yourself**: train for XP, study to raise your GPA, post highlights, or enter the June national showcase.
-- **Recruit grade**: high school games and the showcase move it. Gain a star and bigger programs start calling.
-- **Offers** need enough interest, a good enough grade and the school's GPA minimum. Reach schools may only offer a walk-on spot. Offers can be pulled, and other quarterbacks take spots while you wait.
-- A **visit** shows the school's QB1 and quarterback coach. If you never visit, you commit without knowing them.
-- **Verbal commitment** locks your spot and starts you with more coach trust, while other schools cool off. Backing out costs character.
-- **Early signing** in December gets you extra XP and trust. Otherwise pick from your offers on National Signing Day.
+**How many schools want you depends on your rank.** You start with:
+
+| Rating | Offers going into senior year |
+| --- | --- |
+| 5 star | 12 to 18, mostly top Division I programs, with more arriving as the season goes on |
+| 4 star | 6 to 10 |
+| 3 star | 2 to 4 |
+| 2 star | 0 or 1 |
+| 1 star | none. Expect Division II or junior college unless you have a huge senior year |
+
+Your board has **no cap**. Any school that could plausibly want you can start scouting you, and you can reach out to any other school yourself with **Find more schools** (free). Schools near your own level chase you hardest, and a school in your home state notices you sooner. A 1 star has to chase schools. A 5 star has them chasing him.
+
+- **A real senior season**: three months of games with win-loss records, stat lines, a playoff run and a possible All-District or All-State honor. Your production moves your **recruit grade**. A monster game can go viral, and some seniors simply have a better year than their rating suggests. Quarterback rank shows nationally and in your state.
+- **Four actions a month** on schools or yourself. Per school: research the program (free), call the coach, send film, attend a camp, an unofficial visit (in-state only, no limit) or one of 5 official visits. Visits can go well or badly.
+- **What you want**: your family cares about two things (playing time, winning, NIL money, academics, staying close to home or scheme fit). Each school gets a **fit score** from that. Better fit means a school keeps chasing you and you start with more coach trust.
+- **Offers and deadlines**: offers need interest, a good enough grade and the school's GPA minimum. Elite programs give you a short window and may pull the offer, and sweeten NIL money when they are fighting for you. Other quarterbacks take spots too.
+- **Work on yourself**: train, study, post highlights (more schools find you), a family meeting, or the June national showcase.
+- **Board filters** for offers, Division I, D2 and JUCO and in-state schools.
+- **Verbal commitment** locks your spot and starts you with more trust, while other schools cool off. Backing out costs character. **Early signing** in December gets extra XP and trust. Otherwise pick on National Signing Day.
 - **Skip to Signing Day** handles the rest for you.
 
 Each college has a **scheme** (Pro Style, Spread, Air Raid or Option) and a **QB coach** rated 1 to 5. A good fit and a good coach mean faster XP and more trust. **NIL money** is paid every college season.
 
 ### Division II and junior college
 
-Your board can include Division II schools and junior colleges (JUCOs), especially for 2 and 3 star recruits. Each level is its own league with its own schedule, conferences, poll and playoff:
+Your board can include Division II schools and junior colleges (JUCOs), especially for 1 to 3 star recruits. Each level is its own league with its own schedule, conferences, poll and playoff:
 
 | Level | Games | Playoff | Notes |
 |---|---|---|---|

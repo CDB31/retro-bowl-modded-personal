@@ -5,6 +5,7 @@
   var D = root.QBData || (typeof require === "function" ? require("./data.js") : null);
   var L = root.QBLeague || (typeof require === "function" ? require("./league.js") : null);
   var Market = root.QBRecruit || (typeof require === "function" ? require("./recruit.js") : null);
+  var HS = root.QBHighSchools || (typeof require === "function" ? require("./hs.js") : null);
   var Life = root.QBLife || (typeof require === "function" ? require("./life.js") : null);
 
   var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
@@ -216,6 +217,7 @@
     s.name = { first: cleanName(p.first, "Johnny"), last: cleanName(p.last, "Retro") };
     s.arch = arch.id;
     s.stars = rec.stars;
+    s.hs = (p.state && p.region && p.school && HS.find(p.state, p.region, p.school)) || HS.random(function () { return rnd(s); }, p.state);
     makeRatings(s, rec.base, ri(s, rec.pot[0], rec.pot[1]), arch.mod);
     s.xp = 0; s.xl = startLevel(s); s.sp = 0; s.cmax = undefined;
     sync(s);
@@ -247,7 +249,7 @@
     s.trust = offer.walkOn ? 28 : clamp(48 + Math.round(gap * 0.8), 38, 60);
     if (transfer) s.trust = clamp(48 + Math.round(gap * 0.5), 40, 58);
     /* what you were promised, how you arrived and whether the offense suits you */
-    s.trust = clamp(s.trust + fit * 3 + (offer.promise ? 10 : 0) + (offer.loyal ? 4 : 0) + (offer.early ? 4 : 0), 25, 72);
+    s.trust = clamp(s.trust + fit * 3 + (offer.promise ? 10 : 0) + (offer.loyal ? 4 : 0) + (offer.early ? 4 : 0) + (offer.match !== undefined ? Math.round((offer.match - 55) / 10) : 0), 25, 72);
     newClasses(s);
     if (offer.gpa) addGrades(s, Math.round((offer.gpa - 3.1) * 7));
   }
@@ -1820,7 +1822,7 @@
         if (b === "autostyle") s.autoStyle = D.AUTO_STYLES[(D.AUTO_STYLES.indexOf(s.autoStyle || "balanced") + 1) % D.AUTO_STYLES.length];
         break;
       case "spring": if (s.phase === "offseason" && s.year < 4 && !mustTransfer(s)) spring(s, b); break;
-      case "portal": if (s.phase === "offseason" && s.year < 4 && !s.flags["portal" + s.year]) R.openPortal(s); break;
+      case "portal": if (s.phase === "offseason" && s.year < 4 && (!s.flags["portal" + s.year] || mustTransfer(s))) R.openPortal(s); break;
       case "declare": if (s.phase === "offseason" && s.year >= 3 && !mustTransfer(s)) declare(s); break;
       case "combine": if (s.phase === "combine" && s.draft.step < 3) combineDrill(s, b); break;
       case "iq": if (s.phase === "combine" && s.draft.step >= 3 && s.draft.iq[s.draft.step - 3].order[Number(b)]) combineAnswer(s, Number(b)); break;
@@ -1856,7 +1858,7 @@
     migrate(s);
     if (!s.name) return { name: "QB Career", info: "" };
     var info;
-    if (s.phase === "commit" || s.phase === "recruit") info = s.stars + " star recruit";
+    if (s.phase === "commit" || s.phase === "recruit") info = s.stars + " star recruit" + (s.hs ? " | " + s.hs.name : "");
     else if (s.level === "college") info = YEAR_NAMES[s.year] + " | " + s.school.name;
     else info = (s.phase === "retired" ? "Retired" : "Age " + s.age) + " | " + nflTeam(s.teamUid).name;
     return { name: s.name.first + " " + s.name.last, info: info, ovr: ovr(s), stars: starRating(ovr(s)) };
@@ -1955,7 +1957,9 @@
     switch (s.phase) {
       case "create":
         v.title = "New QB Career";
-        b.push({ t: "create", archetypes: D.ARCHETYPES, recruits: D.RECRUIT });
+        b.push({ t: "create", archetypes: D.ARCHETYPES, recruits: D.RECRUIT, hs: HS.states().map(function (st) {
+          return { st: st, name: HS.STATES[st].name, regions: HS.regions(st).map(function (r) { return { name: r, schools: HS.schools(st, r).map(function (x) { return x[0] + " (" + x[1] + ")"; }), ids: HS.schools(st, r).map(function (x) { return x[0]; }) }; }) };
+        }) });
         break;
       case "commit":
         v.title = "National Signing Day";
@@ -2375,7 +2379,7 @@
   /* recruiting and the transfer portal */
   var R = Market({ D: D, clamp: clamp, rnd: rnd, ri: ri, chance: chance, gauss: gauss, pick: pick, shuffle: shuffle, randomName: randomName,
     college: college, ovr: ovr, addXP: addXP, btn: btn, money: money, stars: stars, cumGpa: cumGpa,
-    yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf });
+    yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf, HS: HS });
 
   Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege });
 

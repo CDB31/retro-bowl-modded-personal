@@ -169,6 +169,7 @@
   ];
 
   var RECRUIT = [
+    { stars: 1, name: "1 Star Long Shot", base: 43, pot: [66, 85], desc: "No offers. A big senior year or a junior college." },
     { stars: 2, name: "2 Star Walk-On", base: 49, pot: [72, 90], desc: "Nobody wants you. Yet." },
     { stars: 3, name: "3 Star Prospect", base: 57, pot: [76, 92], desc: "Solid. Must earn it." },
     { stars: 4, name: "4 Star Recruit", base: 65, pot: [83, 95], desc: "Highly rated." },

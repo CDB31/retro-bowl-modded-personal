@@ -16,7 +16,7 @@
   if (!active) { try { sessionStorage.removeItem(ACTIVE_KEY); } catch (e) {} }
   var state = active ? load(active) : null;
   var tab = "career";
-  var draft = { first: "", last: "", arch: "pocket", stars: 3 };
+  var draft = { first: "", last: "", arch: "pocket", stars: 3, state: "", region: "", school: "" };
   var isOpen = false;
   var notice = "";
 
@@ -446,6 +446,26 @@
       }
       picker("Play style", b.archetypes, "arch", function (a) { return a.id; }, function (a) { return a.name; });
       picker("Recruit rating (lower = harder)", b.recruits, "stars", function (r) { return r.stars; }, function (r) { return r.name; });
+      /* hometown: a real high school, or a random one */
+      d.appendChild(el("h3", "qbc-heading", "Your high school (your senior year starts now)"));
+      function select(label, options, value, onchange) {
+        var sel = el("select", "qbc-input");
+        sel.setAttribute("aria-label", label);
+        options.forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; if (o[0] === value) op.selected = true; sel.appendChild(op); });
+        sel.onchange = function () { onchange(sel.value); render(); };
+        return sel;
+      }
+      var st = (b.hs || []).filter(function (x) { return x.st === draft.state; })[0];
+      var rg = st && st.regions.filter(function (r) { return r.name === draft.region; })[0];
+      var row = el("div", "qbc-col");
+      row.appendChild(select("State", [["", "Random state"]].concat((b.hs || []).map(function (x) { return [x.st, x.name]; })), draft.state,
+        function (v) { draft.state = v; draft.region = ""; draft.school = ""; }));
+      if (st) row.appendChild(select("District", [["", "Random district"]].concat(st.regions.map(function (r) { return [r.name, r.name]; })), draft.region,
+        function (v) { draft.region = v; draft.school = ""; }));
+      if (rg) row.appendChild(select("School", [["", "Random school"]].concat(rg.ids.map(function (id, i) { return [id, rg.schools[i]]; })), draft.school,
+        function (v) { draft.school = v; }));
+      d.appendChild(row);
+      d.appendChild(el("p", "qbc-text", "Your star rating decides who is calling. A 5 star starts with a pile of Division I offers. A 1 star starts with none and has to earn one."));
       var go = button("Start career", "qbc-btn primary full", function () { send({ id: "create" }, draft); });
       go.dataset.action = "create";
       d.appendChild(go);

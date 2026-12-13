@@ -150,3 +150,6 @@
 .qbc-day-opt .qbc-choice-label{font-size:9px}
 .qbc-day-opt .qbc-choice-desc{font-size:7px;line-height:1.5;opacity:.85}
 .qbc-day-note{font-size:7px;line-height:1.6;opacity:.7;margin:2px 0 0}
+
+.qbc-col{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+select.qbc-input{font-size:9px;max-width:100%;text-overflow:ellipsis}
