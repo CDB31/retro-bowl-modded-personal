@@ -777,16 +777,23 @@
       if (e) return schoolView(s, v, e);
       if (m.browse) return browseView(s, v);
       v.title = hs ? period.name + ": " + period.title : "Transfer Portal: " + period.title;
+      if (hs && period.games) {
+        var gl = (m.sched || []).filter(function (g) { return g.period === m.step; }), ng = nextGame(m);
+        if (ng) {
+          b.push({ t: "big", text: "Game " + (m.season.g + 1) + (ng.round !== undefined ? " | " + ROUNDS[ng.round] : ""), tone: "gold" });
+          b.push({ t: "text", text: (ng.home ? "Home vs " : "Away at ") + ng.opp + ". Play it yourself: your passing, running and mistakes decide your grade, your stars and who calls." });
+          b.push({ t: "choices", items: [btn("mk:hsplay", "PLAY THE GAME", { desc: "Real football. This is what scouts see." })] });
+        }
+      }
       if (m.news.length) b.push({ t: "list", items: m.news.slice() });
+      if (hs && !period.games && m.step < 5 && !(m.season && m.season.g)) b.push({ t: "text", text: "Your senior season kicks off in the fall. Every game you play yourself counts toward your recruit grade, so the stars can rise or fall." });
       if (hs && period.games) {
         var gl = (m.sched || []).filter(function (g) { return g.period === m.step; }), ng = nextGame(m);
         b.push({ t: "heading", text: "Friday nights" });
         b.push({ t: "table", head: ["Game", "Result"], rows: gl.map(function (g) {
           return [(g.round !== undefined ? ROUNDS[g.round] + ": " : "") + (g.home ? "vs " : "at ") + g.opp, g.played ? (g.my > g.their ? "W " : "L ") + g.my + "-" + g.their : "-"];
         }) });
-        if (ng) b.push({ t: "choices", items: [
-          btn("mk:hsplay", "Play: " + (ng.home ? "vs " : "at ") + ng.opp, { desc: "A real game. How you play moves your recruit grade" }),
-          btn("mk:hssim", "Sim the game", { desc: "Quick result from your rating and the opponent" })] });
+        if (ng) b.push({ t: "choices", items: [btn("mk:hssim", "Sim this game instead", { desc: "Quick result from your rating. Less swing in your stars." })] });
         else b.push({ t: "text", text: gl.length ? "That's every game this month." : "No games this month." });
       }
       if (hs) {
@@ -832,7 +839,7 @@
       var mine = personalActions(s);
       if (mine.length) { b.push({ t: "heading", text: "Work on yourself" }); b.push({ t: "choices", items: mine }); }
       if (hs) {
-        v.actions.push(btn("mk:end", m.step === PERIODS.hs.length - 1 ? "Go to Signing Day" : (period.games && nextGame(m) ? "Sim the rest of " : "End ") + period.name, { primary: true }));
+        v.actions.push(btn("mk:end", m.step === PERIODS.hs.length - 1 ? "Go to Signing Day" : (period.games && nextGame(m) ? "Sim every remaining game in " : "End ") + period.name, { primary: !(period.games && nextGame(m)) }));
         v.actions.push(btn("mk:skip", "Skip to Signing Day", { confirm: "Let your coach handle the rest of recruiting?" }));
       } else {
         if (!m.final) v.actions.push(btn("mk:end", "End " + period.name, { primary: true }));
