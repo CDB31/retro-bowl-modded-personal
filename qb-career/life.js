@@ -9,7 +9,7 @@
 (function (root) {
   "use strict";
 
-  var H = null; // engine helpers: clamp, ri, chance, pick, applyFx, money, isCollege, randomName, cast, arrow
+  var H = null; // engine helpers: clamp, ri, chance, pick, applyFx, money, isCollege, randomName, cast, arrow, mail
   function bind(h) { H = h; }
 
   var SLOTS = 2;
@@ -401,6 +401,7 @@
     var pay = Math.round(b[1] * k * (0.7 + s.pop / 100) * (H.isCollege(s) ? 0.7 : 1.4) * (1 + ag * 0.2));
     l.offers.push({ brand: b[0], pay: Math.max(1, pay), weeks: H.ri(s, 6, 12), term: H.ri(s, 8, 16) + ag * 3, minChar: b[2] });
     note(s, b[0] + " wants to sign you.");
+    H.mail(s, b[0], "Sponsorship offer", b[0] + " wants to sign you for " + H.money(Math.max(1, pay)) + " a week. See the Money page in Life.", "life");
   }
 
   /* ---------- milestones ---------- */
@@ -412,6 +413,7 @@
       var fx = {}; Object.keys(g.fx).forEach(function (key) { fx[key] = key === "money" ? g.fx[key] * scale(s) : g.fx[key]; });
       H.applyFx(s, fx);
       note(s, "Milestone: " + g.name + ".");
+      H.mail(s, "Milestones", "Milestone: " + g.name, g.desc + " Reward: " + H.arrow(s, fx) + ".", "life");
       if (!quiet) s.queue.push({ k: "msg", title: "Milestone", blocks: [{ t: "big", text: g.name, tone: "gold" }, { t: "text", text: g.desc + " Done." }, { t: "text", text: H.arrow(s, fx), tone: "dim" }] });
     });
   }
@@ -467,6 +469,7 @@
       blocks.push({ t: "big", text: tierName(pid, after), tone: "gold" });
       if (perks.length) blocks.push({ t: "text", text: "Perk unlocked: " + perks[0][1] });
       note(s, p.short + " is now " + tierName(pid, after) + ".");
+      H.mail(s, p.name, "We're " + tierName(pid, after).toLowerCase() + " now", PEOPLE[pid].perks.filter(function (x) { return after >= x[0]; }).length ? "Perk unlocked: " + PEOPLE[pid].perks.filter(function (x) { return after >= x[0]; }).pop()[1] : p.short + " and you are getting closer.", "life");
     } else if (tier1 < tier0) note(s, "Things cooled with " + p.short + ".");
     else note(s, fill(a.name, p) + " with " + p.short + ".");
     if (!quiet) s.queue.unshift({ k: "msg", title: fill(a.name, p), blocks: blocks });
@@ -516,6 +519,7 @@
       l.deals.push({ brand: o.brand, pay: o.pay, weeks: o.term, minChar: o.minChar });
       l.signed++;
       note(s, "Signed with " + o.brand + ".");
+      H.mail(s, o.brand, "Welcome aboard", "Your deal is signed: " + H.money(o.pay) + " a week for " + o.term + " weeks.", "life");
       checkGoals(s);
     } else if (id === "pass") {
       l.offers.splice(Number(rest[0]), 1);
@@ -664,7 +668,6 @@
       b.push({ t: "people", items: P_ORDER.map(function (id2) { return personCard(s, id2, btn); }) });
       b.push({ t: "kv", rows: [["Locker room", Math.round(l.chem.team) + " (" + CHEM_NAME.team.toLowerCase() + ")"], ["Effect on the field", fx.join(", ") || "None yet"]] });
       if (canRunCaptain(s)) b.push({ t: "choices", items: [btn("life:captain", "Run for team captain", { desc: "Uses a hangout. Needs a tight locker room." })] });
-      if (l.log.length) { b.push({ t: "heading", text: "Lately" }); b.push({ t: "list", items: l.log }); }
     }
     return { title: "Life", blocks: b, actions: [] };
   }

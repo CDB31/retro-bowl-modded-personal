@@ -7,6 +7,8 @@
   var Market = root.QBRecruit || (typeof require === "function" ? require("./recruit.js") : null);
   var HS = root.QBHighSchools || (typeof require === "function" ? require("./hs.js") : null);
   var Lv = root.QBLevels || (typeof require === "function" ? require("../playbook/levels.js") : null);
+  var Inbox = root.QBInbox || (typeof require === "function" ? require("./inbox.js") : null);
+  var Rec = root.QBRecords || (typeof require === "function" ? require("./records.js") : null);
   var Life = root.QBLife || (typeof require === "function" ? require("./life.js") : null);
 
   var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
@@ -202,6 +204,9 @@
     return Math.round(clamp(60 * (1 - w) + g * w, 0, 100));
   }
   function letter(g) { return g >= 88 ? "A+" : g >= 80 ? "A" : g >= 72 ? "B" : g >= 62 ? "C" : g >= 50 ? "D" : "F"; }
+  /* Mail from around the league. */
+  function mail(s, from, subject, body, kind) { Inbox.mail(s, from, subject, body, kind); }
+  function recordMail(s) { return function (from, subject, body) { mail(s, from, subject, body, "record"); }; }
   function statLine(q) {
     return q.cmp + "/" + q.att + ", " + q.yds + " yds, " + q.td + " TD, " + q.int + " INT" +
       (q.ratt ? " | " + q.ratt + " car, " + q.ryds + " yds" + (q.rtd ? ", " + q.rtd + " TD" : "") : "");
@@ -263,6 +268,8 @@
   }
   /* Signing out of high school. */
   function enroll(s, offer) {
+    var hsSeason = s.market && s.market.kind === "hs" && s.market.season;
+    if (hsSeason && hsSeason.att) Rec.season(s, "hs", hsSeason, recordMail(s));
     joinSchool(s, offer);
     if (offer.early) addXP(s, 80);
     var blocks = [{ t: "big", text: s.school.name.toUpperCase(), tone: "gold" },
@@ -941,6 +948,10 @@
         t.g++; addStats(t, res.qb);
         if (res.started) { t.gs++; addRecord(t, res.my, res.opp); }
       });
+      if (res.started) {
+        var lvl = Rec.levelOf(s);
+        Rec.game(s, lvl, res.qb, "vs " + oppName(g), recordMail(s));
+      }
       if (res.started) { s.season.grades.push(grade); s.form.push(grade); if (s.form.length > 5) s.form.shift(); }
       var swing = clamp((grade - 63) * (res.started ? 0.18 : 0.28), res.started ? -8 : -3, 10);
       s.trust = clamp(s.trust + swing, 0, 100);
@@ -987,6 +998,7 @@
     }
     var line = [g.label, (g.home ? "vs " : "at ") + oppName(g), (won ? "W " : tie ? "T " : "L ") + res.my + "-" + res.opp, grade === null ? "-" : letter(grade)];
     s.season.results.push(line);
+    mail(s, "Team", (won ? "W " : tie ? "T " : "L ") + res.my + "-" + res.opp + " " + (g.home ? "vs " : "at ") + oppName(g), g.label + ". " + (res.qb ? "Your line: " + statLine(res.qb) + ". Grade " + letter(grade) + "." : "You did not play."), "game");
 
     var blocks = [
       { t: "big", text: (won ? "WIN " : tie ? "TIE " : "LOSS ") + res.my + " - " + res.opp, tone: won ? "good" : "bad" },
@@ -1187,6 +1199,9 @@
     }
     s.history.push({ year: s.calYear, level: s.level, yr: s.year, team: myTeamName(s), rec: s.season.w + "-" + s.season.l + (s.season.t ? "-" + s.season.t : ""),
       gs: st.gs, yds: st.yds, td: st.td, int: st.int, ryds: st.ryds, rtd: st.rtd, grade: grade, ovr: ovr(s) });
+    var rl = Rec.levelOf(s);
+    Rec.season(s, rl, st, recordMail(s));
+    Rec.career(s, rl, isCollege(s) ? s.college : s.nfl, recordMail(s));
     if (st.att > 80 && st.int / st.att > 0.035) s.flags.picks = true;
     if (isCollege(s) && st.gs < 4) s.flags.backup = true;
 
@@ -1254,7 +1269,7 @@
     var base = L.baseOf(college(s.school.name));
     s.school.off = clamp(s.school.off + ri(s, -4, 4), base - 7, base + 6);
     s.school.def = clamp(s.school.def + ri(s, -4, 4), base - 7, base + 6);
-    if (news.length) s.queue.push({ k: "msg", title: "QB Room News", blocks: [{ t: "text", text: news.join(" ") }] });
+    news.forEach(function (n) { mail(s, "Quarterbacks coach", Inbox.subjectOf(n), n, "school"); });
   }
 
   /* ---------- draft ---------- */
@@ -1674,6 +1689,7 @@
     return Math.round(v + s.nfl.td / 8 + s.nfl.yds / 1500 + s.nfl.w / 5 + (s.life ? Life.legacy(s) : 0));
   }
   function retire(s, why) {
+    if (s.nfl && s.nfl.g) Rec.career(s, "pro", s.nfl, recordMail(s));
     s.phase = "retired"; s.retireNote = why || "You hung up your cleats.";
   }
 
@@ -1786,7 +1802,7 @@
     var kind = s.pending.kind; s.pending = null;
     var q = sanitize(r.qb), my = Math.round(r.my) || 0, opp = Math.round(r.opp) || 0;
     if (kind === "scrimmage") return scrimmageDone(s, q, my > opp, true);
-    if (kind === "hsgame") return R.hsResult(s, q, my, opp);
+    if (kind === "hsgame") { Rec.game(s, "hs", q, "senior season", recordMail(s)); return R.hsResult(s, q, my, opp); }
     finishGame(s, { my: my, opp: opp, qb: q, started: true }, true, false);
   }
   function scrimmageDone(s, q, won, real) {
@@ -1803,6 +1819,14 @@
   function act(s, id, payload) {
     migrate(s);
     var parts = String(id).split(":");
+    if (parts[0] === "inbox") {
+      if (parts[1] === "open") Inbox.open(s, parts[2]);
+      else if (parts[1] === "del") Inbox.del(s, parts[2]);
+      else if (parts[1] === "readall") Inbox.readAll(s);
+      else if (parts[1] === "clear") Inbox.clearRead(s);
+      return null;
+    }
+    if (parts[0] === "records") { s.recLevel = parts[1]; return null; }
     if (parts[0] === "lg") { // looking around the league changes nothing in the career
       var value = parts.slice(2).join(":");
       if (parts[1] === "open") { leagueAct(s, "team", parts[2]); leagueAct(s, "player", parts.slice(3).join(":")); }
@@ -1956,11 +1980,12 @@
 
   function tabs(s) {
     if (!s.name || s.phase === "commit") return [];
-    if (s.phase === "recruit") return [["career", "Career"], ["player", "Player"]];
-    var t = [["career", "Career"], ["player", "Player"]];
+    var un = Inbox.unread(s), inbox = ["inbox", "Inbox" + (un ? " (" + un + ")" : "")];
+    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["records", "Records"]];
+    var t = [["career", "Career"], inbox, ["player", "Player"]];
     if (s.season) t.push(["season", "Season"], ["league", "League"]);
     if (s.level === "college" && s.school) t.push(["draft", "Draft"]);
-    t.push(["life", "Life"], ["history", "History"]);
+    t.push(["life", "Life"], ["records", "Records"], ["history", "History"]);
     return t;
   }
 
@@ -1968,6 +1993,8 @@
     migrate(s);
     /* a career saved while the old one-step portal was open */
     if (s.phase === "portal" && !s.market) R.openPortal(s);
+    if (tab === "inbox") return inboxView(s);
+    if (tab === "records") return recordsView(s);
     if (tab === "player") return playerView(s);
     if (tab === "life" && s.rb) return Life.view(s, btn);
     if (tab === "season") return seasonView(s);
@@ -1978,6 +2005,28 @@
     if (q && q.k === "levelup" && !canUpgrade(s).length) { s.queue.shift(); q = s.queue[0]; }
     if (q) return queueView(s, q);
     return phaseView(s);
+  }
+
+  function inboxView(s) {
+    var list = Inbox.list(s), b = [];
+    if (!list.length) b.push({ t: "text", text: "No mail yet. Schools, coaches, the league office and the people in your life write here." });
+    else b.push({ t: "mail", items: list.map(function (m) {
+      return { id: "inbox:open:" + m.id, del: "inbox:del:" + m.id, from: m.from, subject: m.subject, label: m.label, kind: m.kind, read: m.read, open: String(s.mailOpen) === String(m.id), body: m.body };
+    }) });
+    var un = Inbox.unread(s);
+    return { title: "Inbox", blocks: b, actions: list.length ? [btn("inbox:readall", "Mark all read", { primary: !!un, disabled: !un }), btn("inbox:clear", "Clear read mail", {})] : [] };
+  }
+  function recordsView(s) {
+    Rec.ensure(s);
+    var lv = s.recLevel || (s.phase === "recruit" || s.phase === "commit" ? "hs" : Rec.levelOf(s)), b = [chips("records:", [["hs", "High School"], ["college", "College"], ["pro", "Pro"]], lv)];
+    var mine = Rec.yours(s);
+    b.push({ t: "kv", rows: [["Records broken", String(s.records.broken)], ["Records tied", String(s.records.tied)], ["Records you hold now", String(mine.filter(function (x) { return x.r.you; }).length)]] });
+    Rec.rows(s, lv).forEach(function (sec) {
+      b.push({ t: "heading", text: sec.heading });
+      b.push({ t: "table", head: ["Record", "Mark", "Holder", "Year"], rows: sec.list.map(function (x) { return x.cells; }), marks: sec.list.map(function (x) { return x.you; }) });
+    });
+    b.push({ t: "text", text: "Yellow rows are yours. Break a mark in a game, season or career and it goes in the book." });
+    return { title: "League Records", blocks: b, actions: [] };
   }
 
   function queueView(s, q) {
@@ -2472,12 +2521,12 @@
   }
 
   /* recruiting and the transfer portal */
-  var R = Market({ D: D, clamp: clamp, rnd: rnd, ri: ri, chance: chance, gauss: gauss, pick: pick, shuffle: shuffle, randomName: randomName,
+  var R = Market({ mail: mail, D: D, clamp: clamp, rnd: rnd, ri: ri, chance: chance, gauss: gauss, pick: pick, shuffle: shuffle, randomName: randomName,
     college: college, ovr: ovr, addXP: addXP, btn: btn, money: money, stars: stars, cumGpa: cumGpa,
     gameGrade: gameGrade, hsMatch: hsMatch, yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf, HS: HS });
 
   Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege,
-    randomName: randomName, cast: cast, arrow: arrowText, rnd: rnd });
+    randomName: randomName, cast: cast, arrow: arrowText, rnd: rnd, mail: mail });
 
   var QBEngine = {
     smartPlan: smartPlan,

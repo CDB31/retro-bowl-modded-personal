@@ -83,7 +83,7 @@
     function entry(s, name) { return s.market.schools.filter(function (e) { return e.school === name; })[0]; }
     function offered(e) { return e.status === "offer" || e.status === "walkon"; }
     function offers(s) { return s.market.schools.filter(offered); }
-    function say(s, text) { s.market.news.push(text); }
+    function say(s, text) { s.market.news.push(text); if (api.mail) api.mail(s, s.market.kind === "hs" ? "Recruiting" : "Transfer portal", text.split(/(?<=[.!?])\s/)[0].slice(0, 56), text, "recruit"); }
     function bump(s, e, amount) { e.interest = clamp(e.interest + amount, 0, Math.max(ceiling(gapFor(s, e)), s.market.verbal === e.school ? 100 : 0)); }
 
     /* Offers appear, and are pulled, as interest, ratings and grades move. */
@@ -722,7 +722,7 @@
       var m = s.market, c = college(e.school), b = v.blocks, f = fit(s.arch, e.scheme);
       var known = knows(e), fp = known ? fitParts(s, e) : null;
       v.title = c.name;
-      if (m.news.length) b.push({ t: "list", items: m.news.slice() });
+      if (m.news.length) b.push({ t: "text", text: m.news[m.news.length - 1] + (m.news.length > 1 ? " (" + (m.news.length - 1) + " more in your Inbox)" : ""), tone: "dim" });
       b.push({ t: "bars", rows: [["Interest in you", Math.round(e.interest), 100, statusWord(s, e), offered(e) ? "good" : e.status === "gone" ? "bad" : ""]] });
       var rows = [["Level", tierOf(c).name], ["Prestige", api.stars(c.prestige)], ["Conference", c.conf + (api.HS.COLLEGE_ST[c.name] ? ", " + api.HS.COLLEGE_ST[c.name] + (isHome(s, c) ? " (your home state)" : "") : "")],
         ["Scheme", e.scheme + " (" + fitText(f) + ")"], ["Offense / Defense", e.off + " / " + e.def],
@@ -750,7 +750,7 @@
       var m = s.market, b = v.blocks;
       var hsb = m.kind === "hs";
       v.title = hsb ? "Send film" : "Find more schools";
-      if (m.news.length) b.push({ t: "list", items: m.news.slice() });
+      if (m.news.length) b.push({ t: "text", text: m.news[m.news.length - 1] + (m.news.length > 1 ? " (" + (m.news.length - 1) + " more in your Inbox)" : ""), tone: "dim" });
       var rest = D.COLLEGES.filter(function (c) { return !onBoard(s, c.name) && !(s.school && s.school.name === c.name); })
         .sort(function (a, z) { return hsb ? reachChance(s, z) - reachChance(s, a) || distOf(s, a) - distOf(s, z) || worth(a) - worth(z) : worth(z) - worth(a); });
       if (hsb) {
@@ -785,7 +785,7 @@
           b.push({ t: "choices", items: [btn("mk:hsplay", "PLAY THE GAME", { desc: "Real football. This is what scouts see." })] });
         }
       }
-      if (m.news.length) b.push({ t: "list", items: m.news.slice() });
+      if (m.news.length) b.push({ t: "text", text: m.news[m.news.length - 1] + (m.news.length > 1 ? " (" + (m.news.length - 1) + " more in your Inbox)" : ""), tone: "dim" });
       if (hs && !period.games && m.step < 5 && !(m.season && m.season.g)) b.push({ t: "text", text: "Your senior season kicks off in the fall. Every game you play yourself counts toward your recruit grade, so the stars can rise or fall." });
       if (hs && period.games) {
         var gl = (m.sched || []).filter(function (g) { return g.period === m.step; }), ng = nextGame(m);

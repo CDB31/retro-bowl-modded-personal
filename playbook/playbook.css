@@ -5,10 +5,10 @@
 /* The sim report outlives the playbook buttons, so it sits outside #pb. */
 #pb-report{font-family:"Press Start 2P",monospace;color:#fff;line-height:1.6}
 #pb-report *{box-sizing:border-box}
-.pb-open,.pb-tab,.pb-btn,.pb-card,.pb-choice{font-family:"Press Start 2P",monospace;color:#fff;background:#1a4fd6;border:2px solid #fff;border-radius:8px;cursor:pointer}
+.pb-open,.pb-tab,.pb-btn,.pb-card,.pb-choice{font-family:"Press Start 2P",monospace;color:#fff;background:#2156e0;border:2px solid #fff;border-radius:8px;cursor:pointer}
 .pb-bar{position:fixed;right:10px;bottom:8px;z-index:9980;display:flex;gap:10px}
 .pb-open{font-size:10px;padding:12px 14px;border-width:3px;white-space:nowrap;box-shadow:#101010 4px 4px 0}
-.pb-sim-open{background:#163db0}
+.pb-sim-open{background:#1a46bd}
 .pb-panel.pb-sim{width:min(380px,calc(100vw - 12px));overflow-y:auto}
 .pb-sim .pb-btn{flex:none}
 .pb-sim-list{display:flex;flex-direction:column;gap:8px}
@@ -18,16 +18,16 @@
 .pb-panel{
   position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10002;display:none;flex-direction:column;gap:8px;
   width:min(720px,calc(100vw - 12px));max-height:calc(100% - 12px);padding:10px;
-  background:#1a4fd6;border:3px solid #fff;border-radius:12px;box-shadow:#101010 8px 8px 0
+  background:#2156e0;border:3px solid #fff;border-radius:12px;box-shadow:#101010 8px 8px 0
 }
 .pb-panel.open{display:flex}
 .pb-tabs,.pb-foot{display:flex;gap:8px;flex-shrink:0}
-.pb-tab,.pb-btn{flex:1;font-size:9px;padding:10px 6px;background:#163db0}
-.pb-tab.on{background:#fff;color:#163db0}
+.pb-tab,.pb-btn{flex:1;font-size:9px;padding:10px 6px;background:#1a46bd}
+.pb-tab.on{background:#fff;color:#1a46bd}
 .pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;min-height:0}
-.pb-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;background:#163db0}
+.pb-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;background:#1a46bd}
 .pb-card.on{border-color:#ffe14d;box-shadow:0 0 0 2px #ffe14d}
-.pb-card:hover{background:#2a5fe6}
+.pb-card:hover{background:#3a6df0}
 .pb-diagram{width:100%;max-height:110px;background:#3f8a24;border-radius:4px}
 .pb-los{stroke:#fff;stroke-width:3;opacity:.6}
 .pb-line{fill:#fff;opacity:.8}
@@ -56,10 +56,21 @@
 #pb-live{display:none;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9981;gap:28px}
 #pb-live.show{display:flex}
 .pb-choice{font-size:14px;line-height:1.6;min-width:130px;padding:16px;border-width:3px;background:#d6781a;box-shadow:#101010 4px 4px 0;touch-action:manipulation}
-.pb-choice.keep{background:#1a4fd6}
-.pb-choice.scramble{font-size:10px;padding:10px 12px;min-width:0;background:#1a4fd6;opacity:.85}
+.pb-choice.keep{background:#2156e0}
+.pb-choice.scramble{font-size:10px;padding:10px 12px;min-width:0;background:#2156e0;opacity:.85}
 .pb-choice.scramble.on{background:#1a9a3c;opacity:1}
 #pb-live:not(.show) .pb-choice.scramble{display:none}
 @media (pointer:coarse){.pb-key{display:none}}
 
 .pb-tag { display: block; margin-top: 2px; font-size: 9px; letter-spacing: 0.08em; color: #ffd400; }
+
+/* Retro Bowl look */
+.pb-open,.pb-tab,.pb-btn,.pb-card,.pb-choice{border:3px solid #fff;border-radius:6px;text-transform:uppercase}
+.pb-open,.pb-btn,.pb-tab{box-shadow:0 3px 0 #0c2a85}
+.pb-tab.on{background:#ffe14d;color:#0b1f66}
+.pb-card{text-transform:none}
+.pb-card.on{border-color:#ffe14d;box-shadow:0 0 0 3px #ffe14d}
+.pb-panel{border-width:3px;box-shadow:#091f66 8px 8px 0}
+.pb-tag{color:#ffe14d}
+.pb-choice{box-shadow:#091f66 0 4px 0}
+.pb-choice.scramble.on{background:#ffe14d;color:#0b1f66}

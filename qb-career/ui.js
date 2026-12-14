@@ -124,7 +124,7 @@
     notice = "";
     if (!state) return;
     if ((id === "play" || id === "scrim:play" || id === "mk:hsplay") && M.problem()) { notice = M.problem(); return render(); }
-    var snapshot = JSON.stringify(state);
+    var snapshot = JSON.stringify(state), fromTab = tab, phaseBefore = state.phase;
     try {
       var effect = E.act(state, id, payload);
       E.view(state, "career");
@@ -135,15 +135,17 @@
       state = JSON.parse(snapshot);
       notice = "Something went wrong with that step. Nothing was changed.";
     }
-    var sid = String(id);
-    if (sid.indexOf("life:page:") === 0) { tab = "life"; }
-    else if (sid.indexOf("life:") === 0) { returnTab = "life"; tab = state.queue.length ? "career" : "life"; }
-    else if (sid.indexOf("lg:") !== 0) { // browsing the league stays on its tab
-      tab = returnTab && !state.queue.length ? returnTab : "career";
-      if (!state.queue.length) returnTab = null;
-    }
+    /* Stay on the tab you clicked in. Only a popup or a new phase needs the Career screen, and the tab
+       you left comes back once that is done. */
+    if (state.queue.length || phaseBefore !== state.phase && fromTab !== "life" && fromTab !== "inbox" && fromTab !== "records" && fromTab !== "league") {
+      if (fromTab !== "career") returnTab = returnTab || fromTab;
+      tab = "career";
+    } else if (returnTab) { tab = returnTab; returnTab = null; }
+    else tab = fromTab;
+    var keep = tab === fromTab && !/:page:|^lg:(team|player|open)|^records:/.test(String(id));
+    var y = body.scrollTop;
     render();
-    body.scrollTop = 0;
+    body.scrollTop = keep ? y : 0;
   }
 
   function startMatch(cfg) {
@@ -249,7 +251,7 @@
 
     tabsRow.textContent = "";
     tabs.forEach(function (t) {
-      tabsRow.appendChild(button(t[1], "qbc-tab" + (t[0] === tab ? " on" : ""), function () { tab = t[0]; render(); body.scrollTop = 0; }));
+      tabsRow.appendChild(button(t[1], "qbc-tab t-" + t[0] + (t[0] === tab ? " on" : "") + (/\(\d+\)/.test(t[1]) ? " new" : ""), function () { tab = t[0]; returnTab = null; render(); body.scrollTop = 0; }));
     });
     tabsRow.style.display = tabs.length ? "" : "none";
 
@@ -366,7 +368,7 @@
       b.head.forEach(function (h) { tr.appendChild(el("th", "", h)); });
       t.appendChild(tr);
       b.rows.forEach(function (r, i) {
-        var row = el("tr", i === b.hi ? "hi" : "");
+        var row = el("tr", i === b.hi || (b.marks && b.marks[i]) ? "hi" : "");
         r.forEach(function (c) { row.appendChild(el("td", "", c)); });
         if (b.act) { // a row that opens something
           row.className += " tap";
@@ -377,6 +379,28 @@
       });
       wrap.appendChild(t);
       return wrap;
+    },
+    mail: function (b) {
+      var d = el("div", "qbc-mail");
+      b.items.forEach(function (m) {
+        var card = el("div", "qbc-msg k-" + m.kind + (m.read ? "" : " unread") + (m.open ? " open" : ""));
+        var top = el("div", "qbc-msg-top");
+        top.appendChild(el("span", "qbc-dot", m.read ? "" : "!"));
+        var mid = el("span", "qbc-msg-mid");
+        mid.appendChild(el("span", "qbc-msg-subject", m.subject));
+        mid.appendChild(el("span", "qbc-msg-from", m.from + (m.label ? " | " + m.label : "")));
+        top.appendChild(mid);
+        top.dataset.action = m.id;
+        top.onclick = function () { send({ id: m.id }); };
+        card.appendChild(top);
+        if (m.open) {
+          card.appendChild(el("p", "qbc-msg-body", m.body || "(no message)"));
+          var x = button("DELETE", "qbc-btn small", function () { send({ id: m.del }); }); x.dataset.action = m.del;
+          card.appendChild(x);
+        }
+        d.appendChild(card);
+      });
+      return d;
     },
     choices: function (b) { var d = el("div", "qbc-choices"); b.items.forEach(function (i) { d.appendChild(choice(i)); }); return d; },
     options: function (b) {
