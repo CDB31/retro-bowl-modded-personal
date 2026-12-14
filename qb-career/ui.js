@@ -15,7 +15,7 @@
   var active = reopen !== null ? readActive() : 0;
   if (!active) { try { sessionStorage.removeItem(ACTIVE_KEY); } catch (e) {} }
   var state = active ? load(active) : null;
-  var tab = "career";
+  var tab = "career", returnTab = null; // returnTab: back to Life after a scene
   var draft = { first: "", last: "", arch: "pocket", stars: 3, state: "", region: "", school: "" };
   var isOpen = false;
   var notice = "";
@@ -135,7 +135,13 @@
       state = JSON.parse(snapshot);
       notice = "Something went wrong with that step. Nothing was changed.";
     }
-    if (String(id).indexOf("lg:") !== 0) tab = "career"; // browsing the league stays on its tab
+    var sid = String(id);
+    if (sid.indexOf("life:page:") === 0) { tab = "life"; }
+    else if (sid.indexOf("life:") === 0) { returnTab = "life"; tab = state.queue.length ? "career" : "life"; }
+    else if (sid.indexOf("lg:") !== 0) { // browsing the league stays on its tab
+      tab = returnTab && !state.queue.length ? returnTab : "career";
+      if (!state.queue.length) returnTab = null;
+    }
     render();
     body.scrollTop = 0;
   }
@@ -318,6 +324,28 @@
     kv: function (b) {
       var d = el("dl", "qbc-kv");
       b.rows.forEach(function (r) { d.appendChild(el("dt", "", r[0])); d.appendChild(el("dd", "", r[1])); });
+      return d;
+    },
+    people: function (b) {
+      var d = el("div", "qbc-people");
+      b.items.forEach(function (p) {
+        var card = el("div", "qbc-person" + (p.here ? " here" : "") + (p.drifting ? " drift" : ""));
+        card.dataset.action = p.id;
+        if (!b.solo) card.onclick = function () { send({ id: p.id }); };
+        var av = el("span", "qbc-avatar", p.name.replace(/^(Coach|Your) /, "").split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase());
+        av.style.background = p.color; card.appendChild(av);
+        var mid = el("span", "qbc-pmid");
+        mid.appendChild(el("span", "qbc-pname", p.name));
+        mid.appendChild(el("span", "qbc-prole", p.role + " | " + p.trait));
+        var track = el("span", "qbc-track"), fill = el("span", "qbc-fill" + (p.tierIdx >= 3 ? " gold" : ""));
+        fill.style.width = p.bond + "%";
+        [60, 85].forEach(function (m) { var tick = el("span", "qbc-tick"); tick.style.left = m + "%"; track.appendChild(tick); });
+        track.appendChild(fill); mid.appendChild(track);
+        mid.appendChild(el("span", "qbc-ptier", p.tier + " (" + p.bond + ")" + (p.here ? " | seen this week" : p.drifting ? " | drifting" : "")));
+        mid.appendChild(el("span", "qbc-pperk" + (p.perkOn ? " on" : ""), p.perk));
+        card.appendChild(mid);
+        d.appendChild(card);
+      });
       return d;
     },
     bars: function (b) {

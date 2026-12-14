@@ -1857,6 +1857,8 @@
         s.queue.shift(); applyFx(s, dilFx(s, dopt.fx));
         if (dopt.then) scheduleLater(s, dopt.then);
         if (dopt.risk && chance(s, dopt.risk.p)) { applyFx(s, dopt.risk.fx); s.queue.unshift({ k: "msg", title: "Uh Oh", blocks: [{ t: "text", text: fillText(s, dopt.risk.text) }] }); }
+      } else if (a === "scene" && head.k === "scene") {
+        if (!Life.choose(s, head, Number(b))) return null;
       } else if (a === "press" && head.k === "press") {
         var pa = D.PRESS[head.i].a[Number(b)];
         if (!pa) return null;
@@ -2002,6 +2004,7 @@
         return btn("dilemma:" + i, fillText(s, o.label), { desc: arrowText(s, o.fx, !!o.risk) });
       }) }], actions: [] };
     }
+    if (q.k === "scene") return Life.sceneView(s, q, btn);
     if (q.k === "press") {
       var p = D.PRESS[q.i];
       return { title: "Press Conference", blocks: [{ t: "text", text: "Reporter: \"" + p.q + "\"" }, { t: "choices", items: p.a.map(function (x, i) { return btn("press:" + i, x[0]); }) }], actions: [] };
@@ -2473,7 +2476,8 @@
     college: college, ovr: ovr, addXP: addXP, btn: btn, money: money, stars: stars, cumGpa: cumGpa,
     gameGrade: gameGrade, hsMatch: hsMatch, yearName: function (y) { return YEAR_NAMES[y]; }, enroll: enroll, transfer: transferTo, tierOf: L.tierOf, base: L.baseOf, HS: HS });
 
-  Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege });
+  Life.bind({ clamp: clamp, ri: ri, chance: chance, pick: pick, applyFx: applyFx, money: money, isCollege: isCollege,
+    randomName: randomName, cast: cast, arrow: arrowText, rnd: rnd });
 
   var QBEngine = {
     smartPlan: smartPlan,

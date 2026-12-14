@@ -188,15 +188,26 @@ Not everyone makes the 53 man roster. Undrafted players and late picks can be of
 
 ### Life off the field
 
-The **Life** tab is the part of the career that is not football. You get two life actions a week:
+The **Life** tab is a small story game about the people in your career. Eight named characters travel with you: your roommate and best friend, your top receiver, your center, your head coach, family, someone special, your agent and the beat reporter. You get two hangouts a week.
 
-- **Chemistry** with the offensive line, receivers, coaches and locker room. Dinners, film sessions, linemen BBQs and office hours raise it; it fades toward neutral if you ignore it. Strong chemistry gives your offense a boost and your game grade a small lift in both simulated and played games. Winning together builds the locker room.
-- **Sponsors**: fans and character bring brand offers with weekly pay. A scandal makes brands walk away.
-- **Invest your money**: a private QB guru (more XP), a nutritionist (fewer injuries), film software, a local business that pays every week, and a foundation that grows character and legacy.
-- **Team captain**: win the vote once the locker room trusts you. It helps your offense and counts toward your Hall of Fame legacy.
-- Extra events about linemen, receivers, coordinators and sponsors show up through the season.
+- **People**: pick someone and an activity (extra reps, a linemen BBQ, office hours, a date night, a podcast spot...). Each one plays a short scene with real choices. Your choices move the bond up or down and can cost energy, money, fans or character. Neglect people for three weeks and they drift.
+- **Perks**: every bond has two unlocks (Close at 60, Ride-or-die at 85) that show up on the field: game grade, fewer injuries, faster XP, weekly energy, fans, better sponsor deals.
+- **Phone**: post to the feed. Hype, thank the fans, talk trash or share a throwback; the fans decide whether it goes viral or backfires.
+- **Money**: sponsors and ventures (a QB guru, nutritionist, film software, a local business, a foundation).
+- **Milestones**: eight one-time goals such as Inner circle, Gone viral and Captain, each with a reward.
+- **Team captain**: win the vote once the locker room trusts you.
+- Chemistry with the line, receivers and coaches is the bond with your center, top receiver and head coach.
 
-Older saves get a neutral Life tab the first time they are opened.
+Older saves get their cast the first time the tab is opened.
+
+### Levels of football
+
+High school, college and the pros do not play alike. The playbook, the auto-sim and the on-field game all follow the level:
+
+- **High school**: simple books (quick throws, screens, hitches, power and option runs), slower players, softer defenders, two audibles, shorter and less accurate passing, more turnovers, shaky kickers.
+- **College**: the head coach's scheme (Pro Style, Spread, Air Raid, Option) decides which plays you have. Scheme staples come first and are marked.
+- **Pro**: the full book (West Coast, Vertical, Power Run, Spread), faster defenders, five audibles, higher completion and yards per catch, almost no option.
+- Your **QB style** still filters the book, and the coach's **temperament** (conservative, balanced, aggressive) puts short throws or deep shots up front and nudges simulated drives.
 
 Each game can be simulated or played in the real Retro Bowl engine with your quarterback. **Auto sim ahead** skips through quiet weeks.
 
