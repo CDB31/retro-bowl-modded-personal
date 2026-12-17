@@ -226,6 +226,12 @@
       }
       return movement.apply(this, arguments);
     };
+    var stepper = window._Z71;
+    window._Z71 = function (p) { // a player's controls: arrow keys must not slide a passing quarterback around
+      var r = stepper.apply(this, arguments);
+      if (p && Number(p._O01) === 1 && p._lT && !(live && live.carrier && live.carrier.id === p.id)) p._o71 = 0;
+      return r;
+    };
     window._bg1 = function () { // s_do_audible
       audibling = true;
       try { return audible.apply(this, arguments); }
@@ -310,6 +316,7 @@
     coverMap = null;
     return scramble;
   }
+  var ramp = 0;
   function speedOf(p, base, per) {
     var spd = 5;
     try { var v = Number(window._Ai(p._7j, "speed")); if (v > 0) spd = v; } catch (e) { /* no ratings */ }
@@ -319,7 +326,11 @@
   function moveQuarterback(qb, b, dt) {
     var dx = (held.ArrowRight ? 1 : 0) - (held.ArrowLeft ? 1 : 0), dy = (held.ArrowDown ? 1 : 0) - (held.ArrowUp ? 1 : 0);
     if (!dx && !dy) return;
-    var len = Math.hypot(dx, dy), v = speedOf(qb, 85, 13) * dt / 1000;
+    /* a quarterback sidesteps in the pocket at a jog, not a sprint: about 3-5 yards a second, and
+       he needs a moment to get going; tired legs are slower still */
+    ramp = Math.min(1, ramp + dt / 450);
+    var tired = 0.8 + 0.2 * Math.min(1, speedOf(qb, 0, 0.2) + 0.0);
+    var len = Math.hypot(dx, dy), v = speedOf(qb, 28, 6) * ramp * tired * dt / 1000;
     var nx = qb.x + dx / len * v, ny = Math.max(40, Math.min(560, qb.y + dy / len * v));
     b.x += nx - qb.x; b.y += ny - qb.y;
     qb.x = nx; qb.y = ny;
@@ -374,6 +385,7 @@
     ownCall = true;
     try { window._eb1(m, m, 1); }
     finally { ownCall = false; }
+    if (window.QBMatch && window.QBMatch.dedupe) window.QBMatch.dedupe();
     called = true;
     return true;
   }

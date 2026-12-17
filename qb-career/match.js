@@ -15,7 +15,9 @@
   var OBJ_CONTROLLER = 64, OBJ_MATCH = 71, OBJ_PLAYER = 73;
   var QB = 1;
   /* Offense: 1 QB, 2 RB, 3 TE, 4 WR, 5 line. Defense: 6-9. Kicker: 10. */
-  var ROSTER = [1, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10];
+  /* Deep enough that no formation has to put one man in two places: the engine reuses a player when a
+     position runs short (two tight ends used to show the same name twice). */
+  var ROSTER = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 9, 10];
   var NEEDED = ["_si", "_wi", "_zi", "_Ai", "_Yi", "_4j", "_8j", "_bK", "_2N", "_ZX", "_zH", "_8p", "_jj", "_ik",
     "_Y41", "_7v", "_BD", "_yD", "_6k", "_Ev1", "__j", "_mf1", "_1d1", "_0p", "_Hj", "_m51", "_b11"];
 
@@ -207,6 +209,17 @@
     }
   }
 
+  /* Safety net: whatever the engine does when it builds a formation, one man is never on the field twice. */
+  function dedupe() {
+    var players = window._si(OBJ_PLAYER), seen = {}, fixed = 0;
+    for (var k in players) {
+      var man = players[k], map = man._7j;
+      if (!(map > 0)) continue;
+      if (seen[map]) { man._7j = -4; man._H51 = ""; fixed++; } else seen[map] = true;
+    }
+    return fixed;
+  }
+
   function finish(match) {
     var q = active.qbMap, human = Number(match._0z) ? 1 : 0;
     function stat(n) { return Number(window._Ai(q, "stat_" + n)) || 0; }
@@ -251,16 +264,21 @@
 
   function buildRoster(c, cfg) {
     var talent = to10(cfg.my.off), dtalent = to10(cfg.my.def);
-    var list = window._4j(), qbMap = null, used = {};
+    var list = window._4j(), qbMap = null, used = {}, lastNames = {};
+    lastNames[String(cfg.qb.last).toLowerCase()] = 1;
     ROSTER.forEach(function (pos) {
       var t = pos >= 6 && pos <= 9 ? dtalent : talent;
       var p = window._zH(c, c, pos, 22, clamp(t - 1, 1, 10), clamp(t, 1, 10));
+      /* no two teammates share a last name, so a name on screen is one man */
+      for (var tries = 0; tries < 30 && lastNames[String(window._Ai(p, "lname")).toLowerCase()]; tries++) p = window._zH(c, c, pos, 22, clamp(t - 1, 1, 10), clamp(t, 1, 10));
+      lastNames[String(window._Ai(p, "lname")).toLowerCase()] = 1;
       window._Yi(p, "condition", 100);
       window._Yi(p, "attitude", 80);
       /* teammates come from the career's roster, with their names and ratings */
       var mate = cfg.mates && cfg.mates[pos] && cfg.mates[pos][used[pos] = (used[pos] || 0)];
       if (mate) {
         used[pos]++;
+        lastNames[String(mate.last).toLowerCase()] = 1;
         setAll(p, { fname: mate.first, lname: mate.last, age: mate.age, randnum: lookNumber(mate.first + mate.last),
           skill: mate.skill, max_skill: mate.skill, strength: mate.strength, max_strength: mate.strength,
           speed: mate.speed, max_speed: mate.speed, stamina: mate.stamina, max_stamina: mate.stamina });
@@ -332,7 +350,7 @@
     return "";
   }
 
-  window.QBMatch = { launch: launch, leave: leave, problem: problem, inMatch: inMatch, running: function () { return !!active && !active.ended; },
+  window.QBMatch = { dedupe: dedupe, launch: launch, leave: leave, problem: problem, inMatch: inMatch, running: function () { return !!active && !active.ended; },
     qb: function () { return active && !active.ended ? active.cfg.qb : null; }, // the playbook reads his style
     context: function () { return active && !active.ended && active.cfg.tier ? { tier: active.cfg.tier, scheme: active.cfg.scheme, coach: active.cfg.coach, fit: active.cfg.fit } : null; } };
 })();
