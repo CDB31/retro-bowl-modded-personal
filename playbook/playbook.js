@@ -22,7 +22,7 @@
   var AUTO_STEPS = 44; // pixels (about two steps) the quarterback moves before you take over
   var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
   var WASD = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" }; // the same as the arrows
-  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_a71", "_yb1", "_Zb1", "_v71"];
+  var NEEDED = ["_si", "_361", "_eb1", "_j61", "_V01", "_a11", "_b11", "_qZ4", "_B31", "_221", "_Z01", "_Q01", "_cr", "_bg1", "_lB", "_hB", "_Ai", "_o01", "_281", "_181", "_a71", "_yb1", "_Zb1", "_v71"];
 
   var current = null;  // play being applied to the formation on the field
   var ownCall = false; // true while this file is the one rebuilding the play
@@ -232,6 +232,11 @@
       if (p && Number(p._O01) === 1 && p._lT && !(live && live.carrier && live.carrier.id === p.id)) p._o71 = 0;
       return r;
     };
+    var mover = routeMover = window._181;
+    window._181 = function (p) { // an offensive player without the ball: routes run until the quarterback crosses the line
+      if (patrol(p)) return;
+      return mover.apply(this, arguments);
+    };
     window._bg1 = function () { // s_do_audible
       audibling = true;
       try { return audible.apply(this, arguments); }
@@ -317,6 +322,47 @@
     return scramble;
   }
   var ramp = 0;
+  /* A quarterback who ran by throwing backward (the game's own way) can stop and throw again, as
+     long as he hasn't crossed the line of scrimmage. His receivers keep working their routes until
+     he does; then they turn into blockers. */
+  var pocket = null; // the quarterback's state while he was still dropping back: { qb, kp, g }
+  function qbAtRisk(m, b) {
+    var h = holderOf(b);
+    if (!h || !pocket || h.id !== pocket.qb.id || live || Number(b._kp) !== STUFFABLE) return null;
+    return h;
+  }
+  function crossed(m, h) { return (h.x - Number(m._B01)) * facingOf(h) > 0; }
+  function canResume() {
+    var m = match(), b = m && ball(), h = b && qbAtRisk(m, b);
+    return !!(h && !crossed(m, h) && !Number(h._k31));
+  }
+  function resumePass() {
+    var m = match(), b = m && ball(), h = b && qbAtRisk(m, b);
+    if (!h || crossed(m, h) || Number(h._k31)) return false;
+    h._O01 = 1;
+    window._Z01(h, b, pocket.g);
+    b._kp = pocket.kp;
+    b._e11 = 0; b._g11 = 0;
+    h._o71 = 0;
+    if (window.global) window.global._881 = 0;
+    return true;
+  }
+  /* Receivers and backs: routes carry on until the quarterback is past the line. */
+  var routeMover;
+  function patrol(p, viaRunner) {
+    var m = match(), b = m && ball(), h = b && qbAtRisk(m, b);
+    if (!h || !p || Number(p._k31) || !p._lT) return false;
+    var o = Number(p._O01);
+    if (!(o === 2 || o === 3 || o === 4) || p.id === h.id) return false;
+    if (crossed(m, h)) { dropPath(p); return false; } // now they block for the runner
+    if (window._V01(p._W01)) {                          // still on the route
+      if (viaRunner && routeMover) { routeMover(p, p); return true; } // the runner code would drop it; follow it instead
+      return false;
+    }
+    var defenders = each(OBJ_DEFENSE).filter(function (d) { return !Number(d._k31); });
+    freeReceiver(p, h, defenders, m, 16);               // route over: find a soft spot
+    return true;
+  }
   function speedOf(p, base, per) {
     var spd = 5;
     try { var v = Number(window._Ai(p._7j, "speed")); if (v > 0) spd = v; } catch (e) { /* no ratings */ }
@@ -421,7 +467,7 @@
       if (b && !e.repeat && keyed() && !root.querySelector(".pb-panel.open") && preSnap(m, b)) { keySnap = true; e.preventDefault(); }
     } else if ((e.key === "q" || e.key === "Q") && !e.repeat && m && b && !e.ctrlKey && !e.metaKey && !e.altKey) {
       var tag = e.target && e.target.tagName;
-      if (tag !== "INPUT" && tag !== "TEXTAREA" && humanOnOffense(m) && !live) { toggleScramble(); e.preventDefault(); }
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && humanOnOffense(m)) { if (resumePass()) e.preventDefault(); }
     } else if ((e.key === "e" || e.key === "E") && live && live.phase && !e.repeat) {
       choose("ball");
       e.preventDefault();
@@ -495,6 +541,8 @@
     var state = Number(b._kp), holder = holderOf(b), underCenter = holder && Number(holder._O01) === 1;
     if (state === 0 && lastState !== 0) { scramble = false; scrambleStart = null; coverMap = null; } // the play is over
     lastState = state;
+    if (holder && underCenter && (state === LIVE_FIRST || state === LIVE_LAST)) pocket = { qb: holder, kp: state, g: Number(holder._g21) };
+    if (state === 0) pocket = null;
     if (scramble && !live && !window._cg4 && (state === LIVE_FIRST || state === LIVE_LAST) && holder && Number(holder._O01) === 1) {
       if (!scrambleStart) scrambleStart = { x: holder.x, y: holder.y };
       moveQuarterback(holder, b, step);
@@ -723,7 +771,7 @@
     report.appendChild(el("div", "pb-title", "SIM REPORT"));
     report.appendChild(reportLines);
     report.appendChild(button("pb-btn", "CONTINUE", function () { report.classList.remove("open"); }));
-    scrambleButton = button("pb-choice scramble", "", function () { toggleScramble(); });
+    scrambleButton = button("pb-choice scramble", "", function () { resumePass(); });
     scrambleWord = el("span"); scrambleButton.appendChild(scrambleWord); scrambleButton.appendChild(el("span", "pb-key", " (Q)"));
     choices = el("div"); choices.id = "pb-live";
     giveButton = button("pb-choice", "", function () { choose("ball"); });
@@ -762,9 +810,9 @@
     else { var m2 = match(); simButton.style.display = m2 && Number(m2._Wy) < 5 ? "" : "none"; }
     var passPlay = false;
     try { var mm = match(), bb = mm && ball(); passPlay = !!(mm && bb && humanOnOffense(mm) && !live && (!current || !current.type) && Number(bb._kp) <= LIVE_LAST && !window._cg4 && !first(window._si(OBJ_DIALOG))); } catch (e) { /* tearing down */ }
-    scrambleButton.style.display = passPlay && !choice ? "" : "none";
-    scrambleButton.classList.toggle("on", scramble);
-    var sw = scramble ? "SCRAMBLE ON" : "SCRAMBLE";
+    scrambleButton.style.display = canResume() ? "" : "none";
+    scrambleButton.classList.toggle("on", true);
+    var sw = "STOP RUN";
     if (scrambleWord.textContent !== sw) scrambleWord.textContent = sw;
     giveButton.style.display = keepButton.style.display = choice ? "" : "none";
     choices.classList.toggle("show", !!choice || passPlay);
