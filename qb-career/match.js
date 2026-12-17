@@ -220,6 +220,32 @@
     return fixed;
   }
 
+  /* Fatigue: sprinting wears a player down and a tired man loses a step, harder the lower his
+     stamina. Every play adds to it by distance run; a dead ball (huddle, timeouts, a drive change)
+     lets him recover, and the bench-less engine means everyone plays every snap, so the cost is
+     real but modest: at most about 17% off a stamina-1 player's top speed late in a game. */
+  var lastPos = {}, tick = null;
+  function fatigueLoop() {
+    if (!active || active.ended) { tick = null; return; }
+    var ball = null, bl = window._si(74);
+    for (var k in bl) { ball = bl[k]; break; }
+    var dead = !ball || Number(ball._kp) === 0;
+    var players = window._si(OBJ_PLAYER);
+    for (var key in players) {
+      var p = players[key]; if (!p || typeof p !== "object") continue; var prev = lastPos[p.id], sta = clamp(Number(p._B51) || 5, 1, 10);
+      var f = p._jaxFat === undefined ? 1 : p._jaxFat;
+      if (prev) {
+        var d = Math.hypot(p.x - prev[0], p.y - prev[1]);
+        if (d < 40) f -= (d * (0.00045 - sta * 0.00003)) * 0.17; // running tires: low stamina tires faster
+      }
+      if (dead) f += 0.00015 * (0.6 + sta * 0.08);                 // recovery between snaps
+      p._jaxFat = clamp(f, 0.83, 1);
+      lastPos[p.id] = [p.x, p.y];
+    }
+    tick = window.requestAnimationFrame(fatigueLoop);
+  }
+  function startFatigue() { lastPos = {}; if (!tick) tick = window.requestAnimationFrame(fatigueLoop); }
+
   function finish(match) {
     var q = active.qbMap, human = Number(match._0z) ? 1 : 0;
     function stat(n) { return Number(window._Ai(q, "stat_" + n)) || 0; }
@@ -318,6 +344,7 @@
     try { backup(); } catch (e) { return "Browser storage is full, so your save couldn't be backed up. The game was not started."; }
     installHooks();
     var college = cfg.level === "college";
+    startFatigue();
     window._jaxPace = tierOf(cfg).pace; // high schoolers are slower, the pros a touch faster, on both sides of the ball
     var myUid = college ? 0 : cfg.my.uid, oppUid = college ? 1 : cfg.opp.uid;
     active = { cfg: cfg, ended: false, myUid: myUid, oppUid: oppUid, homeUid: cfg.home ? myUid : oppUid,
