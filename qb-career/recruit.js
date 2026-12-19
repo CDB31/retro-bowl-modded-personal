@@ -248,6 +248,15 @@
       var m = s.market, se = m.season, won = my > opp;
       g.played = true; g.my = my; g.their = opp; g.q = q;
       se.g++; if (won) se.w++; else se.l++;
+      /* Winning gets noticed: a streak grows your buzz, a playoff win puts your name in more offices, a loss cools it off. */
+      se.streak = won ? (se.streak || 0) + 1 : 0;
+      if (won && se.streak >= 3) m.buzz = Math.min(2.5, (m.buzz || 1) + 0.06 * Math.min(4, se.streak - 2));
+      if (!won && !m.final) m.buzz = Math.max(0.6, (m.buzz || 1) - 0.04);
+      if (won && g.round !== undefined) {
+        m.buzz = Math.min(2.5, (m.buzz || 1) + 0.12 * (g.round + 1));
+        var looking = discover(s, 1.5 + g.round);
+        if (looking) say(s, ROUNDS[g.round] + " win: " + looking + " more school" + (looking > 1 ? "s are" : " is") + " watching you now.");
+      }
       ["att", "cmp", "yds", "td", "int", "ratt", "ryds", "rtd"].forEach(function (k) { se[k] += q[k] || 0; });
       var grade = api.gameGrade(q, won, true);
       var amt = clamp((grade - gradeBar(m)) * 0.06, -1.1, 1.4) + (won ? 0.12 : -0.12) + ({ 1: -0.02, 2: -0.26, 3: 0, 4: 0.11, 5: -0.09 }[m.startStars] || 0);
@@ -282,7 +291,14 @@
       if (period.playoffs) {
         var bonus = 0;
         if (!se.poDone) { se.po = "Missed the playoffs"; se.poDone = true; }
-        if (se.po === "State champions") bonus += 1; else if (se.rounds >= 2) bonus += 0.4;
+        var pct = se.w / Math.max(1, se.g), champ = se.po === "State champions";
+        if (champ) bonus += 1.6; else if (se.rounds >= 3) bonus += 0.8; else if (se.rounds >= 2) bonus += 0.5; else if (se.rounds >= 1) bonus += 0.2;
+        if (pct >= 0.9 && se.g >= 8) bonus += 0.5; else if (pct >= 0.75) bonus += 0.25; else if (pct < 0.4) bonus -= 0.2;
+        if (champ || se.rounds >= 3) {
+          m.buzz = Math.min(2.5, (m.buzz || 1) + (champ ? 0.6 : 0.3));
+          var more = discover(s, champ ? 5 : 3);
+          say(s, champ ? "State champions! Your phone will not stop ringing." + (more ? " " + more + " more school" + (more > 1 ? "s" : "") + " reached out." : "") : "A state final run puts you on more boards.");
+        }
         if (se.yds >= 2400 && se.td >= 26 && se.w / se.g >= 0.6 || se.yds >= 3000) { se.honor = se.yds >= 3400 ? "All-State first team" : "All-District first team"; bonus += se.yds >= 3400 ? 2 : 1; say(s, "You were named " + se.honor + ".");
         } else if (se.yds / Math.max(1, se.g) >= 190) se.honor = "All-District honorable mention";
         say(s, se.po + ".");
@@ -297,7 +313,20 @@
       if (!g || !api.hsMatch) return null;
       (s.market.sched || []).forEach(function (x) { x.live = false; });
       g.live = true;
-      return api.hsMatch(s, g, { off: hsOff(s), def: hsDef(s) });
+      return api.hsMatch(s, g, { off: hsOff(s), def: hsDef(s), oppRec: oppRecord(s, g) });
+    }
+    /* The other school's record going into the game: the same every time you look, from its program level. */
+    function oppRecord(s, g) {
+      var m = s.market, games = Math.min(10, (m && m.season ? m.season.g : 0)) + (g.round !== undefined ? 0 : 0), w = 0, l = 0;
+      if (g.round !== undefined) games = 10 + g.round; // playoff teams have played a full season and more
+      var key = (s.hs ? s.hs.name : "") + "|" + g.opp + "|" + (g.round !== undefined ? g.round : ""), h = 2166136261;
+      for (var i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+      var pWin = clamp(0.2 + ((g.p || 3) - 1) * 0.15 + (g.round !== undefined ? 0.2 : 0), 0.1, 0.95);
+      for (var k = 0; k < games; k++) {
+        h ^= k + 1; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 15;
+        if (((h >>> 0) % 1000) / 1000 < pWin) w++; else l++;
+      }
+      return [w, l];
     }
     /* Called by the engine when a real game ends. */
     function hsResult(s, q, my, opp) {
@@ -307,7 +336,10 @@
       recordGame(s, g, q, my, opp, true);
       review(s);
     }
-    function exposure(s) { return 0.8 + (s.hs ? s.hs.p : 3) * 0.1; }
+    function exposure(s) {
+      var se = s.market && s.market.season, win = se && se.g ? clamp((se.w - se.l) * 0.03, -0.15, 0.3) : 0;
+      return 0.8 + (s.hs ? s.hs.p : 3) * 0.1 + win + (se && se.po === "State champions" ? 0.25 : 0);
+    }
     /* Elite programs give you a short window before the offer goes to somebody else. */
     function setDeadline(s, e) {
       var c = college(e.school);

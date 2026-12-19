@@ -70,9 +70,15 @@
       q.cmp = Math.max(1, Math.round(q.yds / (lv.ypc[0] + random() * (lv.ypc[1] - lv.ypc[0]))));
       q.att = q.cmp + Math.floor(q.cmp * (1 / clamp(0.58 + lv.cmp + skill * 0.017, 0.4, 0.85) - 1) + random());
     } else if (random() < 0.5) q.att = 1 + Math.floor(random() * 2);
-    if (runner ? random() < 0.8 : random() < 0.2) {
-      q.ratt = 1 + (runner ? Math.floor(random() * 3) : 0);
-      q.ryds = Math.min(d.gain - q.yds, Math.round(d.gain * runShare * (0.5 + random())));
+    /* A runner keeps it a couple of times a drive; anyone else only scrambles now and then. Every carry
+       is worth a believable few yards (better in high school, where the defense is smaller). */
+    if (runner ? random() < 0.7 : random() < 0.14) {
+      var rs = runner ? clamp(lv.runShare / 0.2, 0.6, 1.8) : 1;
+      q.ratt = runner ? 1 + Math.floor(random() * 2 * Math.min(1.3, rs)) : 1;
+      var ypc = (runner ? 4.1 : 3.4) + rs * 0.6 + (random() - 0.5) * 4;
+      var room = Math.max(0, d.gain - q.yds);
+      q.ryds = Math.max(0, Math.min(room, Math.round(q.ratt * ypc)));
+      if (q.ryds === 0 && room > 0) q.ryds = Math.min(room, 1 + Math.floor(random() * 3));
     }
     if (d.end === "td") {
       var x = random();

@@ -1745,7 +1745,7 @@
     L.ensure(s);
     var table = L.records(s);
     function record(id) { var t = table[id]; return t ? [t.w, t.l] : [0, 0]; }
-    cfg.mates = L.lineup(s);
+    cfg.mates = L.fullLineup(s, (isCollege(s) ? s.school.name : s.teamUid) + "|" + s.calYear);
     var defs = g && !g.bye ? L.defenders(s, g.opp) : null;
     if (isCollege(s)) {
       cfg.my = side(s.school.name, me.off + Life.mods(s).off + wkOff(s), me.def, [s.season.w, s.season.l]);
@@ -1778,9 +1778,10 @@
       qb: { first: s.name.first, last: s.name.last, arch: s.arch, age: 21, energy: s.energy,
         skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, pow: s.rb.pow, iq: s.rb.iq, ovr: ovr(s) },
       label: (g.round !== undefined ? ["First Round", "Quarterfinal", "Semifinal", "State Final"][g.round] : "Friday Night"),
-      bigGame: false, postseason: g.round !== undefined, home: g.home, mates: {},
+      bigGame: false, postseason: g.round !== undefined, home: g.home,
+      mates: L.generated(s, "hs|" + (s.hs ? s.hs.name : ""), team.off, team.def, null),
       my: hsSide(s.hs ? s.hs.name : "Your High School", team.off, team.def, [se.w, se.l]),
-      opp: hsSide(g.opp, g.off, g.def, [0, 0])
+      opp: hsSide(g.opp, g.off, g.def, team.oppRec || [0, 0])
     };
     var lvl = Lv.context("hs", s.hs ? s.hs.name : "Your High School", s.arch);
     cfg.tier = "hs"; cfg.scheme = lvl.scheme; cfg.coach = lvl.coach; cfg.fit = lvl.fit;

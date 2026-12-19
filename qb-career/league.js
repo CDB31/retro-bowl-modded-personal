@@ -455,6 +455,30 @@
     return all.filter(function (x) { return x.st[cat[2]] > 0; }).sort(function (a, b) { return b.st[cat[2]] - a.st[cat[2]] || b.p.ovr - a.p.ovr; });
   }
 
+  /* How many men a game needs at each engine position (match.js builds this many). */
+  var NEED = { 2: 2, 3: 3, 4: 5, 5: 7, 6: 6, 7: 5, 8: 4, 9: 3, 10: 1 };
+  /* A repeatable roster for a team with no real depth chart (high school, or the thin end of one
+     that has): the same names and ratings in the same positions every game. tag names the team. */
+  function generated(s, tag, off, def, have) {
+    var out = {}, used = {};
+    function to10(r) { return clamp(Math.round((r - 48) / 5), 1, 10); }
+    Object.keys(NEED).forEach(function (n) {
+      var list = (have && have[n] ? have[n] : []).slice(), side = n >= 6 && n <= 9 ? def : off;
+      list.forEach(function (m) { used[String(m.last).toLowerCase()] = 1; });
+      for (var i = list.length; i < NEED[n]; i++) {
+        var r = stream(seed(s) + "|gen|" + tag + "|" + n + "|" + i), first, last, tries = 0;
+        do {
+          first = D.FIRST_NAMES[between(r, 0, D.FIRST_NAMES.length - 1)]; last = D.LAST_NAMES[between(r, 0, D.LAST_NAMES.length - 1)];
+        } while (used[last.toLowerCase()] && ++tries < 40);
+        used[last.toLowerCase()] = 1;
+        var t = to10(side) + (i < 2 ? 0 : -1), pick = function () { return clamp(t + between(r, -2, 1), 1, 10); };
+        list.push({ first: first, last: last, age: 17 + between(r, 0, 1), skill: pick(), strength: pick(), speed: pick(), stamina: clamp(t + between(r, -1, 2), 1, 10) });
+      }
+      out[n] = list;
+    });
+    return out;
+  }
+
   /* Teammates for a game in the engine, best first at each position. */
   var ENGINE_POSITIONS = { 2: "RB", 3: "TE", 4: "WR", 5: "OL", 6: "DL", 7: "LB", 8: "CB", 9: "S", 10: "K" };
   function lineup(s) {
@@ -469,6 +493,11 @@
       });
     });
     return out;
+  }
+  /* Everyone the engine puts on the field: the roster's men, then repeatable stand-ins for the depth it lacks. */
+  function fullLineup(s, tag) {
+    var st = strength(s, myId(s));
+    return generated(s, tag, st.off, st.def, lineup(s));
   }
 
   /* A team's defence by name: engine position -> [{ name, pos, ovr, delta }], best first.
@@ -498,7 +527,7 @@
     KITS: KITS, tierOf: tierOf, baseOf: baseOf, LABELS: LABELS, CATEGORIES: CATEGORIES, STAT_NAMES: STAT_NAMES, CONFERENCES: CONFERENCES, DIVISIONS: DIVISIONS,
     teamIds: teamIds, teamName: teamName, myId: myId, groups: groups, groupOf: groupOf, strength: strength, roster: roster,
     fresh: fresh, ensure: ensure, playWeek: playWeek, records: records, groupTable: groupTable, rankings: rankings, rankOf: rankOf,
-    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup, defenders: defenders, stars: stars
+    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup, fullLineup: fullLineup, generated: generated, defenders: defenders, stars: stars
   };
   root.QBLeague = QBLeague;
   if (typeof module !== "undefined" && module.exports) module.exports = QBLeague;

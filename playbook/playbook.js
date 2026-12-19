@@ -87,7 +87,11 @@
       player.x = scrimX - formation.qb * facing;
       player.y = scrimY;
       if (current.type === "handoff") setPath(player, null);
-      else if (current.qb) {
+      else if (!current.qb) {
+        /* A pass: a quarterback who starts close to the line drops back to about shotgun depth. */
+        var drop = Math.max(0, 100 - formation.qb);
+        setPath(player, drop > 8 ? [[0, 0], [-drop, 0]] : null);
+      } else if (current.qb) {
         var pts = current.qb.pts;
         /* Run paths are written toward the wide side; flip them to match this snap. */
         setPath(player, pts && pts.map(function (pt) { return [pt[0], mirrored(pt[1], player.y, side)]; }));
@@ -237,7 +241,7 @@
     var stepper = window._Z71;
     window._Z71 = function (p) { // a player's controls: arrow keys must not slide a passing quarterback around
       var r = stepper.apply(this, arguments);
-      if (p && Number(p._O01) === 1 && p._lT && !(live && live.carrier && live.carrier.id === p.id)) p._o71 = 0;
+      if (p && Number(p._O01) === 1 && p._lT && !window._V01(p._W01) && !(live && live.carrier && live.carrier.id === p.id)) p._o71 = 0; // a drop-back path still moves him
       return r;
     };
     var mover = routeMover = window._181;
