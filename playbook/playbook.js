@@ -18,6 +18,7 @@
   var SLOT_BY_NUMBER = { 2: "rb", 8: "h", 9: "x", 10: "y", 11: "z" };
   var OBJ_OFFENSE = 74, OBJ_DEFENSE = 75;
   var STUFFABLE = 5, HANDOFF = 19; // ball states: carried by a runner, being handed off
+  var SIDE_LOW = 56, SIDE_HIGH = 544; // the closest a route point may get to either sideline
   var BUTTON_ROW = 90; // taps above this (screen units) belong to the game's own audible and kick buttons
   var AUTO_STEPS = 44; // pixels (about two steps) the quarterback moves before you take over
   var ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
@@ -64,7 +65,12 @@
     var id = window._j61(15); // copy a straight route, then replace its points
     var path = window._ZS2._S1[id];
     var facing = Number(player._L11) < 0 ? -1 : 1;
-    path._V1 = points.map(function (pt) { return new window._qZ4(pt[0] * facing, pt[1], 100); });
+    /* Keep every point inbounds: the engine flips the sideways direction below mid-field. */
+    var flip = player.y > 300 ? -1 : 1;
+    path._V1 = points.map(function (pt) {
+      var abs = Math.max(SIDE_LOW, Math.min(SIDE_HIGH, player.y + pt[1] * flip));
+      return new window._qZ4(pt[0] * facing, (abs - player.y) * flip, 100);
+    });
     path._8h2 = path._V1.length;
     path._61 = 0;
     path._T1 = 0;
@@ -163,9 +169,11 @@
       var original = findTarget.apply(this, arguments);
       try {
         var d = self && (self.id === id ? self : null), b = ball();
-        if (!d || !b || !coverActive(b) || Number(d._lT) === Number(onOffenseSide())) return original;
+        if (!d || !b || Number(d._lT) === Number(onOffenseSide())) return original;
         var role = Number(d._O01);
         if (role !== 6 && role !== 7 && role !== 8 && role !== 9) return original;
+        if (optionLive(b)) { var om = optionCoverage(); return om && om[d.id] !== undefined ? om[d.id] : original; }
+        if (!coverActive(b)) return original;
         var map = coverage();
         return map && map[d.id] !== undefined ? map[d.id] : original;
       } catch (e) { return original; }
@@ -295,6 +303,23 @@
 
   /* ---------- coverage ---------- */
   function coverActive(b) { var s = Number(b._kp); return (s === LIVE_FIRST || s === LIVE_LAST) && !live; }
+  /* An option is live while the ball is carried and the pitch or give is still on. */
+  function optionLive(b) { return !!(live && live.play && live.play.option && Number(b._kp) === STUFFABLE); }
+  var optMap = null, optAt = 0;
+  function optionCoverage() {
+    var now = performance.now();
+    if (optMap && now - optAt < 150) return optMap;
+    var m = match(), o = live && live.play.option, b = ball();
+    if (!m || !o || !b) return null;
+    var pt = function (p) { return p ? { id: p.id, x: p.x, y: p.y } : null; };
+    var defenders = each(OBJ_DEFENSE).filter(function (p) { return !Number(p._k31); })
+      .map(function (p) { return { id: p.id, x: p.x, y: p.y, role: Number(p._O01) }; });
+    optMap = D.optionCover(defenders, { qb: pt(live.qb), back: pt(onOffense(NUMBER_BY_SLOT[o.give || "rb"])),
+      pitch: pt(o.pitch ? onOffense(NUMBER_BY_SLOT[o.pitch]) : null), carrier: b._X_,
+      adapt: Math.min(1, D.optionShare(history) * 2 + 0.2 * (levelContext() ? 1 : 0)) });
+    optAt = now;
+    return optMap;
+  }
   function onOffenseSide() { var q = onOffense(1); return q ? q._lT : -999; }
   function coverage() {
     var now = performance.now();
@@ -567,7 +592,7 @@
     if (!snapped && (state === 2 || state === LIVE_LAST || state === STUFFABLE || state === HANDOFF)) {
       snapped = true;
       called = false;
-      if (current) history.push(current.type ? "run" : "pass");
+      if (current) history.push(current.type === "option" ? "option" : current.type ? "run" : "pass");
     }
     if (current && current.type === "handoff" && !live && state === HANDOFF) { // you tapped the back yourself
       live = { carrier: onOffense(NUMBER_BY_SLOT.rb), release: 650, time: 0 };

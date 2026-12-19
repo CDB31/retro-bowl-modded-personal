@@ -19,7 +19,36 @@
   function runShare(history) {
     var recent = history.slice(-8);
     if (recent.length < 4) return 0.5;
-    return recent.filter(function (t) { return t === "run"; }).length / recent.length;
+    return recent.filter(function (t) { return t === "run" || t === "option"; }).length / recent.length;
+  }
+  /* Share of option plays among the last several calls: how much the defense has seen. */
+  function optionShare(history) {
+    var recent = history.slice(-8);
+    if (recent.length < 3) return 0;
+    return recent.filter(function (t) { return t === "option"; }).length / recent.length;
+  }
+
+  /* Option defense. Every man has a job: someone takes the quarterback, someone the dive man,
+     someone the pitch, the rest the ball. A defense that has seen the option a lot (adapt near 1)
+     plays it right; one that hasn't plays the way the game does and gets fooled more.
+     c: { qb, back, pitch: {id,x,y}|null, carrier: id, adapt: 0..1 }. Returns { defenderId: targetId }. */
+  function optionCover(defenders, c) {
+    var out = {}, taken = {};
+    var d2 = function (a, b) { return Math.hypot(a.x - b.x, a.y - b.y); };
+    function claim(list, target, n) {
+      if (!target) return;
+      list.filter(function (d) { return !taken[d.id]; }).sort(function (a, b) { return d2(a, target) - d2(b, target); })
+        .slice(0, n).forEach(function (d) { out[d.id] = target.id; taken[d.id] = true; });
+    }
+    var ends = defenders.filter(function (d) { return d.role === LINE || d.role === BACKER; });
+    var deep = defenders.filter(function (d) { return d.role === CORNER || d.role === SAFETY; });
+    if (c.adapt < 0.3) { claim(ends, c.qb, 1); return out; } // a defense that hasn't seen it: one man on the quarterback
+    claim(ends, c.back, 1);                                    // the dive
+    claim(ends, c.qb, c.adapt > 0.6 ? 2 : 1);                  // the keeper: contain and squeeze
+    claim(deep, c.pitch, c.adapt > 0.6 ? 2 : 1);               // the pitch: corner and safety come up
+    var carrier = c.carrier === (c.pitch && c.pitch.id) ? c.pitch : c.carrier === (c.qb && c.qb.id) ? c.qb : c.back;
+    claim(defenders, carrier, 2);                              // pursuit
+    return out;
   }
 
   /* c: { scrimX, scrimY, facing, history, style }. Returns the look it chose. */
@@ -43,6 +72,11 @@
       look = "deep"; // you've been throwing: sit back
       safeties.forEach(function (d) { move(d, c, depthOf(d, c) + 35); });
       corners.forEach(function (d) { move(d, c, depthOf(d, c) + 20); });
+    }
+    if (play.type === "option" && optionShare(c.history) >= 0.25) { // they've seen it: backers fan out, corners squeeze
+      look = "option";
+      backers.forEach(function (d, i) { move(d, c, Math.min(depthOf(d, c), 34), c.scrimY + (i - (backers.length - 1) / 2) * 46); });
+      corners.forEach(function (d) { move(d, c, Math.min(depthOf(d, c), 36)); });
     }
     /* A running quarterback gets a linebacker who watches him. */
     if (c.style === "dual" && backers.length) {
@@ -117,7 +151,7 @@
     return out;
   }
 
-  var QBDefense = { adjust: adjust, runShare: runShare, sneakTarget: sneakTarget, cover: cover };
+  var QBDefense = { optionCover: optionCover, optionShare: optionShare, adjust: adjust, runShare: runShare, sneakTarget: sneakTarget, cover: cover };
   root.QBDefense = QBDefense;
   if (typeof module !== "undefined" && module.exports) module.exports = QBDefense;
 })(typeof window !== "undefined" ? window : globalThis);

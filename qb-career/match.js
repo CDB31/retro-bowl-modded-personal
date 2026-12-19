@@ -111,9 +111,10 @@
         if (!(pos >= 6 && pos <= 9)) return original.apply(this, arguments);
         var level = tierOf().defShift; // defenders are slower and softer in high school, faster in the pros
         var has = defs && defs[pos] && defs[pos].length;
-        if (!has && !level) return original.apply(this, arguments);
+        var backs = (pos === 8 || pos === 9) ? tierOf().db : 0; // defensive backs are better the higher the level
+        if (!has && !level && !backs) return original.apply(this, arguments);
         var m = window._jj(self, other, 71), arr = m._151, idx = window._7v(!m._0z ? 1 : 0, arr), old = arr[idx];
-        var delta = level;
+        var delta = level + backs;
         if (has) {
           var n = active.defSeen[pos] = (active.defSeen[pos] || 0) + 1;
           var onField = { 6: 4, 7: 4, 8: 2, 9: 1 }[pos]; // defenders of each kind in a play, in the order the game creates them

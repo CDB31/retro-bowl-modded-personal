@@ -12,7 +12,7 @@
       name: "High School", short: "HS",
       blurb: "Short, simple passes, lots of runs and mistakes. The kicker is a coin flip.",
       pace: 0.97,       // every player's speed
-      defShift: -1.3,   // opposing defenders, on the 1-15 rating scale
+      defShift: -1.3, db: -0.3,   // opposing defenders, on the 1-15 rating scale
       audibles: 2,      // most a quarterback can have in a half
       pass: -0.22,      // share of yards that come through the air
       ypc: [5.5, 9.5],  // yards per completion
@@ -25,13 +25,13 @@
     college: {
       name: "College", short: "College",
       blurb: "The scheme decides everything: spread, air raid, option or pro style.",
-      pace: 1, defShift: 0, audibles: 4,
+      pace: 1, defShift: 0, db: 0.7, audibles: 4,
       pass: 0, ypc: [9, 14], cmp: -0.04, run: 1, lost: 1, fg: 0.9, td: 1.0
     },
     pro: {
       name: "Pro", short: "Pro",
       blurb: "The full book. Tight windows, fast defenders, and almost nobody runs the option.",
-      pace: 1.035, defShift: 0.9, audibles: 5,
+      pace: 1.035, defShift: 0.9, db: 1.2, audibles: 5,
       pass: 0.06, ypc: [10, 14.5], cmp: 0, run: 0.8, lost: 0.85, fg: 1.15, td: 0.95
     }
   };

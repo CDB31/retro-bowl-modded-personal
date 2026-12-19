@@ -249,7 +249,7 @@ Every opponent has a named defense, and the best defenders (a pass rusher, a shu
 
 ### Scrambling
 
-Press **Q** (or tap the SCRAMBLE button) before or during a pass play and the arrow keys or WASD move your quarterback while the ball stays live to throw. Receivers whose routes run out keep working open space, and a scrambling quarterback draws two rushers and a backer. Press Q again to settle in and throw.
+Arrow keys and WASD no longer move a quarterback who is dropping back to pass. To run, throw backwards like the default (the game's own QB run); while he is still behind the line, press **Q** (or tap STOP RUN) to pull him out of the run so he can throw again. Receivers and backs keep running their routes until the quarterback crosses the line of scrimmage, then they turn into blockers. Players also tire over a game, dropping a little in speed, and routes are clamped to stay in bounds. Option plays are tracked, so defenses adapt to a team that keeps running them. Higher levels have faster, tighter defensive backs. The Inbox and Records tabs replace the old bullet list.
 
 ### Defenders and custom plays
 
