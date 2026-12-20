@@ -249,7 +249,7 @@ Every opponent has a named defense, and the best defenders (a pass rusher, a shu
 
 ### Scrambling
 
-Arrow keys and WASD no longer move a quarterback who is dropping back to pass. To run, throw backwards like the default (the game's own QB run); while he is still behind the line, press **Q** (or tap STOP RUN) to pull him out of the run so he can throw again. Receivers and backs keep running their routes until the quarterback crosses the line of scrimmage, then they turn into blockers. Players also tire over a game, dropping a little in speed, and routes are clamped to stay in bounds. Option plays are tracked, so defenses adapt to a team that keeps running them. Higher levels have faster, tighter defensive backs. The Inbox and Records tabs replace the old bullet list.
+Arrow keys and WASD no longer move a quarterback who is dropping back to pass. To run, throw backwards like the default (the game's own QB run); while he is still behind the line, press **Q** (or tap STOP RUN) to pull him out of the run so he can throw again. Receivers and backs keep running their routes until the quarterback crosses the line of scrimmage, then they turn into blockers. Players accelerate over a few steps, lose speed on hard cuts, and tire over a game, and routes are clamped to stay in bounds. Option plays are tracked, so defenses adapt to a team that keeps running them. Higher levels have faster, tighter defensive backs. The Inbox and Records tabs replace the old bullet list.
 
 ### Defenders and custom plays
 
@@ -258,3 +258,11 @@ Defenders no longer all chase the nearest receiver. Each live pass play gives ev
 ### Stat balance
 
 Quarterbacks across the league now spread out much more by rating: about a fifth of NFL starters pass for 4,000 yards and only a few percent in college. Division II and junior college rosters are weaker, and smaller-school quarterbacks are discounted by draft scouts. Academic suspension takes a repeat collapse, not one bad semester.
+
+## Rosters, records and recruiting notes
+
+- Your teammates keep their names and positions in every game (high school included); depth the roster lacks is filled with repeatable stand-ins, not new random names.
+- Under-center and pistol pass plays now drop the quarterback back to shotgun depth.
+- Opponent high schools show a real record going into the game.
+- High school winning boosts recruiting: win streaks, playoff wins, a state final run, a state title and an undefeated season all raise your buzz, bring more schools in and add to your recruit grade.
+- The auto-sim gives quarterbacks believable rushing lines (attempts, yards per carry and touchdowns).

@@ -245,6 +245,24 @@
     }
     tick = window.requestAnimationFrame(fatigueLoop);
   }
+  /* Acceleration and momentum: nobody is at top speed on the first step. A stopped man gets back to full
+     speed in about half a second, a hard cut costs him some of it, and a man who has stopped starts over. */
+  function accel(p) {
+    if (!active || active.ended || !p || typeof p !== "object") return 1;
+    var thr = Number(p._o71) || 0, dir = Number(p._541), a = p._jaxAcc === undefined ? 1 : p._jaxAcc;
+    if (thr < 0.15) a = Math.max(0.5, a - 0.06);
+    else {
+      a = Math.min(1, a + 0.022);
+      if (isFinite(dir) && p._jaxDir !== undefined) {
+        var d = Math.abs(((dir - p._jaxDir + 540) % 360) - 180); // 0-180 degrees of turn since the last step
+        if (d > 35) a = Math.max(0.62, a - (d / 180) * 0.3);
+      }
+    }
+    p._jaxDir = isFinite(dir) ? dir : p._jaxDir;
+    p._jaxAcc = a;
+    return a;
+  }
+  window._jaxAccel = accel;
   function startFatigue() { lastPos = {}; if (!tick) tick = window.requestAnimationFrame(fatigueLoop); }
 
   function finish(match) {
