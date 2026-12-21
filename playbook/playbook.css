@@ -74,3 +74,17 @@
 .pb-tag{color:#ffe14d}
 .pb-choice{box-shadow:#091f66 0 4px 0}
 .pb-choice.scramble.on{background:#ffe14d;color:#0b1f66}
+
+/* extras: read, weather, options */
+#qbx-hud { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 60; display: none; background: #0a1f6e; color: #fff; border: 3px solid #fff; box-shadow: 0 0 0 3px #0a1f6e; font: 10px "Press Start 2P", monospace; padding: 7px 10px; white-space: pre; text-align: center; line-height: 1.6; pointer-events: none; max-width: 94vw; }
+#qbx-wx { position: fixed; inset: 0; z-index: 40; pointer-events: none; display: none; }
+#qbx-gear { position: fixed; left: 6px; bottom: 6px; z-index: 61; display: none; background: #0a1f6e; color: #ffd400; border: 2px solid #fff; font: 9px "Press Start 2P", monospace; padding: 6px 8px; cursor: pointer; }
+#qbx-panel { position: fixed; left: 6px; bottom: 40px; z-index: 62; display: none; background: #0a1f6e; color: #fff; border: 3px solid #fff; font: 9px "Press Start 2P", monospace; padding: 10px; width: min(420px, 92vw); max-height: 70vh; overflow: auto; line-height: 1.7; }
+#qbx-panel h4 { margin: 6px 0; color: #ffd400; font-weight: normal; }
+#qbx-panel .qbx-row { display: flex; gap: 4px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+#qbx-panel .qbx-row span { flex: 1 1 120px; }
+#qbx-panel button { background: #1b3bb0; color: #fff; border: 2px solid #fff; font: inherit; padding: 4px 6px; cursor: pointer; }
+#qbx-panel button.on { background: #ffd400; color: #0a1f6e; }
+#qbx-panel table { width: 100%; border-collapse: collapse; }
+#qbx-panel th, #qbx-panel td { padding: 3px 2px; text-align: left; }
+#qbx-panel tr.cooked td { color: #ff6b6b; }

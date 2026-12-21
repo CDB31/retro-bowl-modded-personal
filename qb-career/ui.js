@@ -116,6 +116,11 @@
   }
 
   /* ---------- actions ---------- */
+  function copyText(text, button) {
+    var done = function (ok) { var old = button.textContent; button.textContent = ok ? "Copied" : "Select and copy"; setTimeout(function () { button.textContent = old; }, 1400); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); } catch (e) {}
+    done(false);
+  }
   function send(item, payload) {
     if (item.confirm) return ask(item.confirm, function () { perform(item.id, payload); });
     perform(item.id, payload);
@@ -137,12 +142,12 @@
     }
     /* Stay on the tab you clicked in. Only a popup or a new phase needs the Career screen, and the tab
        you left comes back once that is done. */
-    if (state.queue.length || phaseBefore !== state.phase && fromTab !== "life" && fromTab !== "inbox" && fromTab !== "records" && fromTab !== "league") {
+    if (state.queue.length || phaseBefore !== state.phase && fromTab !== "life" && fromTab !== "inbox" && fromTab !== "records" && fromTab !== "league" && fromTab !== "staff" && fromTab !== "awards") {
       if (fromTab !== "career") returnTab = returnTab || fromTab;
       tab = "career";
     } else if (returnTab) { tab = returnTab; returnTab = null; }
     else tab = fromTab;
-    var keep = tab === fromTab && !/:page:|^lg:(team|player|open)|^records:/.test(String(id));
+    var keep = tab === fromTab && !/:page:|^lg:(team|player|open)|^records:|^awards:proday/.test(String(id));
     var y = body.scrollTop;
     render();
     body.scrollTop = keep ? y : 0;
@@ -289,6 +294,30 @@
   }
 
   var BLOCKS = {
+    /* career card text, a save code you can copy, and a box to paste one in */
+    share: function (b) {
+      var d = el("div", "qbc-share");
+      if (b.note) d.appendChild(el("p", "qbc-text", b.note));
+      var card = el("pre", "qbc-card", b.card); d.appendChild(card);
+      var row = el("div", "qbc-row");
+      var copyCard = el("button", "qbc-btn small", "Copy card");
+      copyCard.onclick = function () { copyText(b.card, copyCard); };
+      row.appendChild(copyCard); d.appendChild(row);
+      d.appendChild(el("p", "qbc-text", "Save code: move this career to another browser or keep a backup. Mail is left out to keep it short."));
+      var out = el("textarea", "qbc-area"); out.readOnly = true; out.placeholder = "Press Make save code"; d.appendChild(out);
+      var r2 = el("div", "qbc-row");
+      var mk = el("button", "qbc-btn small", "Make save code");
+      mk.onclick = function () { try { out.value = window.QBShare.encode(state); out.focus(); out.select(); } catch (e) { out.value = "Could not make a code."; } };
+      var cp = el("button", "qbc-btn small", "Copy code");
+      cp.onclick = function () { if (!out.value) mk.onclick(); copyText(out.value, cp); };
+      r2.appendChild(mk); r2.appendChild(cp); d.appendChild(r2);
+      d.appendChild(el("p", "qbc-text", "Load a save code. This replaces the career on this screen."));
+      var inp = el("textarea", "qbc-area"); inp.placeholder = "Paste a code here"; d.appendChild(inp);
+      var load = el("button", "qbc-btn full", "Load code");
+      load.onclick = function () { if (!inp.value.trim()) return; send({ id: "share:import", confirm: "Replace your current career with this save code?" }, inp.value); };
+      d.appendChild(load);
+      return d;
+    },
     rating: function (b) {
       var d = el("div", "qbc-rating");
       d.appendChild(starRow(b.stars));

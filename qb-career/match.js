@@ -112,9 +112,10 @@
         var level = tierOf().defShift; // defenders are slower and softer in high school, faster in the pros
         var has = defs && defs[pos] && defs[pos].length;
         var backs = (pos === 8 || pos === 9) ? tierOf().db : 0; // defensive backs are better the higher the level
-        if (!has && !level && !backs) return original.apply(this, arguments);
+        if (!has && !level && !backs && !(window.QBExtras && (window.QBExtras.settings.defense !== 1 || window.QBExtras.homeEdge()))) return original.apply(this, arguments);
         var m = window._jj(self, other, 71), arr = m._151, idx = window._7v(!m._0z ? 1 : 0, arr), old = arr[idx];
-        var delta = level + backs;
+        var ex = window.QBExtras;
+        var delta = level + backs + (ex ? (ex.settings.defense - 1) * 1.2 + ex.homeEdge() : 0); // difficulty setting and the road crowd
         if (has) {
           var n = active.defSeen[pos] = (active.defSeen[pos] || 0) + 1;
           var onField = { 6: 4, 7: 4, 8: 2, 9: 1 }[pos]; // defenders of each kind in a play, in the order the game creates them
@@ -150,7 +151,7 @@
     });
     /* s_get_num_audibles: per half, set by Football IQ */
     wrap("_m51", function (original) {
-      return function () { return active ? clamp(Math.ceil(active.cfg.qb.iq / 2), 1, tierOf().audibles) : original.apply(this, arguments); };
+      return function () { return active ? clamp(Math.ceil(active.cfg.qb.iq / 2) - (window.QBExtras && window.QBExtras.homeEdge() ? 1 : 0), 1, tierOf().audibles) : original.apply(this, arguments); };
     });
     /* s_qb_run: once the quarterback takes off, Strength decides how hard he is to bring down */
     wrap("_b11", function (original) {
@@ -237,7 +238,7 @@
       var f = p._jaxFat === undefined ? 1 : p._jaxFat;
       if (prev) {
         var d = Math.hypot(p.x - prev[0], p.y - prev[1]);
-        if (d < 40) f -= (d * (0.00045 - sta * 0.00003)) * 0.17; // running tires: low stamina tires faster
+        if (d < 40) f -= (d * (0.00045 - sta * 0.00003)) * 0.17 * (window.QBExtras ? window.QBExtras.settings.fatigue : 1); // running tires: low stamina tires faster
       }
       if (dead) f += 0.00015 * (0.6 + sta * 0.08);                 // recovery between snaps
       p._jaxFat = clamp(f, 0.83, 1);
@@ -249,6 +250,7 @@
      speed in about half a second, a hard cut costs him some of it, and a man who has stopped starts over. */
   function accel(p) {
     if (!active || active.ended || !p || typeof p !== "object") return 1;
+    var wx = window.QBExtras && window.QBExtras.wx ? window.QBExtras.wx.speed : 1;
     var thr = Number(p._o71) || 0, dir = Number(p._541), a = p._jaxAcc === undefined ? 1 : p._jaxAcc;
     if (thr < 0.15) a = Math.max(0.5, a - 0.06);
     else {
@@ -260,7 +262,7 @@
     }
     p._jaxDir = isFinite(dir) ? dir : p._jaxDir;
     p._jaxAcc = a;
-    return a;
+    return a * wx;
   }
   window._jaxAccel = accel;
   function startFatigue() { lastPos = {}; if (!tick) tick = window.requestAnimationFrame(fatigueLoop); }
@@ -275,6 +277,7 @@
       qb: { att: stat("attempts"), cmp: stat("complete"), yds: Math.round(stat("yards")), td: stat("touchdowns"), int: stat("int"),
         ratt: stat("rush_attempts"), ryds: Math.round(stat("rush_yards")), rtd: stat("rush_touchdowns"), fum: stat("fumbles") }
     };
+    if (window.QBExtras) { var ex = window.QBExtras.summary(); result.hits = ex.hits; result.highlights = ex.highlights; result.playStats = ex.playStats; result.weather = ex.weather; window.QBExtras.stop(); }
     var done = active.onResult;
     done(result);
   }
@@ -283,6 +286,7 @@
     if (!active) return;
     var cb = active.onAbort;
     active.ended = true;
+    if (window.QBExtras) window.QBExtras.stop();
     cb(reason);
   }
 
@@ -362,6 +366,7 @@
     var c = controller();
     try { backup(); } catch (e) { return "Browser storage is full, so your save couldn't be backed up. The game was not started."; }
     installHooks();
+    if (window.QBExtras) window.QBExtras.start(cfg);
     var college = cfg.level === "college";
     startFatigue();
     window._jaxPace = tierOf(cfg).pace; // high schoolers are slower, the pros a touch faster, on both sides of the ball

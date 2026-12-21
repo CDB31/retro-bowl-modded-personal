@@ -248,6 +248,8 @@
       var m = s.market, se = m.season, won = my > opp;
       g.played = true; g.my = my; g.their = opp; g.q = q;
       se.g++; if (won) se.w++; else se.l++;
+      var mailFn = function (from, sub, body, kind) { if (api.mail) api.mail(s, from, sub, body, kind); };
+      if (g.rival && root.QBRivals) root.QBRivals.result(s, g.opp, my, opp, s.calYear || 0, mailFn);
       /* Winning gets noticed: a streak grows your buzz, a playoff win puts your name in more offices, a loss cools it off. */
       se.streak = won ? (se.streak || 0) + 1 : 0;
       if (won && se.streak >= 3) m.buzz = Math.min(2.5, (m.buzz || 1) + 0.06 * Math.min(4, se.streak - 2));
@@ -258,6 +260,7 @@
         if (looking) say(s, ROUNDS[g.round] + " win: " + looking + " more school" + (looking > 1 ? "s are" : " is") + " watching you now.");
       }
       ["att", "cmp", "yds", "td", "int", "ratt", "ryds", "rtd"].forEach(function (k) { se[k] += q[k] || 0; });
+      if (root.QBAwards) root.QBAwards.hsWatch(s, se, mailFn);
       var grade = api.gameGrade(q, won, true);
       var amt = clamp((grade - gradeBar(m)) * 0.06, -1.1, 1.4) + (won ? 0.12 : -0.12) + ({ 1: -0.02, 2: -0.26, 3: 0, 4: 0.11, 5: -0.09 }[m.startStars] || 0);
       if (g.round !== undefined) amt *= 1.3;
@@ -299,8 +302,8 @@
           var more = discover(s, champ ? 5 : 3);
           say(s, champ ? "State champions! Your phone will not stop ringing." + (more ? " " + more + " more school" + (more > 1 ? "s" : "") + " reached out." : "") : "A state final run puts you on more boards.");
         }
-        if (se.yds >= 2400 && se.td >= 26 && se.w / se.g >= 0.6 || se.yds >= 3000) { se.honor = se.yds >= 3400 ? "All-State first team" : "All-District first team"; bonus += se.yds >= 3400 ? 2 : 1; say(s, "You were named " + se.honor + ".");
-        } else if (se.yds / Math.max(1, se.g) >= 190) se.honor = "All-District honorable mention";
+        var hh = root.QBAwards ? root.QBAwards.hsHonor(se) : { honor: "", bonus: 0 };
+        if (hh.honor) { se.honor = hh.honor; bonus += hh.bonus; if (hh.bonus) say(s, "You were named " + se.honor + "."); }
         say(s, se.po + ".");
         say(s, "Senior season: " + se.w + "-" + se.l + ", " + se.cmp + "/" + se.att + ", " + se.yds + " yds, " + se.td + " TD, " + se.int + " INT.");
         se.done = true;

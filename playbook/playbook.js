@@ -131,6 +131,43 @@
      of the field. Returns the value to store so that he moves `across` toward screen side `dir`. */
   function mirrored(across, startY, dir) { return across * dir * (startY > 300 ? -1 : 1); }
 
+  /* ---------- hot route and the play log ---------- */
+  /* H before the snap: the two receivers nearest the quarterback break off to quick hitches, the
+     answer to a blitz you read. Blockers and backs staying in to block are left alone. */
+  var hotUsed = false;
+  function hotRoute() {
+    var m = match(), b = m && ball();
+    if (!m || !b || !preSnap(m, b) || hotUsed || !humanOnOffense(m)) return false;
+    var qb = onOffense(1); if (!qb) return false;
+    var pool = [];
+    [NUMBER_BY_SLOT.x, NUMBER_BY_SLOT.y, NUMBER_BY_SLOT.h, NUMBER_BY_SLOT.z].forEach(function (n) {
+      var p = onOffense(n);
+      if (p && !Number(p._651) && window._V01(p._W01)) pool.push(p);
+    });
+    pool.sort(function (a, c) { return Math.abs(a.y - qb.y) - Math.abs(c.y - qb.y); });
+    pool.slice(0, 2).forEach(function (p, i) { setPath(p, (i ? P.ROUTES.quickOut : P.ROUTES.shortHitch).pts.map(function (pt) { return pt.slice(); })); });
+    hotUsed = pool.length > 0;
+    notice = hotUsed ? "HOT ROUTES: quick throws" : "";
+    return hotUsed;
+  }
+  /* What happened on each play, for the box score extras: gain, who was hit, what was called. */
+  function recordSpot() {
+    var X = window.QBExtras, m = match(), b = ball();
+    if (!X || !m || !b) return;
+    var qb = onOffense(1) || (live && live.qb);
+    if (!qb || !qb._lT) return; // only your own offense
+    var carrier = null, all = window._si(73);
+    for (var k in all) if (all[k] && all[k].id === b._X_) { carrier = all[k]; break; }
+    var facing = facingOf(qb), gain = carrier ? Math.round((carrier.x - Number(m._B01)) * facing / 20) : 0;
+    X.spot({
+      kind: current ? (current.type === "option" ? "option" : current.type ? "run" : "pass") : "pass",
+      id: current ? current.id : "coach", name: current ? current.name : "Coach's call",
+      gain: carrier && carrier._lT ? gain : 0, caught: !!carrier, qbCarry: !!(carrier && qb && carrier.id === qb.id),
+      who: carrier ? String(window._Ai(carrier._7j, "lname") || "") : "", q: Number(m._Wy), time: Number(m._r11),
+      down: Number(m._t11), dist: Number(m._l61), score: m._Sb1 ? [Number(m._Sb1[0]), Number(m._Sb1[1])] : null, human: Number(m._0z) ? 1 : 0
+    });
+  }
+
   /* ---------- hooks ---------- */
   /* A sneak that is stopped short is spotted where the push carried it (forward progress). */
   function forwardProgress() {
@@ -145,6 +182,7 @@
     var spot = window._121;
     window._121 = function () { // s_ball_dead
       try { forwardProgress(); } catch (e) { console.error("Playbook: could not spot the ball", e); }
+      try { recordSpot(); } catch (e) { console.error("Playbook: could not log the play", e); }
       return spot.apply(this, arguments);
     };
     var setPosition = window._361, setUpPlay = window._eb1, audible = window._bg1;
@@ -159,7 +197,7 @@
     };
     window._eb1 = function () { // s_set_up_play: any play the game sets up itself is the coach's call
       if (!ownCall) { current = null; if (!audibling) called = false; }
-      snapped = false; live = null; notice = ""; lined = {}; keySnap = false;
+      snapped = false; live = null; notice = ""; lined = {}; keySnap = false; hotUsed = false;
       var r = setUpPlay.apply(this, arguments);
       if (current) {
         try { lineUpDefense(); }
@@ -320,7 +358,7 @@
       .map(function (p) { return { id: p.id, x: p.x, y: p.y, role: Number(p._O01) }; });
     optMap = D.optionCover(defenders, { qb: pt(live.qb), back: pt(onOffense(NUMBER_BY_SLOT[o.give || "rb"])),
       pitch: pt(o.pitch ? onOffense(NUMBER_BY_SLOT[o.pitch]) : null), carrier: b._X_,
-      adapt: Math.min(1, D.optionShare(history) * 2 + 0.2 * (levelContext() ? 1 : 0)) });
+      adapt: Math.min(1, (D.optionShare(history) * 2 + 0.2 * (levelContext() ? 1 : 0)) * (window.QBExtras ? window.QBExtras.settings.adapt : 1)) });
     optAt = now;
     return optMap;
   }
@@ -497,6 +535,8 @@
     } else if ((e.key === "q" || e.key === "Q") && !e.repeat && m && b && !e.ctrlKey && !e.metaKey && !e.altKey) {
       var tag = e.target && e.target.tagName;
       if (tag !== "INPUT" && tag !== "TEXTAREA" && humanOnOffense(m)) { if (resumePass()) e.preventDefault(); }
+    } else if ((e.key === "h" || e.key === "H") && !e.repeat && m && b && !e.ctrlKey && !e.metaKey && !e.altKey && (!e.target || (e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA"))) {
+      if (hotRoute()) e.preventDefault();
     } else if ((e.key === "e" || e.key === "E") && live && live.phase && !e.repeat) {
       choose("ball");
       e.preventDefault();
@@ -860,7 +900,7 @@
     installHooks();
     build();
     window.requestAnimationFrame(frame);
-    window.QBPlaybook = { call: call, kick: kick, choose: choose, sim: sim, current: function () { return current; }, live: function () { return live; }, scramble: function () { return scramble; }, toggleScramble: toggleScramble };
+    window.QBPlaybook = { call: call, kick: kick, choose: choose, sim: sim, current: function () { return current; }, live: function () { return live; }, scramble: function () { return scramble; }, toggleScramble: toggleScramble, hot: hotRoute };
   }
   start();
 })();

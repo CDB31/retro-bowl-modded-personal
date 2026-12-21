@@ -10,6 +10,14 @@
   var Inbox = root.QBInbox || (typeof require === "function" ? require("./inbox.js") : null);
   var Rec = root.QBRecords || (typeof require === "function" ? require("./records.js") : null);
   var Life = root.QBLife || (typeof require === "function" ? require("./life.js") : null);
+  var X = root.QBX || (typeof require === "function" ? require("./xt.js") : null);
+  var Staff = root.QBStaff || (typeof require === "function" ? require("./staff.js") : null);
+  var Rivals = root.QBRivals || (typeof require === "function" ? require("./rivals.js") : null);
+  var Awards = root.QBAwards || (typeof require === "function" ? require("./awards.js") : null);
+  var Injury = root.QBInjury || (typeof require === "function" ? require("./injury.js") : null);
+  var OffField = root.QBOffField || (typeof require === "function" ? require("./offfield.js") : null);
+  var HL = root.QBHighlights || (typeof require === "function" ? require("./highlights.js") : null);
+  var Share = root.QBShare || (typeof require === "function" ? require("./share.js") : null);
 
   var ATTRS = ["skill", "str", "spd", "sta", "pow", "iq"];
   var ATTR_NAMES = { skill: "Accuracy", str: "Arm Strength", spd: "Speed", sta: "Stamina", pow: "Strength", iq: "Football IQ" };
@@ -207,6 +215,8 @@
   /* Mail from around the league. */
   function mail(s, from, subject, body, kind) { Inbox.mail(s, from, subject, body, kind); }
   function recordMail(s) { return function (from, subject, body) { mail(s, from, subject, body, "record"); }; }
+  /* The career-layer modules (staff, rivals, awards, injuries, deals) write mail through this. */
+  function mailer(s) { return function (from, subject, body, kind) { mail(s, from, subject, body, kind); }; }
   function statLine(q) {
     return q.cmp + "/" + q.att + ", " + q.yds + " yds, " + q.td + " TD, " + q.int + " INT" +
       (q.ratt ? " | " + q.ratt + " car, " + q.ryds + " yds" + (q.rtd ? ", " + q.rtd + " TD" : "") : "");
@@ -352,9 +362,31 @@
     if (isCollege(s)) s.money += s.school.nil || 0;
     if (isCollege(s)) collegeSchedule(s); else nflSchedule(s);
     L.fresh(s);
+    s.inj = null; s.rust = 0;
+    layerStart(s);
     s.camp = { step: 0, pts: 0, log: [], drills: shuffle(s, [0, 1, 2, 3, 4, 5]).slice(0, 3), scrimDone: false };
     s.phase = "camp";
     s.rival.injured = 0; s.rival.form = [];
+  }
+
+  /* Staff, rivals and the trophy race for the new season. */
+  function layerStart(s) {
+    var tier = isCollege(s) ? "college" : "pro", team = myTeamName(s), cands = [], names;
+    Staff.seasonStart(s, tier, team, isCollege(s) ? s.school.scheme : null, mailer(s));
+    if (isCollege(s)) {
+      var me = college(s.school.name), primary = D.RIVALS[me.name], tid = L.tierOf(s);
+      if (primary) cands.push({ key: primary, name: primary });
+      D.COLLEGES.forEach(function (c) { if ((c.tier || "d1") === tid && c.name !== me.name && c.name !== primary) cands.push({ key: c.name, name: c.name }); });
+      names = D.COLLEGES.filter(function (c) { return (c.tier || "d1") === tid; }).map(function (c) { return c.name; });
+    } else {
+      var mine = nflTeam(s.teamUid);
+      D.NFL.filter(function (t) { return t.uid !== mine.uid && t.conf === mine.conf && t.div === mine.div; })
+        .sort(function (a, b) { return X.hash(team + a.uid) - X.hash(team + b.uid); }).forEach(function (t) { cands.push({ key: t.uid, name: t.name }); });
+      names = D.NFL.map(function (t) { return t.name; });
+    }
+    var r = Rivals.ensure(s, tier, team, cands);
+    s.schedule.forEach(function (g) { g.rival = !g.bye && !!Rivals.find(s, g.opp); });
+    Awards.startRace(s, tier, names, true);
   }
 
   function collegeSchedule(s) {
@@ -450,7 +482,7 @@
 
   function status(s) {
     if (s.ban > 0 || (s.post && s.flags.postBan)) return "banned";
-    if (s.injury > 0) return "injured";
+    if (s.injury > 0 && !(s.inj && s.inj.through)) return "injured";
     if (onSquad(s)) return "backup";
     if (s.starter || (s.rival.injured > 0 && depth(s) <= 2)) return "starter";
     return "backup";
@@ -719,6 +751,12 @@
       if (chance(s, 0.3) && !(chance(s, 0.5) && queueDilemma(s))) queueEvent(s);
       if (isCollege(s) && s.year >= 3 && s.week === 8) queueScoutTalk(s);
     }
+    var gg = currentGame(s);
+    if (gg && gg.rival && !gg.bye) Rivals.weekStart(s, gg.opp, s.calYear + ":" + s.week, mailer(s));
+    if (!fast && isCollege(s) && !s.post) {
+      var deal = OffField.nilOffer(s, { prestige: college(s.school.name).prestige, tier: L.tierOf(s), week: s.week, game: gg });
+      if (deal) s.queue.push(deal);
+    }
     s.phase = "gameday";
   }
 
@@ -903,7 +941,7 @@
   function simGame(s) {
     var g = currentGame(s), st = status(s), me = myStrength(s);
     if (st === "starter") {
-      var mine = simStats(s, ovr(s), s.attr.spd, g.def, me.off, s.energy, true);
+      var mine = simStats(s, ovr(s) - Injury.ovrPenalty(s), s.attr.spd, g.def, me.off, s.energy, true);
       var sc = simScore(s, g, mine.perf, mine.q);
       return { my: sc[0], opp: sc[1], qb: mine.q, started: true };
     }
@@ -957,7 +995,7 @@
       s.trust = clamp(s.trust + swing, 0, 100);
       s.pop = clamp(s.pop + (grade - 62) * 0.07 + (won && res.started ? 0.8 : 0), 0, 100);
       var earned = res.started ? clamp(Math.round((grade - 35) * 1.6), 15, 110) + (won ? 15 : 0) : 20;
-      xpGot = addXP(s, earned * (played ? 1.2 : 1));
+      xpGot = addXP(s, earned * (played ? 1.2 : 1) * Staff.devBonus(s));
       s.energy = clamp(s.energy - (res.started ? 10 : 3), 0, 100);
       if (res.relief === "injury") {
         s.rival.injured = ri(s, 1, 3);
@@ -979,15 +1017,21 @@
     }
 
     if (s.ban > 0) s.ban--;
+    if (res.started && res.qb) {
+      var worse = Injury.played(s, mailer(s));
+      if (worse && worse.perm && s.rb[worse.perm] > 1) { s.rb[worse.perm]--; s.max[worse.perm] = Math.max(s.rb[worse.perm], s.max[worse.perm] - 1); sync(s); notes.push("The injury left a mark: " + Injury.ATTR[worse.perm] + " -1."); }
+      if (worse) notes.push("You made the injury worse: " + worse.games + " more game" + (worse.games > 1 ? "s" : "") + " out.");
+    }
     if (s.injury > 0) s.injury--;
     else if (s.rival.injured > 0 && res.relief !== "injury") s.rival.injured--;
+    Injury.tick(s, mailer(s));
 
     if (res.started) {
       var risk = (s.wk ? 1 - 0.2 * s.wk.lift : 1) * 0.016 + (s.energy < 30 ? 0.07 : 0) + (res.qb.ratt > 9 ? 0.012 : res.qb.ratt > 5 ? 0.006 : 0) + (isCollege(s) ? 0 : Math.max(0, s.age - 32) * 0.004);
       risk *= durability(s);
-      if (chance(s, risk)) {
-        s.injury = ri(s, 1, 4);
-        notes.push("INJURY: you will miss " + s.injury + " game" + (s.injury > 1 ? "s" : "") + ".");
+      if (res.injured || chance(s, Injury.risk(risk, res.hits))) {
+        Injury.hurt(s, { ratt: res.qb.ratt, hits: res.hits, type: res.injured && res.injured.type, games: res.injured && res.injured.games }, mailer(s));
+        notes.push("INJURY: " + s.inj.name + ". You will miss " + s.injury + " game" + (s.injury > 1 ? "s" : "") + (s.inj.pt ? " unless you play through it." : "."));
         s.flags.newInjury = true;
       }
     }
@@ -1016,6 +1060,26 @@
       }
     }
     if (g.rivalry && res.started && won) s.pop = clamp(s.pop + 6, 0, 100);
+    /* the career layer: rivals, race, deals, highlights, health */
+    if (g.rival && !g.bye) Rivals.result(s, g.opp, res.my, res.opp, s.calYear, mailer(s));
+    if (res.started && res.qb) {
+      Staff.bond(s, grade);
+      OffField.repGame(s, grade, won, !!g.rival || !!s.post);
+      HL.add(s, res.highlights, { year: s.calYear, level: s.level, opp: oppName(g), my: res.my, their: res.opp, big: !!g.rival || !!s.post, played: !!played }, res.qb);
+    }
+    if (!s.post) {
+      Awards.week(s, { started: !!res.started, grade: grade || 0, won: won, qb: res.qb }, mailer(s));
+      if (isCollege(s) && s.year >= 2 && res.started) Awards.logStock(s, stock(s), projectedPick(stock(s)), (won ? "W " : "L ") + res.my + "-" + res.opp + " " + letter(grade));
+    }
+    if (res.started && !s.post && s.season.l >= s.season.w + 3 && s.week >= 4 && s.season.results.length >= 3 && /^L/.test(String(s.season.results[s.season.results.length - 1][2])) && /^L/.test(String(s.season.results[s.season.results.length - 2][2])))
+      Staff.midseason(s, isCollege(s) ? "college" : "pro", myTeamName(s), true, mailer(s));
+    if (!fast) {
+      if (Injury.needsDecision(s)) s.queue.push({ k: "inj" });
+      if (res.started && !s.post) {
+        var mi = OffField.mediaItem(s, { big: !!g.rival, hot: grade >= 85, cold: grade < 50 });
+        if (mi) s.queue.push(mi);
+      }
+    } else Injury.decided(s);
     advanceCalendar(s, won);
   }
 
@@ -1183,20 +1247,11 @@
   function endSeason(s) {
     var st = s.season.stats, grade = seasonGrade(s), won = [];
     function award(n) { won.push(n); s.awards.push(s.calYear + " " + n); }
-    if (isCollege(s)) {
-      var wins = s.season.w;
-      if (grade >= 80 && wins >= 10 && st.gs >= 11) award("Golden Arm Trophy");
-      if (grade >= 76 && st.gs >= 10) award("All-American");
-      else if (grade >= 70 && st.gs >= 9) award("All-Conference");
-      if (s.year === 1 && grade >= 68 && st.gs >= 6) award("Freshman of the Year");
-      if (cumGpa(s) >= 3.5 && st.gs >= 6) award("Academic All-American");
-    } else {
-      if (grade >= 81 && s.season.w >= 12 && st.gs >= 15) award("League MVP");
-      if (s.year === 1 && grade >= 68 && st.gs >= 10) award("Rookie of the Year");
-      if (grade >= 78 && st.gs >= 14) award("All-Pro");
-      if (grade >= 72 && st.gs >= 12) award("Pro Bowl");
-      s.money += s.contract.salary;
-    }
+    var raceEnd = Awards.finish(s, { champion: !!s.season.champion, confChamp: !!s.season.confChamp, bowlWin: !!s.season.bowlWin }, mailer(s));
+    var lvl = isCollege(s) ? "college" : "pro";
+    Awards.honors(s, lvl, { grade: grade, st: st, wins: s.season.w, rank: s.race ? s.race.rank : 99, raceWin: !!(raceEnd && raceEnd.you), year: s.year, year2: s.calYear }).forEach(award);
+    if (isCollege(s)) { if (cumGpa(s) >= 3.5 && st.gs >= 6) award("Academic All-American"); }
+    else s.money += OffField.income(s, s.contract.salary);
     s.history.push({ year: s.calYear, level: s.level, yr: s.year, team: myTeamName(s), rec: s.season.w + "-" + s.season.l + (s.season.t ? "-" + s.season.t : ""),
       gs: st.gs, yds: st.yds, td: st.td, int: st.int, ryds: st.ryds, rtd: st.rtd, grade: grade, ovr: ovr(s) });
     var rl = Rec.levelOf(s);
@@ -1307,7 +1362,7 @@
     if (s.flags.scandal) notes.push("Character concerns");
     if (L.tierOf(s) !== "d1") notes.push("Smaller program: fewer scouts watching");
     var v = rawOvr(s) * 0.58 + s.pot * 0.36 + prod + exp - bench + Math.min(awards, 8) + (s.char - 60) * 0.07 + (s.pop - 50) * 0.015 +
-      (college(s.school.name).prestige - 3) * 0.6 + (s.flags.stockAdj || 0) - D.TIERS[L.tierOf(s)].stock - 10;
+      (college(s.school.name).prestige - 3) * 0.6 + (s.flags.stockAdj || 0) + OffField.stockBonus(s) - D.TIERS[L.tierOf(s)].stock - 10;
     return { v: v, notes: notes };
   }
   function stock(s) { return stockInfo(s).v; }
@@ -1369,6 +1424,7 @@
       return { i: i, order: order };
     });
     s.phase = "combine";
+    if (!OffField.ensure(s).agent && !s.biz.agentAsked) s.queue.push(OffField.agentItem(s));
     s.queue.push({ k: "msg", title: "You Declared!", blocks: [
       { t: "text", text: "College is over. Next: the Scouting Combine, team interviews, and Draft Day." },
       { t: "kv", rows: [["Current projection", projectionText(projectedPick(stock(s)))]] }] });
@@ -1583,7 +1639,7 @@
   function marketValue(s) {
     var h = s.history[s.history.length - 1];
     var perf = h && h.level === "nfl" && h.gs >= 4 ? (h.grade - 66) * 0.4 : -2;
-    return ovr(s) + perf - Math.max(0, s.age - 33) * 1.6;
+    return ovr(s) + perf - Math.max(0, s.age - 33) * 1.6 + OffField.valueBonus(s);
   }
   /* How badly a team needs a quarterback right now. */
   function qbNeed(s, uid) {
@@ -1622,9 +1678,9 @@
   function negotiate(s, i) {
     var o = s.offers[i]; if (!o || !s.fa || s.fa.asked[o.uid + ":" + i] || s.phase !== "freeAgency") return;
     s.fa.asked[o.uid + ":" + i] = true;
-    var odds = 0.5 + qbNeed(s, o.uid) * 0.03 + (o.resign ? 0.08 : 0);
+    var nego = OffField.negotiation(s), odds = 0.5 + qbNeed(s, o.uid) * 0.03 + (o.resign ? 0.08 : 0) + nego.odds;
     var r = rnd(s);
-    if (r < odds) { o.salary = Math.round(o.salary * 1.12); if (o.bonus) o.bonus = Math.round(o.bonus * 1.12); o.note = "Raised after negotiating."; }
+    if (r < odds) { o.salary = Math.round(o.salary * nego.raise); if (o.bonus) o.bonus = Math.round(o.bonus * nego.raise); o.note = "Raised after negotiating."; }
     else if (r > 0.9 && !o.resign) { s.offers.splice(i, 1); s.queue.push({ k: "msg", title: "Offer Pulled", blocks: [{ t: "text", text: nflTeam(o.uid).name + " moved on to another quarterback." }] }); if (!s.offers.length) faFallback(s); }
     else o.note = "They won't budge.";
   }
@@ -1716,6 +1772,7 @@
     L.playWeek(s, null);
     s.energy = clamp(s.energy + 30, 0, 100);
     if (s.injury > 0) s.injury--;
+    Injury.tick(s, mailer(s));
     Life.weekly(s);
     s.season.results.push([currentGame(s).label, "Bye week", "-", "-"]);
     advanceCalendar(s, false);
@@ -1724,19 +1781,26 @@
   /* ---------- match hand-off to the real game ---------- */
   function wkOff(s) { return s.wk && s.wk.edge ? Math.round(s.wk.edge * 1.2) : 0; }
   function matchConfig(s, kind) {
-    var me = myStrength(s), g = kind === "game" ? currentGame(s) : null;
+    var me = myStrength(s), g = kind === "game" ? currentGame(s) : null, ic = Injury.cost(s);
+    function rated(k) { return Math.max(1, s.rb[k] - (ic[k] || 0)); }
     var cfg = {
       id: s.pending.id, kind: kind, level: s.level,
       difficulty: s.opts.difficulty, length: s.opts.length,
       qb: { first: s.name.first, last: s.name.last, arch: s.arch, age: clamp(s.age, 21, 40), energy: s.energy,
-        skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, pow: s.rb.pow, iq: s.rb.iq, ovr: ovr(s) },
+        skill: rated("skill"), str: rated("str"), spd: rated("spd"), sta: rated("sta"), pow: rated("pow"), iq: rated("iq"), ovr: ovr(s) - Injury.ovrPenalty(s) },
       label: g ? g.label : "Scrimmage",
-      bigGame: !!(g && /Championship|Retro Bowl/.test(g.label)),
+      bigGame: !!(g && (/Championship|Retro Bowl/.test(g.label) || g.rival || g.rivalry)),
+      rivalry: !!(g && g.rival),
+      /* for the game engine: the quarterback's health going in, and what week it is */
+      injury: { proneness: durability(s), playingThrough: !!(s.inj && s.inj.through && s.injury > 0), tough: s.tough === undefined ? 50 : s.tough },
+      calYear: s.calYear, week: s.week || 0,
       postseason: !!(g && s.post),
       home: g ? g.home : true
     };
     var tierName = isCollege(s) ? "college" : "pro", teamName = myTeamName(s);
     var lvl = Lv.context(tierName, teamName, s.arch, isCollege(s) ? s.school.scheme : null);
+    Staff.ensure(s, tierName, teamName, isCollege(s) ? s.school.scheme : null);
+    lvl = Staff.context(s, tierName, teamName, s.arch) || lvl;
     cfg.tier = tierName; cfg.scheme = lvl.scheme; cfg.coach = lvl.coach; cfg.fit = lvl.fit;
     function side(name, off, def, rec) {
       var c = college(name);
@@ -1772,18 +1836,23 @@
   }
   function hsMatch(s, g, team) {
     s.pending = { id: ++s.gameSeq, kind: "hsgame" };
-    var se = s.market.season;
+    var se = s.market.season, hsName = s.hs ? s.hs.name : "Your High School";
+    if (!s.rivals || s.rivals.tier !== "hs" || s.rivals.team !== hsName) Rivals.markSchedule(s, s.market.sched || []);
+    if (g.rival) { Rivals.weekStart(s, g.opp, s.calYear + ":hs:" + g.opp, mailer(s)); }
     var cfg = {
       id: s.pending.id, kind: "hsgame", level: "college", difficulty: s.opts.difficulty, length: s.opts.length,
       qb: { first: s.name.first, last: s.name.last, arch: s.arch, age: 21, energy: s.energy,
         skill: s.rb.skill, str: s.rb.str, spd: s.rb.spd, sta: s.rb.sta, pow: s.rb.pow, iq: s.rb.iq, ovr: ovr(s) },
       label: (g.round !== undefined ? ["First Round", "Quarterfinal", "Semifinal", "State Final"][g.round] : "Friday Night"),
-      bigGame: false, postseason: g.round !== undefined, home: g.home,
+      bigGame: !!g.rival || g.round >= 2, rivalry: !!g.rival, postseason: g.round !== undefined, home: g.home,
+      injury: { proneness: durability(s), playingThrough: false, tough: s.tough === undefined ? 50 : s.tough }, calYear: s.calYear, week: se.g,
       mates: L.generated(s, "hs|" + (s.hs ? s.hs.name : ""), team.off, team.def, null),
       my: hsSide(s.hs ? s.hs.name : "Your High School", team.off, team.def, [se.w, se.l]),
       opp: hsSide(g.opp, g.off, g.def, team.oppRec || [0, 0])
     };
-    var lvl = Lv.context("hs", s.hs ? s.hs.name : "Your High School", s.arch);
+    var lvl = Lv.context("hs", hsName, s.arch);
+    Staff.ensure(s, "hs", hsName, null);
+    lvl = Staff.context(s, "hs", hsName, s.arch) || lvl;
     cfg.tier = "hs"; cfg.scheme = lvl.scheme; cfg.coach = lvl.coach; cfg.fit = lvl.fit;
     return { type: "match", cfg: cfg };
   }
@@ -1803,8 +1872,14 @@
     var kind = s.pending.kind; s.pending = null;
     var q = sanitize(r.qb), my = Math.round(r.my) || 0, opp = Math.round(r.opp) || 0;
     if (kind === "scrimmage") return scrimmageDone(s, q, my > opp, true);
-    if (kind === "hsgame") { Rec.game(s, "hs", q, "senior season", recordMail(s)); return R.hsResult(s, q, my, opp); }
-    finishGame(s, { my: my, opp: opp, qb: q, started: true }, true, false);
+    if (kind === "hsgame") {
+      Rec.game(s, "hs", q, "senior season", recordMail(s));
+      var hg = (s.market.sched || []).filter(function (x) { return x.live; })[0];
+      HL.add(s, r.highlights, { year: s.calYear, level: "hs", opp: hg ? hg.opp : "", my: my, their: opp, big: !!(hg && (hg.rival || hg.round >= 2)), played: true }, q);
+      if (r.injured) { s.energy = clamp(s.energy - 12, 0, 100); mail(s, "Team Doctor", "A knock in the game", "You took a hard hit and got checked out, but you will be fine for next week.", "life"); }
+      return R.hsResult(s, q, my, opp);
+    }
+    finishGame(s, { my: my, opp: opp, qb: q, started: true, injured: r.injured, hits: Math.max(0, Math.round(Number(r.hits) || 0)), highlights: Array.isArray(r.highlights) ? r.highlights : null }, true, false);
   }
   function scrimmageDone(s, q, won, real) {
     var grade = gameGrade(q, won);
@@ -1882,6 +1957,13 @@
         s.queue.shift(); applyFx(s, dilFx(s, dopt.fx));
         if (dopt.then) scheduleLater(s, dopt.then);
         if (dopt.risk && chance(s, dopt.risk.p)) { applyFx(s, dopt.risk.fx); s.queue.unshift({ k: "msg", title: "Uh Oh", blocks: [{ t: "text", text: fillText(s, dopt.risk.text) }] }); }
+      } else if (a === "inj" && head.k === "inj") {
+        s.queue.shift();
+        if (b === "through") Injury.through(s, mailer(s)); else { Injury.rest(s); }
+      } else if (a === "off" && head.k === "off") {
+        s.queue.shift();
+        var done = OffField.act(s, head, parts);
+        if (done) s.queue.unshift({ k: "msg", title: done.title, blocks: [{ t: "text", text: done.text }] });
       } else if (a === "scene" && head.k === "scene") {
         if (!Life.choose(s, head, Number(b))) return null;
       } else if (a === "press" && head.k === "press") {
@@ -1906,6 +1988,11 @@
         if (s.phase === "commit" && s.offers[b]) enroll(s, s.offers[b]);
         break;
       case "life": Life.act(s, b, parts.slice(2)); break;
+      case "inj":
+        if (s.injury > 0 && s.inj) { if (b === "through") Injury.through(s, mailer(s)); else Injury.rest(s); }
+        break;
+      case "awards": if (b === "proday") proDay(s, parts[2]); break;
+      case "share": if (b === "import") importCareer(s, payload); break;
       case "mk": { var mr = R.perform(s, b, parts.slice(2).join(":")); if (mr && mr.type === "match") return mr; break; }
       case "drill": if (s.phase === "camp" && s.camp.step < 3) campDrill(s, b); break;
       case "scrim":
@@ -1966,6 +2053,34 @@
     return null;
   }
 
+  /* The pro day: one workout a year for a college player thinking about the draft. */
+  function proDay(s, choice) {
+    if (!isCollege(s) || s.year < 3 || s.flags["proday" + s.calYear] || s.phase !== "offseason") return;
+    var r = Awards.proDay(s, choice); if (!r) return;
+    s.flags["proday" + s.calYear] = true;
+    s.flags.stockAdj = (s.flags.stockAdj || 0) + r.adj;
+    Awards.logStock(s, stock(s), projectedPick(stock(s)), "Pro day");
+    s.queue.push({ k: "msg", title: "Pro Day", blocks: [{ t: "text", text: r.text }, { t: "kv", rows: [["Projection now", projectionText(projectedPick(stock(s)))]] }] });
+  }
+  /* Replace this career with a pasted save code. The object stays the same one the screen holds. */
+  function importCareer(s, code) {
+    var r = Share.decode(code);
+    if (!r.ok) { s.shareNote = r.error; return; }
+    Object.keys(s).forEach(function (k) { delete s[k]; });
+    Object.keys(r.state).forEach(function (k) { s[k] = r.state[k]; });
+    s.pending = null;
+    s.shareNote = "Career imported.";
+  }
+  function shareInfo(s) {
+    var hi = headerInfo(s), rows = [];
+    var ys = 0, td = 0, it = 0, w = 0, l = 0;
+    (s.history || []).forEach(function (h) { ys += h.yds || 0; td += h.td || 0; it += h.int || 0; var m = /^(\d+)-(\d+)/.exec(h.rec || ""); if (m) { w += +m[1]; l += +m[2]; } });
+    rows.push(["Overall", String(ovr(s))]);
+    if (s.history && s.history.length) rows.push(["Seasons", String(s.history.length)], ["Record as starter", w + "-" + l], ["Passing", ys + " yds, " + td + " TD, " + it + " INT"]);
+    if (s.biz) rows.push(["Image", OffField.label(s)]);
+    return { name: hi.name, level: s.level, line: hi.info, rows: rows, awards: (s.awards || []).map(function (a) { return typeof a === "string" ? a : (a.name || a.title || ""); }).filter(Boolean).slice(-8) };
+  }
+
   /* ---------- screens ---------- */
   function btn(id, label, extra) { var o = { id: id, label: label }; if (extra) for (var k in extra) o[k] = extra[k]; return o; }
 
@@ -1982,11 +2097,11 @@
   function tabs(s) {
     if (!s.name || s.phase === "commit") return [];
     var un = Inbox.unread(s), inbox = ["inbox", "Inbox" + (un ? " (" + un + ")" : "")];
-    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["records", "Records"]];
+    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["awards", "Awards"], ["records", "Records"]];
     var t = [["career", "Career"], inbox, ["player", "Player"]];
     if (s.season) t.push(["season", "Season"], ["league", "League"]);
     if (s.level === "college" && s.school) t.push(["draft", "Draft"]);
-    t.push(["life", "Life"], ["records", "Records"], ["history", "History"]);
+    t.push(["staff", "Staff"], ["awards", "Awards"], ["life", "Life"], ["records", "Records"], ["history", "History"]);
     return t;
   }
 
@@ -1996,6 +2111,8 @@
     if (s.phase === "portal" && !s.market) R.openPortal(s);
     if (tab === "inbox") return inboxView(s);
     if (tab === "records") return recordsView(s);
+    if (tab === "staff" && s.rb) return staffView(s);
+    if (tab === "awards" && s.rb) return awardsView(s);
     if (tab === "player") return playerView(s);
     if (tab === "life" && s.rb) return Life.view(s, btn);
     if (tab === "season") return seasonView(s);
@@ -2008,6 +2125,22 @@
     return phaseView(s);
   }
 
+  function staffView(s) {
+    var b = Staff.view(s, btn);
+    b.push({ t: "heading", text: "Rivals" });
+    b = b.concat(Rivals.view(s));
+    return { title: "Staff and Rivals", blocks: b, actions: [] };
+  }
+  function awardsView(s) {
+    var lv = s.phase === "recruit" || s.phase === "commit" ? "hs" : isCollege(s) ? "college" : "pro";
+    var b = Awards.view(s, lv, btn, projectionText);
+    if (lv === "college" && s.year >= 3 && s.phase === "offseason" && !s.flags["proday" + s.calYear]) {
+      b.push({ t: "heading", text: "Pro day" });
+      b.push({ t: "text", text: "One workout for the scouts this offseason." });
+      b.push({ t: "choices", items: Object.keys(Awards.PRO_DAY).map(function (k) { return btn("awards:proday:" + k, Awards.PRO_DAY[k].label, { desc: Awards.PRO_DAY[k].desc }); }) });
+    }
+    return { title: "Awards and Honors", blocks: b, actions: [] };
+  }
   function inboxView(s) {
     var list = Inbox.list(s), b = [];
     if (!list.length) b.push({ t: "text", text: "No mail yet. Schools, coaches, the league office and the people in your life write here." });
@@ -2019,7 +2152,13 @@
   }
   function recordsView(s) {
     Rec.ensure(s);
-    var lv = s.recLevel || (s.phase === "recruit" || s.phase === "commit" ? "hs" : Rec.levelOf(s)), b = [chips("records:", [["hs", "High School"], ["college", "College"], ["pro", "Pro"]], lv)];
+    var lv = s.recLevel || (s.phase === "recruit" || s.phase === "commit" ? "hs" : Rec.levelOf(s)), b = [chips("records:", [["hs", "High School"], ["college", "College"], ["pro", "Pro"], ["hl", "Highlights"], ["series", "Rivals"], ["share", "Share"]], lv)];
+    if (lv === "hl") return { title: "Highlight Reel", blocks: b.concat(HL.view(s, btn)), actions: [] };
+    if (lv === "series") return { title: "Rivalries", blocks: b.concat(Rivals.view(s)), actions: [] };
+    if (lv === "share") {
+      var note = s.shareNote || ""; s.shareNote = "";
+      return { title: "Share Your Career", blocks: b.concat([{ t: "share", card: Share.card(shareInfo(s)), note: note }]), actions: [] };
+    }
     var mine = Rec.yours(s);
     b.push({ t: "kv", rows: [["Records broken", String(s.records.broken)], ["Records tied", String(s.records.tied)], ["Records you hold now", String(mine.filter(function (x) { return x.r.you; }).length)]] });
     Rec.rows(s, lv).forEach(function (sec) {
@@ -2055,6 +2194,8 @@
       }) }], actions: [] };
     }
     if (q.k === "scene") return Life.sceneView(s, q, btn);
+    if (q.k === "inj") return Injury.decisionView(s, btn);
+    if (q.k === "off") return OffField.view(s, q, btn);
     if (q.k === "press") {
       var p = D.PRESS[q.i];
       return { title: "Press Conference", blocks: [{ t: "text", text: "Reporter: \"" + p.q + "\"" }, { t: "choices", items: p.a.map(function (x, i) { return btn("press:" + i, x[0]); }) }], actions: [] };
@@ -2335,6 +2476,7 @@
     if (st === "starter") {
       b.push({ t: "text", text: "You're starting. Play the game yourself or sim it." });
       b.push({ t: "options", items: optionButtons(s) });
+      if (s.injury > 0 && s.inj) Injury.view(s, btn).forEach(function (x) { b.push(x); });
       v.actions.push(btn("play", "Play game", { primary: true }), btn("sim", "Sim game"));
     } else {
       b.push({ t: "text", text: st === "banned" ? "You're ineligible. The team plays without you." : st === "injured" ? "You're on the injury report." : onSquad(s) ? "You're on the practice squad. Keep working: a call-up can come any week." : "You're the backup. Stay ready: injuries and blowouts happen." });
@@ -2369,6 +2511,8 @@
       b.push({ t: "heading", text: "Skill points to spend: " + s.sp });
       b.push(upgradeChoices(s));
     }
+    if (s.inj) b = b.concat(Injury.view(s, btn));
+    if (s.biz) b = b.concat(OffField.panel(s, btn));
     b.push({ t: "bars", rows: [["Energy", Math.round(s.energy), 100, ""], ["Coach trust", Math.round(s.trust || 0), 100, ""], ["Fans", Math.round(s.pop), 100, ""], ["Character", Math.round(s.char), 100, ""]] });
     var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"], ["Injury risk", injuryRisk(s)], ["Audibles per half", String(audibles(s.rb.iq))]];
     if (s.level === "nfl") { rows.push(["Contract", s.contract.years + " yr, " + money(s.contract.salary) + "/yr"], ["Drafted", s.draftPick ? "Pick #" + s.draftPick : "Undrafted"]); }
@@ -2533,6 +2677,7 @@
     smartPlan: smartPlan,
     newState: newState, act: act, view: view, tabs: tabs, headerInfo: headerInfo,
     /* exposed for tests */
+    injuryRisk: function (s, hits) { return Injury.risk(0.05, hits || 0); },
     ovr: ovr, gpa: function (s) { return gpa(s); }, stock: stock, projectedPick: projectedPick, status: status, passerRating: passerRating, gameGrade: gameGrade
   };
   root.QBEngine = QBEngine;
