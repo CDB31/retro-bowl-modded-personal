@@ -160,6 +160,8 @@
 
   var FIRST_NAMES = ["Jace", "Tyler", "Marcus", "Cole", "Bryce", "Dillon", "Trey", "Caleb", "Jalen", "Hunter", "Mason", "Eli", "Drake", "Quinn", "Carson", "Malik", "Austin", "Brody", "Devin", "Garrett", "Isaiah", "Kyler", "Logan", "Micah", "Nolan", "Owen", "Peyton", "Reese", "Sawyer", "Tate", "Wyatt", "Zane"];
   var LAST_NAMES = ["Carter", "Brooks", "Hayes", "Sutton", "Maddox", "Ellison", "Whitaker", "Boone", "Delgado", "Foster", "Granger", "Holloway", "Irving", "Jennings", "Kincaid", "Lowery", "Mercer", "Nash", "Ortega", "Prescott", "Ramsey", "Slater", "Thorne", "Underwood", "Vance", "Whitfield", "Yates", "Barlow", "Cross", "Dunn", "Easton", "Frazier"];
+  /* A longer list for names that must not repeat on one team: the first 32 are the original pool. */
+  var LAST_POOL = LAST_NAMES.concat(["Abbott","Acosta","Aguilar","Alvarado","Arnold","Atkins","Avery","Bagley","Banks","Barrett","Bauer","Beck","Bender","Benson","Bernard","Blackwell","Boone","Bowen","Bradley","Briggs","Burke","Burton","Byrd","Cabrera","Calhoun","Carlisle","Carver","Chambers","Chapman","Church","Cole","Conley","Cooke","Crawford","Dalton","Daniels","Dawson","Decker","Dillard","Dixon","Doyle","Duffy","Eaton","Ellis","Estes","Farley","Fields","Finley","Fischer","Fleming","Foley","Fowler","Franklin","Gaines","Garner","Gentry","Gibbs","Gilbert","Glover","Goodwin","Grady","Gray","Greer","Gross","Hale","Hamilton","Hardin","Harlan","Hatfield","Haynes","Hendrix","Hobbs","Holland","Hooper","Houston","Hubbard","Hurley","Ingram","Jarvis","Keller","Kendall","Kirby","Lambert","Landry","Lawson","Leach","Lowe","Lyons","Mack","Maddox","Mann","Marsh","Maxwell","Mayfield","McCoy","Merritt","Monroe","Moody","Mullins","Nolan","Norris","Oakley","Osborne","Pace","Parrish","Payne","Pierce","Pruitt","Quinn","Ramsey","Reese","Rhodes","Rowe","Rush","Salinas","Sawyer","Shelton","Spencer","Stafford","Sutton","Tanner","Tate","Tillman","Trevino","Vaughn","Wade","Walsh","Weaver","Whitaker","Wiley","Winters","Yoder","Zimmer"].filter(function (n) { return LAST_NAMES.indexOf(n) < 0; }));
 
   var ARCHETYPES = [
     { id: "pocket", name: "Pocket Passer", desc: "Accurate and smart. Slow feet.", mod: { skill: 2, iq: 1, spd: -1, pow: -1 } },
@@ -632,7 +634,7 @@
   ];
 
   var QBData = {
-    COLLEGES: COLLEGES, TIERS: TIERS, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES,
+    COLLEGES: COLLEGES, TIERS: TIERS, RIVALS: RIVALS, NFL: NFL, FIRST_NAMES: FIRST_NAMES, LAST_NAMES: LAST_NAMES, LAST_POOL: LAST_POOL,
     ARCHETYPES: ARCHETYPES, RECRUIT: RECRUIT, CLASSES: CLASSES, ACTIVITIES: ACTIVITIES, FOCUS: FOCUS, TRAITS: TRAITS, COMBOS: COMBOS, PRESETS: PRESETS, AUTO_STYLES: AUTO_STYLES, DAYS: DAYS, TWISTS: TWISTS,
     EVENTS: EVENTS, DILEMMAS: DILEMMAS, FOLLOWUPS: FOLLOWUPS, PRESS: PRESS, INTERVIEW: INTERVIEW, IQ_TEST: IQ_TEST
   };

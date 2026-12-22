@@ -570,5 +570,5 @@
     if (ready || ++tries > 100) { clearInterval(wait); setTimeout(function () { open(); blank.remove(); }, 600); }
   }, 150);
 
-  window.QBCareer = { open: open, close: close, getState: function () { return state; } };
+  window.QBCareer = { open: open, close: close, getState: function () { return state; }, perform: perform };
 })();

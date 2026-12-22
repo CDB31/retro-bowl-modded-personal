@@ -163,6 +163,17 @@
       var rest = room.slice(1).sort(function (a, b) { return b.ovr - a.ovr; }), at = s.starter ? 0 : Math.min(rest.length, Math.max(1, (s.depthRank || 2) - 1));
       var depth = rest.slice(0, at).concat([room[0]], rest.slice(at));
       list = depth.filter(Boolean).concat(list.filter(function (p) { return p.pos !== "QB"; }));
+      /* No two men on your team share a last name, so a name on the field is one man. */
+      var usedLast = {};
+      list.forEach(function (p) {
+        var parts = String(p.name).split(" "), last = parts.slice(1).join(" "), key = last.toLowerCase(), tries = 0;
+        while (usedLast[key] && p.key !== "me" && tries < 60) {
+          var r = stream(seed(s) + "|dn|" + p.key + "|" + tries++);
+          last = D.LAST_POOL[between(r, 0, D.LAST_POOL.length - 1)]; key = last.toLowerCase();
+        }
+        usedLast[key] = 1;
+        if (p.key !== "me" && last !== parts.slice(1).join(" ")) p.name = parts[0] + " " + last;
+      });
     }
     return list;
   }
@@ -461,6 +472,7 @@
      that has): the same names and ratings in the same positions every game. tag names the team. */
   function generated(s, tag, off, def, have) {
     var out = {}, used = {};
+    Object.keys(have || {}).forEach(function (k) { have[k].forEach(function (m) { used[String(m.last).toLowerCase()] = 1; }); });
     function to10(r) { return clamp(Math.round((r - 48) / 5), 1, 10); }
     Object.keys(NEED).forEach(function (n) {
       var list = (have && have[n] ? have[n] : []).slice(), side = n >= 6 && n <= 9 ? def : off;
@@ -468,8 +480,8 @@
       for (var i = list.length; i < NEED[n]; i++) {
         var r = stream(seed(s) + "|gen|" + tag + "|" + n + "|" + i), first, last, tries = 0;
         do {
-          first = D.FIRST_NAMES[between(r, 0, D.FIRST_NAMES.length - 1)]; last = D.LAST_NAMES[between(r, 0, D.LAST_NAMES.length - 1)];
-        } while (used[last.toLowerCase()] && ++tries < 40);
+          first = D.FIRST_NAMES[between(r, 0, D.FIRST_NAMES.length - 1)]; last = D.LAST_POOL[between(r, 0, D.LAST_POOL.length - 1)];
+        } while (used[last.toLowerCase()] && ++tries < 80);
         used[last.toLowerCase()] = 1;
         var t = to10(side) + (i < 2 ? 0 : -1), pick = function () { return clamp(t + between(r, -2, 1), 1, 10); };
         list.push({ first: first, last: last, age: 17 + between(r, 0, 1), skill: pick(), strength: pick(), speed: pick(), stamina: clamp(t + between(r, -1, 2), 1, 10) });
