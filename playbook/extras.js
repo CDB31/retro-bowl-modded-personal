@@ -89,14 +89,14 @@
     }
     if (defs.length < 8) return "";
     defs.forEach(function (d) { d.depth = Math.abs(d.depth); });
-    var deep = defs.filter(function (d) { return (d.pos === 9 || d.pos === 8) && d.depth >= 9; }).length;
-    var box = defs.filter(function (d) { return d.depth <= 5 && d.w <= 140; }).length;
-    var press = defs.filter(function (d) { return d.pos === 8 && d.depth <= 3; }).length;
-    var rushers = defs.filter(function (d) { return d.pos === 7 && d.depth <= 3; }).length + defs.filter(function (d) { return d.pos === 9 && d.depth <= 5; }).length;
+    var deep = defs.filter(function (d) { return (d.pos === 9 || d.pos === 8) && d.depth >= 6; }).length;
+    var box = defs.filter(function (d) { return d.depth <= 3 && d.w <= 140; }).length;
+    var press = defs.filter(function (d) { return d.pos === 8 && d.depth <= 2.5; }).length;
+    var rushers = defs.filter(function (d) { return d.pos === 7 && d.depth <= 1.2; }).length + defs.filter(function (d) { return d.pos === 9 && d.depth <= 3; }).length;
     var shell = deep >= 2 ? "2-HIGH" : deep === 1 ? "1-HIGH" : "0-HIGH";
     var cover = press >= 2 && deep <= 1 ? "MAN" : "ZONE";
-    var boxTag = box >= 8 ? "STACKED BOX" : box <= 5 ? "LIGHT BOX" : "";
-    var blitz = rushers >= 2 && box >= 7 ? "BLITZ LOOK" : "";
+    var boxTag = box >= 9 ? "STACKED BOX" : box <= 6 ? "LIGHT BOX" : "";
+    var blitz = rushers >= 3 ? "BLITZ LOOK" : "";
     var tip = blitz ? "Hot route (H) or throw quick" : boxTag === "LIGHT BOX" ? "Run it" : boxTag === "STACKED BOX" ? "Throw it" : cover === "MAN" ? "Beat man with crossers" : shell === "2-HIGH" ? "Attack the middle seam" : "Take the short stuff";
     return [shell, cover, boxTag, blitz].filter(Boolean).join(" · ") + "  >  " + tip;
   }

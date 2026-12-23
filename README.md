@@ -266,3 +266,12 @@ Quarterbacks across the league now spread out much more by rating: about a fifth
 - Opponent high schools show a real record going into the game.
 - High school winning boosts recruiting: win streaks, playoff wins, a state final run, a state title and an undefeated season all raise your buzz, bring more schools in and add to your recruit grade.
 - The auto-sim gives quarterbacks believable rushing lines (attempts, yards per carry and touchdowns).
+
+## More features
+
+- **Pre-snap read:** a banner above the field reads the defense (1-high / 2-high / 0-high, man or zone, stacked or light box, blitz look) and suggests what to do. Press **H** before the snap to turn the two receivers nearest the quarterback into quick hitches (hot routes).
+- **Weather and home field:** each game has repeatable weather (clear, wind, rain, snow). Rain and snow slow everyone a little and draw on screen; wind pushes a thrown ball sideways. On the road the crowd costs you one audible and the defense plays a little better.
+- **Options and play stats (OPT button in a game):** difficulty sliders for defenders, stamina, how much the defense adapts, weather and reads, plus this game's play-calling stats (plays that are working, plays the defense has figured out).
+- **Game log:** big plays and touchdowns are saved as highlights, and hits on your quarterback feed the career injury system.
+- **Career layer:** coordinator changes, rivals and rivalry games, awards (All-State, Heisman race, All-American, All-Pro), draft stock, injuries with a play-through choice, NIL / agent / contract / media decisions, highlights, and a career card with a save code (Share).
+- **Timeouts** are the game's own. A spike and a hurry-up mode are not built yet.
