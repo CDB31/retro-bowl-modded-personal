@@ -120,7 +120,7 @@
   }
   /* The game's own plays only know a handful of routes. Receivers on a coach's call (and on
      the computer's plays) sometimes run one of these instead, so no two plays look alike. */
-  var EXTRA_ROUTES = ["stutter", "jerk", "whip", "wheel", "sluggo", "outUp", "deepDrag", "seam", "drag", "fade", "stick", "angle", "crossFlat", "go"];
+  var EXTRA_ROUTES = ["stutter", "jerk", "whip", "wheel", "sluggo", "outUp", "deepDrag", "seam", "drag", "fade", "stick", "angle", "crossFlat", "go", "slant", "hitch", "out", "flat", "post", "corner", "curl", "dig", "comeback", "texas", "pivot", "quickOut", "shortHitch", "arrow", "snag", "shallowIn"];
   function stockVariety(player) {
     if (Number(player._O01) !== 4 || Number(player._651) || !window._V01(player._W01) || Math.random() > 0.4) return;
     var id = P.pickRoute(EXTRA_ROUTES, levelContext(), Math.random);
