@@ -131,6 +131,14 @@
     openBtn.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
   });
 
+  /* Keyboard: 1-5 jump between dock pages, Enter takes the big yellow action. */
+  document.addEventListener("keydown", function (e) {
+    if (!isOpen || !state || e.ctrlKey || e.metaKey || e.altKey) return;
+    var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") return;
+    var tabsNow = E.tabs(state);
+    if (/^[1-9]$/.test(e.key) && tabsNow[Number(e.key) - 1]) { tab = tabsNow[Number(e.key) - 1][0]; returnTab = null; fresh = true; render(); body.scrollTop = 0; e.preventDefault(); }
+    else if (e.key === "Enter") { var pb = foot.querySelector(".qbc-btn.primary:not(:disabled)"); if (pb && !confirmBox.classList.contains("show")) { pb.click(); e.preventDefault(); } }
+  });
   function setPaused(p) { if (typeof window._cg4 === "boolean") window._cg4 = p; }
   function open() { isOpen = true; tab = "career"; root.classList.add("open"); openBtn.classList.add("gone"); setPaused(true); render(); }
   function close() { isOpen = false; root.classList.remove("open"); setPaused(false); syncButton(); }
@@ -163,9 +171,32 @@
     if (item.confirm) return ask(item.confirm, function () { perform(item.id, payload); });
     perform(item.id, payload);
   }
-  function perform(id, payload) {
+  /* Kickoff loading screen: setting up a match blocks the page for a moment, so paint this first. */
+  var loader = null, loadTimer = 0;
+  var TIPS = ["Throw backwards while you scramble to keep running.", "Press H for a hot route to your two nearest receivers.", "Read the safeties before the snap: two deep means short routes are open.",
+    "Q stops a scramble so you can throw again.", "Pick the play that fits your QB. A pocket passer hates the read option.", "Tired legs mean slower cuts. Rotate your plays.", "The OPT button holds the defense and fatigue sliders."];
+  function showLoader() {
+    if (!loader) {
+      loader = el("div", "qbc-load"); loader.id = "qbc-load";
+      var f = el("div", "qbc-load-ball"); f.appendChild(icon("ball", "#ffe14d", "#0b1f66", 8)); loader.appendChild(f);
+      loader.appendChild(el("div", "qbc-load-t", "LOADING GAME"));
+      var bar = el("div", "qbc-load-bar"); bar.appendChild(el("span", "qbc-load-fill")); loader.appendChild(bar);
+      loader.appendChild(el("div", "qbc-load-tip", "TIP: " + TIPS[Math.floor(Math.random() * TIPS.length)]));
+      document.body.appendChild(loader);
+    }
+    loader.classList.add("show");
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(hideLoader, 12000); // safety net
+  }
+  function hideLoader() { clearTimeout(loadTimer); if (loader) loader.classList.remove("show"); }
+
+  function perform(id, payload, ready) {
     notice = "";
     if (!state) return;
+    if (!ready && (id === "play" || id === "scrim:play" || id === "mk:hsplay") && !M.problem()) {
+      showLoader();
+      return setTimeout(function () { try { perform(id, payload, true); } catch (e) { hideLoader(); throw e; } if (M.running()) setTimeout(hideLoader, 600); else hideLoader(); }, 80);
+    }
     if ((id === "play" || id === "scrim:play" || id === "mk:hsplay") && M.problem()) { notice = M.problem(); return render(); }
     var snapshot = JSON.stringify(state), fromTab = tab, phaseBefore = state.phase;
     try {
@@ -314,7 +345,7 @@
       b.appendChild(icon(d[0], on ? "#0b1f66" : "#ffffff", on ? "#ffffff" : "#0b1f66", 3));
       b.appendChild(el("span", "qbc-tab-l", d[1]));
       if (news) b.appendChild(el("span", "qbc-badge", news[1]));
-      b.title = x[1];
+      b.title = x[1]; b.dataset.k = String(tabs.indexOf(x) + 1);
       tabsRow.appendChild(b);
     });
     subRow.style.display = "none";
