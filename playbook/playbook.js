@@ -123,7 +123,7 @@
   var EXTRA_ROUTES = ["stutter", "jerk", "whip", "wheel", "sluggo", "outUp", "deepDrag", "seam", "drag", "fade", "stick", "angle", "crossFlat", "go"];
   function stockVariety(player) {
     if (Number(player._O01) !== 4 || Number(player._651) || !window._V01(player._W01) || Math.random() > 0.4) return;
-    var id = EXTRA_ROUTES[Math.floor(Math.random() * EXTRA_ROUTES.length)];
+    var id = P.pickRoute(EXTRA_ROUTES, levelContext(), Math.random);
     setPath(player, P.ROUTES[id].pts);
   }
 
