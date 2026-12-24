@@ -16,7 +16,7 @@
   if (!active) { try { sessionStorage.removeItem(ACTIVE_KEY); } catch (e) {} }
   var state = active ? load(active) : null;
   var tab = "career", returnTab = null; // returnTab: back to Life after a scene
-  var draft = { first: "", last: "", arch: "pocket", stars: 3, state: "", region: "", school: "" };
+  var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
   var isOpen = false;
   var notice = "";
 
@@ -81,9 +81,9 @@
   openBtn.id = "qbc-open";
   var root = el("div"); root.id = "qbc";
   var box = el("div", "qbc-box");
-  var head = el("div", "qbc-head"), tabsRow = el("div", "qbc-tabs"), body = el("div", "qbc-body"), foot = el("div", "qbc-foot");
+  var head = el("div", "qbc-head"), tabsRow = el("div", "qbc-tabs"), subRow = el("div", "qbc-tabs qbc-sub"), body = el("div", "qbc-body"), foot = el("div", "qbc-foot");
   var confirmBox = el("div", "qbc-confirm");
-  [head, tabsRow, body, foot, confirmBox].forEach(function (n) { box.appendChild(n); });
+  [head, tabsRow, subRow, body, foot, confirmBox].forEach(function (n) { box.appendChild(n); });
   root.appendChild(box);
   document.body.appendChild(root);
 
@@ -224,7 +224,7 @@
     who.appendChild(el("div", "qbc-name", "Better Retro Bowl"));
     who.appendChild(el("div", "qbc-info", "Quarterback career mode"));
     head.appendChild(who);
-    tabsRow.textContent = ""; tabsRow.style.display = "none";
+    tabsRow.textContent = ""; tabsRow.style.display = "none"; subRow.textContent = ""; subRow.style.display = "none";
     body.textContent = "";
     if (notice) body.appendChild(el("p", "qbc-text bad", notice));
     body.appendChild(el("h2", "qbc-title", "Choose a career"));
@@ -254,10 +254,25 @@
     }
     head.appendChild(button("SAVES", "qbc-x wide", leaveSlot));
 
-    tabsRow.textContent = "";
-    tabs.forEach(function (t) {
-      tabsRow.appendChild(button(t[1], "qbc-tab t-" + t[0] + (t[0] === tab ? " on" : "") + (/\(\d+\)/.test(t[1]) ? " new" : ""), function () { tab = t[0]; returnTab = null; render(); body.scrollTop = 0; }));
+    /* Eleven tabs were too many: they sit in four groups, with a second row for the pages of the open group. */
+    var GROUPS = tabs.map(function (x) { return [x[0], x[1], [x[0]]]; });
+    var have = {}; tabs.forEach(function (t) { have[t[0]] = t; });
+    var open = null;
+    tabsRow.textContent = ""; subRow.textContent = "";
+    GROUPS.forEach(function (g) {
+      var kids = g[2].filter(function (k) { return have[k]; });
+      if (!kids.length) return;
+      var on = kids.indexOf(tab) >= 0; if (on) open = kids;
+      var news = kids.some(function (k) { return /\(\d+\)/.test(have[k][1]); });
+      var label = g[1];
+      tabsRow.appendChild(button(label, "qbc-tab t-" + g[0] + (on ? " on" : "") + (news ? " new" : ""), function () { tab = kids[0]; returnTab = null; render(); body.scrollTop = 0; }));
     });
+    if (open && open.length > 1) {
+      open.forEach(function (k) {
+        subRow.appendChild(button(have[k][1], "qbc-tab sub t-" + k + (k === tab ? " on" : "") + (/\(\d+\)/.test(have[k][1]) ? " new" : ""), function () { tab = k; returnTab = null; render(); body.scrollTop = 0; }));
+      });
+      subRow.style.display = "";
+    } else subRow.style.display = "none";
     tabsRow.style.display = tabs.length ? "" : "none";
 
     var keepScroll = body.scrollTop;
@@ -546,6 +561,11 @@
       if (rg) row.appendChild(select("School", [["", "Random school"]].concat(rg.ids.map(function (id, i) { return [id, rg.schools[i]]; })), draft.school,
         function (v) { draft.school = v; }));
       d.appendChild(row);
+      d.appendChild(el("h3", "qbc-heading", "Story mode"));
+      var sm = button(draft.story ? "Story mode: ON" : "Story mode: OFF", "qbc-choice" + (draft.story ? " on" : ""), function () { draft.story = !draft.story; render(); });
+      sm.appendChild(el("span", "qbc-choice-desc", "Adds a thread of story scenes with your friend, coaches and rival through high school, college and the pros. You can't change this later."));
+      sm.dataset.pick = "story:" + (draft.story ? 1 : 0);
+      d.appendChild(sm);
       d.appendChild(el("p", "qbc-text", "Your star rating decides who is calling. A 5 star starts with a pile of Division I offers. A 1 star starts with none and has to earn one."));
       var go = button("Start career", "qbc-btn primary full", function () { send({ id: "create" }, draft); });
       go.dataset.action = "create";

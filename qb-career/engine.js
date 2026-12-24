@@ -16,6 +16,7 @@
   var Awards = root.QBAwards || (typeof require === "function" ? require("./awards.js") : null);
   var Injury = root.QBInjury || (typeof require === "function" ? require("./injury.js") : null);
   var OffField = root.QBOffField || (typeof require === "function" ? require("./offfield.js") : null);
+  var Story = root.QBStory || (typeof require === "function" ? require("./story.js") : null);
   var HL = root.QBHighlights || (typeof require === "function" ? require("./highlights.js") : null);
   var Share = root.QBShare || (typeof require === "function" ? require("./share.js") : null);
 
@@ -245,6 +246,7 @@
     s.gpaHist = []; s.gameSeq = 0;
     setCeiling(s);
     s.transfers = 0; s.school = null; s.market = null;
+    Story.ensure(s).on = !!p.story;
     R.openHigh(s);
   }
   function cleanName(v, fallback) {
@@ -280,7 +282,11 @@
   function enroll(s, offer) {
     var hsSeason = s.market && s.market.kind === "hs" && s.market.season;
     if (hsSeason && hsSeason.att) Rec.season(s, "hs", hsSeason, recordMail(s));
+    var adj = levelAdjust(s, "college");
     joinSchool(s, offer);
+    s.rk = { y: s.calYear, m: rookieStart(s) };
+    s.queue.push({ k: "msg", title: "College Is A Step Up", blocks: [{ t: "big", text: adj[0] + " \u2192 " + adj[1] + " OVR", tone: "gold" },
+      { t: "text", text: "Your high school numbers do not carry over. Everyone on a college roster was the best player on their team, so the same skills rate lower here. " + (s.rk.m >= 6 ? "As a freshman you will have to be clearly better than the incumbent to start, and the speed of the game will cost you early." : "Even as a highly rated recruit you still have to beat out the incumbent, and the speed of the game will cost you early.") }] });
     if (offer.early) addXP(s, 80);
     var blocks = [{ t: "big", text: s.school.name.toUpperCase(), tone: "gold" },
       { t: "text", text: s.name.first + " " + s.name.last + " is headed to " + s.school.name + ". Keep your GPA at 2.0 or higher, and win the quarterback job." }];
@@ -463,7 +469,40 @@
 
   /* ---------- depth chart ---------- */
   function formAdj(f) { return f && f.length ? (avg(f.slice(-3)) - 65) * 0.16 : 0; }
-  function myEval(s) { return rawOvr(s) + (s.trust - 50) * 0.2 + formAdj(s.form); }
+  /* Ratings mean less the higher you climb: a 90 in high school is a 77 in college, and about a 66 in the pros. */
+  var LEVEL_SCALE = { college: 0.86, nfl: 0.87 };
+  function scalePips(a, f) { if (!a) return a; ATTRS.forEach(function (k) { a[k] = clamp(Math.round(a[k] * f), 1, CAP[k]); }); return a; }
+  function levelAdjust(s, to) {
+    var before = ovr(s), f = LEVEL_SCALE[to] || 1;
+    scalePips(s.rb, f); scalePips(s.max, f);
+    ATTRS.forEach(function (k) { if (s.max[k] < s.rb[k]) s.max[k] = s.rb[k]; });
+    if (s.cmax) { scalePips(s.cmax, f); ATTRS.forEach(function (k) { if (s.cmax[k] < s.rb[k]) s.cmax[k] = s.rb[k]; if (s.cmax[k] > s.max[k]) s.cmax[k] = s.max[k]; }); }
+    sync(s);
+    return [before, ovr(s)];
+  }
+  /* A newcomer has to beat the incumbent by more than usual. The later he was picked, the bigger the gap. */
+  function rookieStart(s) {
+    if (s.level === "college") return Math.max(0, 6 - ((s.stars || 3) - 3) * 2);
+    var p = s.draftPick;
+    return !p ? 12 : p <= 5 ? 0 : p <= 32 ? 3 : p <= 96 ? 6 : p <= 160 ? 9 : 11;
+  }
+  /* The extra margin the rookie still carries, fading over his first two seasons. */
+  function rookieMargin(s) {
+    if (!s.rk) return 0;
+    var age = s.calYear - s.rk.y;
+    return age <= 0 ? s.rk.m : age === 1 ? s.rk.m * 0.5 : 0;
+  }
+  /* First-year ratings cost a pip or two in games: the speed of the game, the reads, the playbook. */
+  function rookiePenalty(s) {
+    if (!s.rk || s.level === "hs") return null;
+    var age = s.calYear - s.rk.y, big = s.level === "nfl" ? 2 : 1;
+    if (age > 1) return null;
+    var f = age === 0 ? 1 : 0.5;
+    var o = { iq: Math.round(big * f * 1.5), skill: Math.round(big * f), str: 0, spd: 0, sta: 0, pow: 0 };
+    if (s.level === "nfl") { o.str = Math.round(f * 0.5); o.sta = Math.round(f * 0.5); }
+    return o;
+  }
+  function myEval(s) { return rawOvr(s) + (s.trust - 50) * 0.2 + formAdj(s.form) - rookieMargin(s); }
   function rivalEval(r) { return r.ovr + (r.trust - 50) * 0.2 + formAdj(r.form); }
   /* The rest of the quarterback room, best first once orderRoom has run. */
   function others(s) { return [s.rival, s.third].concat(s.extra || []).filter(Boolean); }
@@ -1561,8 +1600,10 @@
   /* ---------- NFL ---------- */
   function joinNfl(s, uid, contract, pickNo) {
     var rookie = s.level === "college";
-    var unlocked = rookie ? pips(s.max) - pips(limits(s)) : 0;
-    if (rookie) { s.level = "nfl"; s.year = 1; s.calYear++; s.age++; s.flags = {}; s.gpaHist = []; s.ban = 0; s.injury = 0; s.draftPick = pickNo || 0; s.energy = 90; s.plan = ["film", "pass", "lift"]; s.recentEvents = []; }
+    var adj = null;
+    var unlocked = 0;
+    if (rookie) { adj = levelAdjust(s, "nfl"); unlocked = pips(s.max) - pips(s.cmax || s.rb); s.cmax = undefined; }
+    if (rookie) { s.level = "nfl"; s.year = 1; s.calYear++; s.age++; s.flags = {}; s.gpaHist = []; s.ban = 0; s.injury = 0; s.draftPick = pickNo || 0; s.rk = { y: s.calYear, m: rookieStart(Object.assign({}, s, { level: "nfl", draftPick: pickNo || 0 })) }; s.energy = 90; s.plan = ["film", "pass", "lift"]; s.recentEvents = []; }
     s.teamUid = uid; s.contract = contract;
     var t = s.teams[uid];
     s.rival = { name: t.qb, ovr: t.qbOvr, age: t.qbAge, trust: 60, form: [], injured: 0, pot: t.qbOvr + (t.qbAge < 27 ? 5 : 0) };
@@ -1575,6 +1616,11 @@
       s.rival = { name: randomName(s), ovr: Math.min(ovr(s) - ri(s, 5, 12), 76), age: ri(s, 23, 34), trust: 45, form: [], injured: 0, pot: 78 };
     }
     startSeason(s);
+    if (adj) {
+      var pm = rookieMargin(s);
+      s.queue.push({ k: "msg", title: "Welcome To The Pros", blocks: [{ t: "big", text: adj[0] + " \u2192 " + adj[1] + " OVR", tone: "gold" },
+        { t: "text", text: "Everyone here was a college star, so your ratings drop to match the new level. " + (pm >= 9 ? "You were a late pick and the roster is built around other people: expect the bench, a few snaps, and a long road." : pm >= 6 ? "Rookies rarely start. The speed and the reads take a year to catch up." : pm >= 3 ? "A first-round arm gets a look, but the vet is still the vet." : "You were picked to start, but the game will still be faster than anything you have seen.") }] });
+    }
     if (unlocked > 0) {
       s.queue.push({ k: "msg", title: "Pro Coaching", blocks: [{ t: "big", text: unlocked + " NEW LEVELS", tone: "gold" },
         { t: "text", text: "NFL coaches can take you further than college could. Your full potential is now open: earn XP to reach it." }] });
@@ -1782,12 +1828,14 @@
   function wkOff(s) { return s.wk && s.wk.edge ? Math.round(s.wk.edge * 1.2) : 0; }
   function matchConfig(s, kind) {
     var me = myStrength(s), g = kind === "game" ? currentGame(s) : null, ic = Injury.cost(s);
-    function rated(k) { return Math.max(1, s.rb[k] - (ic[k] || 0)); }
+    var rp = rookiePenalty(s) || {};
+    function rated(k) { return Math.max(1, s.rb[k] - (ic[k] || 0) - (rp[k] || 0)); }
     var cfg = {
       id: s.pending.id, kind: kind, level: s.level,
       difficulty: s.opts.difficulty, length: s.opts.length,
       qb: { first: s.name.first, last: s.name.last, arch: s.arch, age: clamp(s.age, 21, 40), energy: s.energy,
-        skill: rated("skill"), str: rated("str"), spd: rated("spd"), sta: rated("sta"), pow: rated("pow"), iq: rated("iq"), ovr: ovr(s) - Injury.ovrPenalty(s) },
+        skill: rated("skill"), str: rated("str"), spd: rated("spd"), sta: rated("sta"), pow: rated("pow"), iq: rated("iq"), ovr: ovr(s) - Injury.ovrPenalty(s) - (rookiePenalty(s) ? Math.round(rookieMargin(s) * 0.6) : 0) },
+      rookie: s.rk && s.level !== "hs" ? Math.round(rookieMargin(s) / 3) : 0,
       label: g ? g.label : "Scrimmage",
       bigGame: !!(g && (/Championship|Retro Bowl/.test(g.label) || g.rival || g.rivalry)),
       rivalry: !!(g && g.rival),
@@ -1918,6 +1966,7 @@
       return null;
     }
     var result = perform(s, id, payload);
+    if (Story) Story.tick(s);
     offerLevelUp(s);
     return result;
   }
@@ -1957,6 +2006,8 @@
         s.queue.shift(); applyFx(s, dilFx(s, dopt.fx));
         if (dopt.then) scheduleLater(s, dopt.then);
         if (dopt.risk && chance(s, dopt.risk.p)) { applyFx(s, dopt.risk.fx); s.queue.unshift({ k: "msg", title: "Uh Oh", blocks: [{ t: "text", text: fillText(s, dopt.risk.text) }] }); }
+      } else if (a === "story" && head.k === "story") {
+        if (!Story.choose(s, head, Number(b), applyFx)) return null;
       } else if (a === "inj" && head.k === "inj") {
         s.queue.shift();
         if (b === "through") Injury.through(s, mailer(s)); else { Injury.rest(s); }
@@ -2094,15 +2145,33 @@
     return { name: s.name.first + " " + s.name.last, info: info, ovr: ovr(s), stars: starRating(ovr(s)) };
   }
 
+  /* Five pages at most. Related pages are stacked as sections of one page, so nothing was dropped. */
   function tabs(s) {
     if (!s.name || s.phase === "commit") return [];
     var un = Inbox.unread(s), inbox = ["inbox", "Inbox" + (un ? " (" + un + ")" : "")];
-    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["awards", "Awards"], ["records", "Records"]];
-    var t = [["career", "Career"], inbox, ["player", "Player"]];
-    if (s.season) t.push(["season", "Season"], ["league", "League"]);
-    if (s.level === "college" && s.school) t.push(["draft", "Draft"]);
-    t.push(["staff", "Staff"], ["awards", "Awards"], ["life", "Life"], ["records", "Records"], ["history", "History"]);
-    return t;
+    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["team", "Team"]];
+    return [["career", "Career"], inbox, ["player", "Player"], ["league", "League"], ["team", "Team"]];
+  }
+  function stack(parts) {
+    var blocks = [], actions = [], title = "";
+    parts.forEach(function (p, i) {
+      if (!p || !p.view) return;
+      if (!title) title = p.view.title || "";
+      if (parts.length > 1) blocks.push({ t: "heading", text: p.name });
+      blocks = blocks.concat(p.view.blocks || []); actions = actions.concat(p.view.actions || []);
+    });
+    return { title: title, blocks: blocks, actions: actions };
+  }
+  function stacked(s, tab) {
+    if (tab === "player") return stack([{ name: "Player", view: playerView(s) }, s.rb ? { name: "Life", view: Life.view(s, btn) } : null, { name: "Records", view: recordsView(s) }, { name: "History", view: historyView(s) }]);
+    if (tab === "league") {
+      var p = [];
+      if (s.season) p.push({ name: "Season", view: seasonView(s) }, { name: "League", view: leagueView(s) });
+      if (s.level === "college" && s.school) p.push({ name: "Draft", view: draftView(s) });
+      return p.length ? stack(p) : null;
+    }
+    if (tab === "team") return stack([s.rb ? { name: "Staff and Rivals", view: staffView(s) } : null, s.rb ? { name: "Awards", view: awardsView(s) } : null, s.phase === "recruit" ? { name: "Records", view: recordsView(s) } : null]);
+    return null;
   }
 
   function view(s, tab) {
@@ -2110,6 +2179,7 @@
     /* a career saved while the old one-step portal was open */
     if (s.phase === "portal" && !s.market) R.openPortal(s);
     if (tab === "inbox") return inboxView(s);
+    var st = stacked(s, tab); if (st) return st;
     if (tab === "records") return recordsView(s);
     if (tab === "staff" && s.rb) return staffView(s);
     if (tab === "awards" && s.rb) return awardsView(s);
@@ -2194,6 +2264,7 @@
       }) }], actions: [] };
     }
     if (q.k === "scene") return Life.sceneView(s, q, btn);
+    if (q.k === "story") return Story.view(s, q, btn);
     if (q.k === "inj") return Injury.decisionView(s, btn);
     if (q.k === "off") return OffField.view(s, q, btn);
     if (q.k === "press") {

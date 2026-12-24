@@ -225,3 +225,5 @@ select.qbc-input{font-size:9px;max-width:100%;text-overflow:ellipsis}
 .qbc-share .qbc-card{white-space:pre-wrap;font-family:"Press Start 2P",monospace;font-size:8px;line-height:1.8;background:#0d2a7a;border:2px solid #fff;border-radius:6px;padding:10px;margin:0 0 8px;user-select:text;-webkit-user-select:text}
 .qbc-share .qbc-area{width:100%;box-sizing:border-box;min-height:70px;font-family:monospace;font-size:11px;color:#fff;background:#0d2a7a;border:2px solid #fff;border-radius:6px;padding:8px;margin:0 0 8px;user-select:text;-webkit-user-select:text}
 .qbc-share .qbc-row{display:flex;gap:8px;margin-bottom:10px}
+
+.qbc-sub{padding-top:0;padding-bottom:8px}.qbc-tab.sub{background:#0f2f86;font-size:7px;padding:7px 5px;box-shadow:none;border-width:2px}.qbc-tab.sub.on{background:var(--yellow);color:var(--ink)}

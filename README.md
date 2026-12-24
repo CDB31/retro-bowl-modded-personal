@@ -275,3 +275,9 @@ Quarterbacks across the league now spread out much more by rating: about a fifth
 - **Game log:** big plays and touchdowns are saved as highlights, and hits on your quarterback feed the career injury system.
 - **Career layer:** coordinator changes, rivals and rivalry games, awards (All-State, Heisman race, All-American, All-Pro), draft stock, injuries with a play-through choice, NIL / agent / contract / media decisions, highlights, and a career card with a save code (Share).
 - **Timeouts** are the game's own. A spike and a hurry-up mode are not built yet.
+
+## Levels, rookies, menus and story mode
+- **Ratings mean less as you climb.** Moving from high school to college deflates your attributes (about 14%), and college to the pros again (about 13%). You get a message showing the OVR change.
+- **Rookie realism.** In your first season at a new level you carry a rookie margin when competing for the job: college freshmen by star rating (5 stars +2, 3 stars +6), pro rookies by draft slot (top 5: 0, 1st round: 3, rounds 2-3: 6, round 4-5: 9, later or undrafted: 11-12). The margin halves in year two. First-year ratings also lose a pip or two in games (reads, speed of the game).
+- **Menus.** Five tabs: Career, Inbox, Player (Player, Life, Records, History), League (Season, League, Draft), Team (Staff and Rivals, Awards).
+- **Story mode.** A toggle on the new-career screen (off by default, can't be changed later) adds scenes with your friend, coaches and rival through high school, college and the pros, plus an epilogue at retirement. Your choices adjust your attributes and are remembered in the epilogue.
