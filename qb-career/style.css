@@ -337,3 +337,16 @@ select.qbc-input{font-size:9px;max-width:100%;text-overflow:ellipsis}
 @keyframes qbc-bob{50%{transform:translateY(-6px) rotate(8deg)}}
 .qbc-hero-t{font-size:16px;color:#fff;text-shadow:3px 3px 0 #061440,-1px -1px 0 #d62839;letter-spacing:2px}
 .qbc-hero-s{font-size:7px;color:#ffe14d;animation:qbc-blink 1.2s steps(2) infinite}
+
+/* full width: HUD, action bar and dock span the whole screen */
+#qbc .qbc-box{max-width:none;width:100%;border-left:0;border-right:0;box-shadow:none}
+#qbc .qbc-head,#qbc .qbc-tabs,#qbc .qbc-body,#qbc .qbc-foot{padding-left:max(14px,2.5vw);padding-right:max(14px,2.5vw)}
+#qbc .qbc-scene{max-width:1200px;margin:0 auto}
+#qbc .qbc-foot{justify-content:center}
+#qbc .qbc-foot .qbc-btn{max-width:420px}
+#qbc .qbc-foot .qbc-btn.primary{max-width:560px}
+#qbc .qbc-tab{padding-top:12px;padding-bottom:9px;font-size:9px}
+#qbc .qbc-tab .qbc-icon{max-height:44px;max-width:48px}
+@media (min-width:900px){#qbc .qbc-cards,.qbc-choices.grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}#qbc .qbc-title-t{font-size:14px}}
+#qbc .qbc-tab .qbc-icon{height:42px!important;width:auto!important;max-height:none;max-width:none}
+@media (max-width:520px){#qbc .qbc-tab .qbc-icon{height:32px!important}}
