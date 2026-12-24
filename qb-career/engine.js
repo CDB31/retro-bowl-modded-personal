@@ -1587,7 +1587,7 @@
       var sv = stock(s), calls = sv >= 59 ? 3 : sv >= 55.5 ? 2 : sv >= 52 ? 1 : 0;
       if (!calls) {
         s.queue.push({ k: "msg", title: "Undrafted", blocks: [{ t: "text", text: "Seven rounds went by without your name, and the phone never rang. A few teams invited you to a tryout, but nobody offered a contract." }] });
-        return retire(s, "You went undrafted and no team offered a contract. Your football career ended after college.");
+        return springMarket(s);
       }
       s.offers = shuffle(s, D.NFL).filter(function (t) { return s.teams[t.uid].qbOvr < 90; }).slice(0, calls)
         .map(function (t, i) { return (sv < 58 && i === 0) || (calls === 1 && sv < 53.5) ? psOffer(s, t.uid) : { uid: t.uid, years: 2, salary: 780 + ri(s, 0, 120), role: "Camp invite" }; });
