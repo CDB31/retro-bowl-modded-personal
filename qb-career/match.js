@@ -394,6 +394,7 @@
       window._ZX(c, c);                               // s_pre_match
     } catch (e) {
       console.error("QB career: could not start the game", e);
+      if (window.QBExtras) window.QBExtras.stop();
       active = null;
       setTimeout(leave, 1500);
       return "The game could not be started. Reloading...";

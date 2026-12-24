@@ -35,7 +35,7 @@
     root.QBExtras.wxSide = wx.side;
     buildOverlay();
   }
-  function stop() { game = null; root.QBExtras.wx = KINDS.clear; var o = document.getElementById("qbx-wx"); if (o) o.style.display = "none"; hud(""); }
+  function stop() { game = null; root.QBExtras.wx = KINDS.clear; root.QBExtras.wxSide = 1; var o = document.getElementById("qbx-wx"); if (o) o.style.display = "none"; hud(""); }
 
   /* ---------- the game log ---------- */
   function spot(i) {
@@ -136,25 +136,30 @@
     for (var i = 0; i < n; i++) parts.push({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random() * 0.6 });
   }
   function sizeCanvas() { if (canvas) { canvas.width = root.innerWidth; canvas.height = root.innerHeight; } }
-  function drawWeather() {
+  function drawWeather(step) {
     if (!canvas || !game || canvas.style.display === "none") return;
     var c = canvas.getContext("2d"), w = canvas.width, h = canvas.height, rain = game.wx.kind === "rain";
     c.clearRect(0, 0, w, h);
     c.fillStyle = c.strokeStyle = rain ? "rgba(190,210,255,0.55)" : "rgba(255,255,255,0.85)"; c.lineWidth = 2;
     parts.forEach(function (p) {
-      p.y += (rain ? 0.022 : 0.004) * p.v; p.x += (rain ? -0.004 : 0.0015 * Math.sin(p.y * 20)) * p.v;
+      p.y += (rain ? 0.022 : 0.004) * p.v * step; p.x += (rain ? -0.004 : 0.0015 * Math.sin(p.y * 20)) * p.v * step;
       if (p.y > 1) { p.y = 0; p.x = Math.random(); } if (p.x < 0) p.x = 1;
       if (rain) { c.beginPath(); c.moveTo(p.x * w, p.y * h); c.lineTo(p.x * w - 3, p.y * h + 12); c.stroke(); } else c.fillRect(p.x * w, p.y * h, 4, 4);
     });
   }
   /* Wind pushes a thrown ball sideways a little. */
-  function windPush() {
+  function windPush(step) {
     if (!game || !game.wx || !KINDS[game.wx.kind].wind) return;
     var b = ball(); if (!b || Number(b._kp) !== 11) return;
-    b.y += KINDS[game.wx.kind].wind * game.wx.side * (Number(settings.weather) || 0);
+    b.y += KINDS[game.wx.kind].wind * game.wx.side * (Number(settings.weather) || 0) * step;
   }
-  function loop() {
-    try { windPush(); drawWeather(); } catch (e) {}
+  // Normalize to 60 Hz; cap long pauses to avoid ball teleports.
+  var lastFrame = null;
+  function loop(now) {
+    if (typeof now !== "number" || !isFinite(now)) { root.requestAnimationFrame(loop); return; }
+    var step = lastFrame === null ? 1 : Math.max(0, Math.min(3, (now - lastFrame) / (1000 / 60)));
+    lastFrame = now;
+    try { windPush(step); drawWeather(step); } catch (e) { console.warn("QB weather:", e); }
     root.requestAnimationFrame(loop);
   }
 
