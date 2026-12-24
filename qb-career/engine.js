@@ -1714,7 +1714,7 @@
     /* Practice squad spots: a way to stay in the league when the active roster is out of reach. */
     var ps = (s.psYears || 0) < 3 && v < 75 ? (v >= 58 ? 2 : v >= 50 ? 1 : 0) : 0;
     teams.slice(n, n + ps).forEach(function (t) { s.offers.push(psOffer(s, t.uid)); });
-    if (!s.offers.length) return retire(s, "No team offered you a contract.");
+    if (!s.offers.length) return springMarket(s);
     if (v >= 70 && !/released/.test(notes.join(" "))) { var re = faOffer(s, s.teamUid, v); re.resign = true; re.need = "Your current team"; if (s.starter) re.role = "Starter"; s.offers.unshift(re); }
     s.fa = { waited: false, v: v, asked: {} };
     s.phase = "freeAgency";
@@ -1758,6 +1758,58 @@
       if ((s.psYears || 0) < 3) s.offers.push(psOffer(s, teams[1].uid));
       s.queue.push({ k: "msg", title: "One Call", blocks: [{ t: "text", text: "Every offer dried up. Late in the summer one team calls with a minimum deal." }] });
     } else retire(s, "The market dried up and no team offered a contract.");
+  }
+  /* Alternative professional path after an unsuccessful NFL market. */
+  function springMarket(s) {
+    s.fa = null; s.offers = [];
+    s.phase = "springMarket";
+    s.queue.push({ k: "msg", title: "Spring Football", blocks: [
+      { t: "text", text: "The NFL market has dried up. You can pursue a CFL or UFL tryout instead of retiring. A roster spot is not guaranteed." }
+    ] });
+  }
+  function springTryout(s, league) {
+    if (s.phase !== "springMarket" || ["CFL", "UFL"].indexOf(league) < 0) return;
+    var v = ovr(s) + (s.pop || 0) * 0.06 + (s.trust || 50) * 0.04;
+    var roll = clamp(v + gauss(s) * 6, 0, 110);
+    var threshold = league === "CFL" ? 65 : 62;
+    if (roll < threshold) {
+      s.queue.push({ k: "msg", title: league + " Tryout", blocks: [{ t: "text", text: "The team passed on signing you after the workout. You can try the other league or retire." }] });
+      s.triedSpring = s.triedSpring || {};
+      s.triedSpring[league] = true;
+      return;
+    }
+    s.springPro = { league: league, year: (s.springPro && s.springPro.year || 0) + 1, games: 0, wins: 0, yds: 0, td: 0, int: 0 };
+    s.phase = "springSeason";
+    s.queue.push({ k: "msg", title: league + " Contract", blocks: [{ t: "text", text: "You earned a roster spot. Play through the spring season to put yourself back on the NFL radar." }] });
+  }
+  function springGame(s) {
+    if (s.phase !== "springSeason" || !s.springPro) return;
+    var p = s.springPro, ability = ovr(s) + (s.trust - 50) * 0.12;
+    var grade = clamp(ability + gauss(s) * 10, 30, 98);
+    var yards = Math.round(clamp(grade * 3.7 + gauss(s) * 35, 80, 450));
+    var td = clamp(Math.round((grade - 40) / 15 + gauss(s) * 0.6), 0, 5);
+    var ints = chance(s, clamp((90 - grade) / 100, 0.04, 0.65)) ? 1 : 0;
+    var win = chance(s, clamp(0.5 + (grade - 65) / 100, 0.15, 0.85));
+    p.games++; p.wins += win ? 1 : 0; p.yds += yards; p.td += td; p.int += ints;
+    p.grade = (p.grade || 0) + grade;
+    s.queue.push({ k: "msg", title: p.league + " Week " + p.games, blocks: [
+      { t: "big", text: win ? "WIN" : "LOSS", tone: win ? "good" : "bad" },
+      { t: "text", text: yards + " passing yards, " + td + " TD, " + ints + " INT. Game grade: " + Math.round(grade) },
+      { t: "text", text: "Season: " + p.wins + "-" + (p.games - p.wins) + ", " + p.yds + " yards, " + p.td + " TD, " + p.int + " INT." }
+    ] });
+    if (p.games < 10) return;
+    s.money += p.league === "CFL" ? 100 : 60;
+    var avgGrade = p.grade / p.games;
+    var chanceNfl = clamp(0.12 + (avgGrade - 60) * 0.018 + (p.wins - 5) * 0.025, 0.04, 0.8);
+    if (chance(s, chanceNfl)) {
+      var teams = shuffle(s, D.NFL).slice(0, 2);
+      s.offers = teams.map(function (t) { return { uid: t.uid, years: 1, salary: 780 + ri(s, 0, 150), bonus: 0, role: "Camp invite", need: "Spring league standout" }; });
+      s.phase = "udfa";
+      s.queue.push({ k: "msg", title: "NFL Interest", blocks: [{ t: "text", text: "Your spring performance earned NFL camp offers. Choose a team or return to spring football." }] });
+    } else {
+      s.phase = "springReturn";
+      s.queue.push({ k: "msg", title: "Spring Season Complete", blocks: [{ t: "text", text: "No NFL offer this time. You can return for another spring season or retire." }] });
+    }
   }
   function signOffer(s, i) {
     var o = s.offers[i];
@@ -2080,6 +2132,15 @@
       case "combine": if (s.phase === "combine" && s.draft.step < 3) combineDrill(s, b); break;
       case "iq": if (s.phase === "combine" && s.draft.step >= 3 && s.draft.iq[s.draft.step - 3].order[Number(b)]) combineAnswer(s, Number(b)); break;
       case "answer": if (s.phase === "interviews" && b >= 0 && b < 3) interviewAnswer(s, Number(b)); break;
+      case "springTry": springTryout(s, b); break;
+      case "springGame": springGame(s); break;
+      case "springAgain":
+        if (s.phase === "springReturn" || (s.phase === "udfa" && s.springPro)) {
+          if (s.springPro && s.springPro.games >= 10) { s.age++; s.calYear++; }
+          s.offers = []; s.phase = "springMarket"; s.triedSpring = {};
+        }
+        break;
+      case "springRetire": if (s.phase === "springMarket" || s.phase === "springReturn") retire(s, "You retired from professional football."); break;
       case "startDraft": if (s.phase === "mockFinal") runDraft(s); break;
       case "draftNext": if (s.phase === "draftDay") draftNext(s); break;
       case "ask": if (s.phase === "freeAgency") negotiate(s, Number(b)); break;
@@ -2406,10 +2467,26 @@
         }
         a.push(btn("draftNext", r ? "Next round" : "Start round 1", { primary: true }));
         break;
+      case "springMarket":
+        v.title = "Spring League Tryouts";
+        b.push({ t: "text", text: "Choose a league to try out for. Your ratings and reputation affect your chances." });
+        ["CFL", "UFL"].forEach(function (lg) { a.push(btn("springTry:" + lg, lg + " tryout", { disabled: !!(s.triedSpring && s.triedSpring[lg]) })); });
+        a.push(btn("springRetire", "Retire"));
+        break;
+      case "springSeason":
+        v.title = s.springPro.league + " Season";
+        b.push({ t: "kv", rows: [["Week", String(s.springPro.games + 1)], ["Record", s.springPro.wins + "-" + (s.springPro.games - s.springPro.wins)], ["Passing yards", String(s.springPro.yds)]] });
+        a.push(btn("springGame", "Simulate game", { primary: true }));
+        break;
+      case "springReturn":
+        v.title = "Spring Free Agency";
+        a.push(btn("springAgain", "Return for another season"), btn("springRetire", "Retire"));
+        break;
       case "udfa":
       case "freeAgency":
         v.title = s.phase === "udfa" ? "Free Agent Offers" : "Free Agency";
         b.push({ t: "cards", items: s.offers.map(function (o, i) { return contractCard(s, o, "sign:" + i); }) });
+        if (s.phase === "udfa" && s.springPro) a.push(btn("springAgain", "Return to spring football"));
         if (s.phase === "freeAgency") {
           var fa = s.fa || { asked: {} };
           b.push({ t: "text", text: "Your market value: " + (fa.v >= 84 ? "franchise quarterback" : fa.v >= 75 ? "starter" : fa.v >= 68 ? "bridge starter" : "backup") + ". Negotiating can raise an offer 12% but a team may refuse or walk away." });
