@@ -17,7 +17,7 @@
   var state = active ? load(active) : null;
   var tab = "career", returnTab = null; // returnTab: back to Life after a scene
   var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
-  var isOpen = false, fresh = true;
+  var isOpen = false, fresh = true, railPick = {};
   var notice = "";
 
   function el(tag, cls, text) {
@@ -265,6 +265,7 @@
     tabsRow.textContent = ""; tabsRow.style.display = "none"; subRow.textContent = ""; subRow.style.display = "none";
     body.textContent = "";
     if (notice) body.appendChild(el("p", "qbc-text bad", notice));
+    body.classList.remove("fit");
     var hero = el("div", "qbc-hero"); hero.appendChild(icon("ball", "#ffe14d", "#0b1f66", 6));
     hero.appendChild(el("div", "qbc-hero-t", "BETTER RETRO BOWL")); hero.appendChild(el("div", "qbc-hero-s", "QB CAREER MODE \u2022 SELECT A FILE"));
     body.appendChild(hero);
@@ -325,7 +326,35 @@
     if (notice) body.appendChild(el("p", "qbc-text bad", notice));
     var scene = el("div", "qbc-scene" + (fresh ? " enter" : "")); fresh = false;
     scene.appendChild(banner(view.title));
-    view.blocks.forEach(function (b) { scene.appendChild(block(b)); });
+    /* On a wide screen the page is a dashboard: every heading starts a framed panel, and panels sit side by side. */
+    function longish(b) { return (b.t === "table" && b.rows.length > 8) || ((b.t === "mail" || b.t === "people" || b.t === "cards") && b.items.length > 4) || (b.t === "list" && b.items.length > 8); }
+    function buildPanels(blocks) {
+      var panels = el("div", "qbc-panels"), cur = null;
+      function open(title) { cur = el("section", "qbc-sec" + (title ? "" : " bare")); if (title) cur.appendChild(el("h3", "qbc-sec-h", title)); panels.appendChild(cur); return cur; }
+      blocks.forEach(function (b) {
+        if (b.t === "heading") { open(b.text); return; }
+        if (!cur || cur.classList.contains("bare")) open(null);
+        cur.appendChild(block(b));
+        if (longish(b)) cur.classList.add("long");
+        if (b.t === "choices" || b.t === "options" || b.t === "week") cur.classList.add("act");
+      });
+      return panels;
+    }
+    /* Pages that bundle several screens (Player, League, Team) get a side rail: pick a screen, no endless scrolling. */
+    var pages = [], head0 = [];
+    view.blocks.forEach(function (b) { if (b.t === "heading" && b.page) pages.push({ title: b.text, blocks: [] }); else if (pages.length) pages[pages.length - 1].blocks.push(b); else head0.push(b); });
+    var panels;
+    if (pages.length >= 2) {
+      var sel = Math.max(0, Math.min(pages.length - 1, railPick[tab] || 0)), split = el("div", "qbc-split"), rail = el("div", "qbc-rail"), pane = el("div", "qbc-pane");
+      pages.forEach(function (pg, i) {
+        var rb = button(pg.title, "qbc-rail-b" + (i === sel ? " on" : ""), function () { railPick[tab] = i; fresh = true; render(); });
+        rail.appendChild(rb);
+      });
+      pane.appendChild(buildPanels(head0.concat(pages[sel].blocks)));
+      split.appendChild(rail); split.appendChild(pane);
+      panels = split; scene.classList.add("fit"); body.classList.add("fit");
+    } else { panels = buildPanels(view.blocks); body.classList.remove("fit"); }
+    scene.appendChild(panels);
     body.appendChild(scene);
     body.scrollTop = keepScroll;
 

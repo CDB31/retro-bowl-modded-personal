@@ -2157,7 +2157,7 @@
     parts.forEach(function (p, i) {
       if (!p || !p.view) return;
       if (!title) title = p.view.title || "";
-      if (parts.length > 1) blocks.push({ t: "heading", text: p.name });
+      if (parts.length > 1) blocks.push({ t: "heading", text: p.name, page: true });
       blocks = blocks.concat(p.view.blocks || []); actions = actions.concat(p.view.actions || []);
     });
     return { title: title, blocks: blocks, actions: actions };

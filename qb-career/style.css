@@ -350,3 +350,43 @@ select.qbc-input{font-size:9px;max-width:100%;text-overflow:ellipsis}
 @media (min-width:900px){#qbc .qbc-cards,.qbc-choices.grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}#qbc .qbc-title-t{font-size:14px}}
 #qbc .qbc-tab .qbc-icon{height:42px!important;width:auto!important;max-height:none;max-width:none}
 @media (max-width:520px){#qbc .qbc-tab .qbc-icon{height:32px!important}}
+
+/* dashboard: panels side by side, long ones scroll inside their own frame */
+.qbc-panels{column-gap:16px;columns:1}
+.qbc-sec{break-inside:avoid;display:block;margin:0 0 16px;padding:12px;background:rgba(6,20,64,.55);border:3px solid #fff;box-shadow:4px 4px 0 #061440;overflow:hidden}
+.qbc-sec.bare{padding:12px}
+.qbc-sec-h{margin:-12px -12px 12px;padding:8px 12px;background:#0b1f66;color:#ffe14d;font-size:9px;font-weight:400;text-transform:uppercase;letter-spacing:1px;border-bottom:3px solid #ffe14d;text-shadow:1px 1px 0 #000}
+#qbc .qbc-sec .qbc-text,#qbc .qbc-sec .qbc-kv,#qbc .qbc-sec .qbc-list,#qbc .qbc-sec .qbc-bars,#qbc .qbc-sec .qbc-attrs,#qbc .qbc-sec .qbc-xp,#qbc .qbc-sec .qbc-rating,#qbc .qbc-sec .qbc-big{background:transparent;border:0;box-shadow:none;padding-left:0;padding-right:0}
+#qbc .qbc-sec .qbc-text.bad{background:#d62839;padding:9px}
+#qbc .qbc-sec .qbc-big{background:#000;border:3px solid #fff;padding:12px 8px}
+#qbc .qbc-sec > :last-child{margin-bottom:0}
+#qbc .qbc-sec .qbc-tablewrap{border:2px solid rgba(255,255,255,.35);box-shadow:none}
+#qbc .qbc-sec .qbc-choices.grid{grid-template-columns:1fr}
+#qbc .qbc-sec.act{border-color:#ffe14d}
+@media (min-width:820px){
+  .qbc-panels{columns:2}
+  .qbc-sec.long{max-height:62vh;overflow-y:auto}
+}
+@media (min-width:1350px){.qbc-panels{columns:3}}
+
+/* side rail: a bundle page shows one screen at a time */
+.qbc-split{display:block}
+.qbc-rail{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.qbc-rail-b{flex:1 1 auto;padding:11px 12px;font:9px "Press Start 2P",monospace;text-transform:uppercase;color:#fff;background:linear-gradient(#2f6bf5,#1d4fd1);border:3px solid #fff;box-shadow:4px 4px 0 #061440;cursor:pointer}
+.qbc-rail-b.on{background:#ffe14d;color:#0b1f66}
+.qbc-rail-b:active{transform:translate(4px,4px);box-shadow:none}
+@media (min-width:820px){
+  #qbc .qbc-body.fit{overflow:hidden;display:flex;flex-direction:column}
+  #qbc .qbc-scene.fit{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
+  #qbc .qbc-scene.fit .qbc-title{margin-bottom:12px}
+  .qbc-split{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;flex:1;min-height:0}
+  .qbc-rail{flex-direction:column;flex-wrap:nowrap;margin:0}
+  .qbc-rail-b{flex:none;text-align:left;padding:14px 12px;font-size:10px}
+  .qbc-rail-b.on::after{content:" \25B6";float:right}
+  .qbc-pane{overflow-y:auto;min-height:0;padding:0 8px 10px 0}
+  .qbc-pane .qbc-sec.long{max-height:none;overflow:visible}
+  .qbc-pane .qbc-panels{columns:2}
+}
+@media (min-width:1700px){.qbc-pane .qbc-panels{columns:3}}
+@media (min-width:1100px){#qbc .qbc-scene{zoom:1.15}#qbc .qbc-foot .qbc-btn{font-size:12px}}
+@media (min-width:1600px){#qbc .qbc-scene{zoom:1.3}}
