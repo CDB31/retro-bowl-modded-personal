@@ -211,8 +211,50 @@
     return out.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return rank(a) - rank(b) || a.i - b.i; });
   }
 
+
+  // Relative route weights, not percentages. Scheme multipliers apply on top.
+  var routeWeights = {
+    hs: {slant:9,drag:8,hitch:9,flat:8,quickOut:8,shortHitch:9,stick:6,arrow:6,go:3,fade:3,post:3,corner:3,dig:2,deepDrag:2,whip:1,sluggo:1,outUp:1,jerk:1,wheel:2,angle:2,stutter:1},
+    college: {slant:8,drag:7,hitch:5,flat:5,quickOut:5,shortHitch:4,stick:7,arrow:4,go:8,fade:6,post:6,corner:6,dig:7,deepDrag:8,whip:4,sluggo:4,outUp:3,jerk:2,wheel:6,angle:4,stutter:4},
+    pro: {slant:6,drag:5,hitch:5,flat:6,quickOut:5,shortHitch:4,stick:7,arrow:3,go:5,fade:4,post:7,corner:7,dig:9,deepDrag:7,whip:6,sluggo:4,outUp:5,jerk:7,wheel:5,angle:7,stutter:4,comeback:8,curl:8,out:8,texas:7,pivot:7}
+  };
+  var schemeWeights = {
+    "Air Raid": {seam:1.7,crossFlat:1.6,deepDrag:1.6,go:1.4,dig:1.4},
+    "Spread": {slant:1.4,wheel:1.5,seam:1.4,quickOut:1.4},
+    "West Coast": {slant:1.5,angle:1.6,jerk:1.5,curl:1.4,hitch:1.3},
+    "Vertical": {post:1.7,go:1.8,seam:1.6,deepDrag:1.4},
+    "Option": {flat:1.5,hitch:1.4,slant:1.3},
+    "Power Run": {post:1.5,corner:1.4,flat:1.3},
+    "Pro Style": {dig:1.4,comeback:1.4,curl:1.3,corner:1.3}
+  };
+  function routeWeight(id, ctx) {
+    var weights = routeWeights[ctx && ctx.tier] || {};
+    var scheme = schemeWeights[ctx && ctx.scheme] || {};
+    return (weights[id] || 1) * (scheme[id] || 1);
+  }
+  function pickRoute(ids, ctx, random) {
+    if (!ids.length) return null;
+    var weights = ids.map(function(id) { return routeWeight(id, ctx); });
+    var total = weights.reduce(function(a,b) { return a+b; }, 0);
+    var roll = (random || Math.random)() * total;
+    for (var i=0; i<ids.length; i++) { roll -= weights[i]; if (roll < 0) return ids[i]; }
+    return ids[ids.length-1];
+  }
+  // Coordinated concepts using existing route geometry and formations.
+  PASS.push(
+    {id:"drive",name:"Drive",formation:"trips",tiers:["college","pro"],schemes:["West Coast","Pro Style","Air Raid"],tip:"Shallow cross under a dig",routes:{x:"dig",y:"crossFlat",h:"seam",z:"go",rb:"check"}},
+    {id:"mills",name:"Mills",formation:"twins",tiers:["college","pro"],schemes:["Pro Style","Vertical","West Coast"],reach:"deep",tip:"Post over a dig",routes:{x:"post",y:"dig",h:"flat",z:"go",rb:"block"}},
+    {id:"yankee",name:"Yankee",formation:"iform",tiers:["college","pro"],schemes:["Pro Style","Vertical","Power Run"],reach:"deep",tip:"Deep cross with a post",routes:{x:"post",y:"block",h:"deepDrag",z:"go",rb:"block"}},
+    {id:"slantflat",name:"Slant Flat",formation:"twins",tiers:["hs","college","pro"],reach:"short",tip:"Read the underneath defender",routes:{x:"slant",y:"flat",h:"stick",z:"slant",rb:"check"}},
+    {id:"stickflat",name:"Stick Flat",formation:"trips",tiers:["hs","college","pro"],reach:"short",tip:"Quick sideline triangle",routes:{x:"go",y:"flat",h:"stick",z:"fade",rb:"check"}},
+    {id:"switchvert",name:"Switch Verticals",formation:"bunch",tiers:["college","pro"],schemes:["Spread","Air Raid","Vertical"],reach:"deep",tip:"Attack the seams",routes:{x:"post",y:"seam",h:"wheel",z:"go",rb:"check"}},
+    {id:"spacing2",name:"Spacing",formation:"empty",tiers:["college","pro"],schemes:["West Coast","Spread","Air Raid"],reach:"short",tip:"Spread the underneath zones",routes:{x:"hitch",y:"stick",h:"curlShort",z:"quickOut",rb:"flat"}},
+    {id:"curlwheel",name:"Curl Wheel",formation:"spread",tiers:["college","pro"],schemes:["Spread","Air Raid","West Coast"],tip:"Curl underneath the wheel",routes:{x:"curl",y:"flat",h:"dig",z:"go",rb:"wheel"}},
+    {id:"postcorner",name:"Post Corner",formation:"trips",tiers:["pro"],schemes:["Pro Style","Vertical"],reach:"deep",tip:"Attack the deep outside",routes:{x:"comeback",y:"flat",h:"corner",z:"sluggo",rb:"block"}}
+  );
+
   var QBPlays = { ROUTES: ROUTES, FORMATIONS: FORMATIONS, PASS: PASS, RUN: RUN, OPTION: OPTION, BLOCKS: BLOCKS,
-    STYLES: STYLES, styleOf: styleOf, forStyle: forStyle, book: book };
+    routeWeight: routeWeight, pickRoute: pickRoute, STYLES: STYLES, styleOf: styleOf, forStyle: forStyle, book: book };
   root.QBPlays = QBPlays;
   if (typeof module !== "undefined" && module.exports) module.exports = QBPlays;
 })(typeof window !== "undefined" ? window : globalThis);
