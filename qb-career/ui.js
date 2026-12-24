@@ -17,7 +17,7 @@
   var state = active ? load(active) : null;
   var tab = "career", returnTab = null; // returnTab: back to Life after a scene
   var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
-  var isOpen = false;
+  var isOpen = false, fresh = true;
   var notice = "";
 
   function el(tag, cls, text) {
@@ -32,6 +32,44 @@
     b.tabIndex = -1;
     b.onclick = onClick;
     return b;
+  }
+
+  /* ---------- pixel art, drawn at runtime ---------- */
+  var ART = {
+    helmet: ["....######....", "..##########..", ".############.", ".####.....###.", "###.........##", "###.#######.##", "###.#.....#.##", "###.#######.##", "####.......###", ".###########..", ".##.#.#.#.##..", "..##.#.#.###..", "...#########..", "....#######..."],
+    mail: ["..............", "##############", "###........###", "#.##......##.#", "#..##....##..#", "#...##..##...#", "#....####....#", "#............#", "#............#", "#............#", "##############"],
+    trophy: ["..############..", "###.########.###", "#.#.########.#.#", "#.#.########.#.#", "#.##.######.##.#", ".###..####..###.", "....#.####.#....", ".....######.....", "......####......", ".......##.......", ".......##.......", "....########....", "....########...."],
+    shield: ["..############..", ".##############.", ".##.########.##.", ".##.########.##.", ".##.##..####.##.", ".##.########.##.", ".##..######..##.", "..##.######.##..", "..###.####.###..", "...###.##.###...", "....########....", ".....######....."]
+  };
+  var iconCache = {};
+  function icon(kind, fg, bg, px) {
+    var key = kind + fg + bg + px, cached = iconCache[key];
+    var img = el("img", "qbc-icon"); img.alt = ""; img.draggable = false;
+    if (cached) { img.src = cached; return img; }
+    var rows;
+    if (kind === "ball") { // a tilted football, drawn from a formula
+      rows = []; var N = 14;
+      for (var y = 0; y < N; y++) { var r = ""; for (var x = 0; x < N; x++) {
+        var u = (x - 6.5 + (y - 6.5)) / Math.SQRT2, v = ((y - 6.5) - (x - 6.5)) / Math.SQRT2;
+        var inside = (u * u) / 42 + (v * v) / 14 <= 1;
+        var lace = inside && Math.abs(v) < 0.6 && Math.abs(u) < 3.2 && Math.round(u) % 2 === 0;
+        r += lace ? "o" : inside ? "#" : "."; } rows.push(r); }
+    } else rows = ART[kind] || ART.helmet;
+    var w = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0), c = document.createElement("canvas");
+    c.width = w + 2; c.height = rows.length + 2; var g = c.getContext("2d");
+    rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) { var ch = r[x]; if (ch === ".") continue; g.fillStyle = ch === "o" ? bg : fg; g.fillRect(x + 1, y + 1, 1, 1); } });
+    var url = c.toDataURL(); iconCache[key] = url; img.src = url; img.style.width = (c.width * px) + "px"; img.style.height = (c.height * px) + "px";
+    return img;
+  }
+  function meter(label, v, max, cls) {
+    var m = el("span", "qbc-meter " + (cls || ""));
+    m.appendChild(el("span", "qbc-meter-l", label));
+    var tr = el("span", "qbc-meter-t"), f = el("span", "qbc-meter-f"); f.style.width = Math.max(0, Math.min(100, v / max * 100)) + "%";
+    tr.appendChild(f); m.appendChild(tr); return m;
+  }
+  /* The page title as a ribbon with stars either side. */
+  function banner(text) {
+    var b = el("h2", "qbc-title"); b.appendChild(el("span", "qbc-title-t", text)); return b;
   }
 
   function readActive() {
@@ -83,7 +121,7 @@
   var box = el("div", "qbc-box");
   var head = el("div", "qbc-head"), tabsRow = el("div", "qbc-tabs"), subRow = el("div", "qbc-tabs qbc-sub"), body = el("div", "qbc-body"), foot = el("div", "qbc-foot");
   var confirmBox = el("div", "qbc-confirm");
-  [head, tabsRow, subRow, body, foot, confirmBox].forEach(function (n) { box.appendChild(n); });
+  [head, body, foot, tabsRow, confirmBox].forEach(function (n) { box.appendChild(n); });
   root.appendChild(box);
   document.body.appendChild(root);
 
@@ -227,7 +265,9 @@
     tabsRow.textContent = ""; tabsRow.style.display = "none"; subRow.textContent = ""; subRow.style.display = "none";
     body.textContent = "";
     if (notice) body.appendChild(el("p", "qbc-text bad", notice));
-    body.appendChild(el("h2", "qbc-title", "Choose a career"));
+    var hero = el("div", "qbc-hero"); hero.appendChild(icon("ball", "#ffe14d", "#0b1f66", 6));
+    hero.appendChild(el("div", "qbc-hero-t", "BETTER RETRO BOWL")); hero.appendChild(el("div", "qbc-hero-s", "QB CAREER MODE \u2022 SELECT A FILE"));
+    body.appendChild(hero);
     var grid = el("div", "qbc-cards");
     for (var n = 1; n <= SLOTS; n++) grid.appendChild(slotCard(n));
     body.appendChild(grid);
@@ -241,45 +281,52 @@
     if (!tabs.some(function (t) { return t[0] === tab; })) tab = "career";
     var view = E.view(state, tab);
 
+    /* Top HUD: helmet portrait, name, team line, two meters, the OVR scoreboard. */
     head.textContent = "";
+    var port = el("div", "qbc-port"); port.appendChild(icon("helmet", "#ffe14d", "#0b1f66", 5));
+    head.appendChild(port);
     var who = el("div", "qbc-who");
     who.appendChild(el("div", "qbc-name", info.name));
     if (info.info) who.appendChild(el("div", "qbc-info", info.info));
+    if (state.rb && state.energy !== undefined) {
+      var meters = el("div", "qbc-meters");
+      meters.appendChild(meter("NRG", state.energy, 100, state.energy < 35 ? "low" : ""));
+      if (state.trust !== undefined && state.level !== "hs" && state.phase !== "recruit") meters.appendChild(meter("TRUST", state.trust, 100, "trust"));
+      who.appendChild(meters);
+    }
     head.appendChild(who);
     if (info.ovr) {
       var badge = el("div", "qbc-ovr");
-      badge.appendChild(el("div", "", info.ovr + " OVR"));
+      badge.appendChild(el("div", "qbc-ovr-n", String(info.ovr)));
+      badge.appendChild(el("div", "qbc-ovr-l", "OVR"));
       badge.appendChild(starRow(info.stars));
       head.appendChild(badge);
     }
-    head.appendChild(button("SAVES", "qbc-x wide", leaveSlot));
+    head.appendChild(button("\u2261", "qbc-x", leaveSlot)); head.lastChild.title = "Saves";
 
-    /* Eleven tabs were too many: they sit in four groups, with a second row for the pages of the open group. */
-    var GROUPS = tabs.map(function (x) { return [x[0], x[1], [x[0]]]; });
-    var have = {}; tabs.forEach(function (t) { have[t[0]] = t; });
-    var open = null;
-    tabsRow.textContent = ""; subRow.textContent = "";
-    GROUPS.forEach(function (g) {
-      var kids = g[2].filter(function (k) { return have[k]; });
-      if (!kids.length) return;
-      var on = kids.indexOf(tab) >= 0; if (on) open = kids;
-      var news = kids.some(function (k) { return /\(\d+\)/.test(have[k][1]); });
-      var label = g[1];
-      tabsRow.appendChild(button(label, "qbc-tab t-" + g[0] + (on ? " on" : "") + (news ? " new" : ""), function () { tab = kids[0]; returnTab = null; render(); body.scrollTop = 0; }));
+    /* Bottom dock: big pixel icons, like a game's main menu. */
+    var DOCK = { career: ["ball", "HOME"], inbox: ["mail", "MAIL"], player: ["helmet", "ME"], league: ["trophy", "LEAGUE"], team: ["shield", "TEAM"] };
+    tabsRow.textContent = "";
+    tabs.forEach(function (x) {
+      var d = DOCK[x[0]] || ["ball", x[1]], on = x[0] === tab, news = /\((\d+)\)/.exec(x[1]);
+      var b = button("", "qbc-tab t-" + x[0] + (on ? " on" : "") + (news ? " new" : ""), function () { if (tab !== x[0]) fresh = true; tab = x[0]; returnTab = null; render(); body.scrollTop = 0; });
+      b.appendChild(icon(d[0], on ? "#0b1f66" : "#ffffff", on ? "#ffffff" : "#0b1f66", 3));
+      b.appendChild(el("span", "qbc-tab-l", d[1]));
+      if (news) b.appendChild(el("span", "qbc-badge", news[1]));
+      b.title = x[1];
+      tabsRow.appendChild(b);
     });
-    if (open && open.length > 1) {
-      open.forEach(function (k) {
-        subRow.appendChild(button(have[k][1], "qbc-tab sub t-" + k + (k === tab ? " on" : "") + (/\(\d+\)/.test(have[k][1]) ? " new" : ""), function () { tab = k; returnTab = null; render(); body.scrollTop = 0; }));
-      });
-      subRow.style.display = "";
-    } else subRow.style.display = "none";
+    subRow.style.display = "none";
     tabsRow.style.display = tabs.length ? "" : "none";
+    box.className = "qbc-box s-" + tab;
 
     var keepScroll = body.scrollTop;
     body.textContent = "";
     if (notice) body.appendChild(el("p", "qbc-text bad", notice));
-    body.appendChild(el("h2", "qbc-title", view.title));
-    view.blocks.forEach(function (b) { body.appendChild(block(b)); });
+    var scene = el("div", "qbc-scene" + (fresh ? " enter" : "")); fresh = false;
+    scene.appendChild(banner(view.title));
+    view.blocks.forEach(function (b) { scene.appendChild(block(b)); });
+    body.appendChild(scene);
     body.scrollTop = keepScroll;
 
     foot.textContent = "";
@@ -528,6 +575,12 @@
         names.appendChild(input);
       });
       d.appendChild(names);
+      /* story mode: a switch, right under the name */
+      var sm = button("", "qbc-switch" + (draft.story ? " on" : ""), function () { draft.story = !draft.story; render(); });
+      var knob = el("span", "qbc-knob", draft.story ? "ON" : "OFF");
+      var stx = el("span", "qbc-switch-t"); stx.appendChild(el("span", "qbc-switch-h", "STORY MODE")); stx.appendChild(el("span", "qbc-choice-desc", "Story scenes with your friend, coaches and rival from high school to retirement. Can't be changed after you start."));
+      sm.appendChild(stx); sm.appendChild(knob); sm.dataset.pick = "story:" + (draft.story ? 1 : 0);
+      d.appendChild(sm);
       function picker(title, items, key, idOf, label) {
         d.appendChild(el("h3", "qbc-heading", title));
         var grid = el("div", "qbc-choices grid");
@@ -561,11 +614,6 @@
       if (rg) row.appendChild(select("School", [["", "Random school"]].concat(rg.ids.map(function (id, i) { return [id, rg.schools[i]]; })), draft.school,
         function (v) { draft.school = v; }));
       d.appendChild(row);
-      d.appendChild(el("h3", "qbc-heading", "Story mode"));
-      var sm = button(draft.story ? "Story mode: ON" : "Story mode: OFF", "qbc-choice" + (draft.story ? " on" : ""), function () { draft.story = !draft.story; render(); });
-      sm.appendChild(el("span", "qbc-choice-desc", "Adds a thread of story scenes with your friend, coaches and rival through high school, college and the pros. You can't change this later."));
-      sm.dataset.pick = "story:" + (draft.story ? 1 : 0);
-      d.appendChild(sm);
       d.appendChild(el("p", "qbc-text", "Your star rating decides who is calling. A 5 star starts with a pile of Division I offers. A 1 star starts with none and has to earn one."));
       var go = button("Start career", "qbc-btn primary full", function () { send({ id: "create" }, draft); });
       go.dataset.action = "create";
