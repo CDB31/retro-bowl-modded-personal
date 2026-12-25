@@ -605,7 +605,8 @@
   function header(s, here, btn) {
     var l = ensure(s), left = Math.max(0, SLOTS - l.used);
     return [nav(s, btn, here),
-      { t: "kv", rows: [["Hangouts left this week", left + " of " + SLOTS], ["Energy", Math.round(s.energy) + "%"], ["Fans", String(Math.round(s.pop))], ["Money", H.money(s.money)]] }];
+      { t: "pips", label: "Hangouts left", n: left, of: SLOTS },
+      { t: "chips", items: [["Energy", Math.round(s.energy) + "%", s.energy < 35 ? "bad" : ""], ["Fans", String(Math.round(s.pop)), ""], ["Cash", H.money(s.money), ""]] }];
   }
 
   function view(s, btn) {
@@ -666,7 +667,10 @@
       if (l.captain) fx.push("team captain");
       b.push({ t: "text", text: left ? "Who do you want to see this week? Every choice in a hangout moves the bond up or down. Close bonds unlock perks." : "That's your hangouts for the week. People notice who you skip." });
       b.push({ t: "people", items: P_ORDER.map(function (id2) { return personCard(s, id2, btn); }) });
-      b.push({ t: "kv", rows: [["Locker room", Math.round(l.chem.team) + " (" + CHEM_NAME.team.toLowerCase() + ")"], ["Effect on the field", fx.join(", ") || "None yet"]] });
+      b.push({ t: "heading", text: "Locker room" });
+      b.push({ t: "bars", rows: [["Chemistry", Math.round(l.chem.team), 100, CHEM_NAME.team.toLowerCase(), ""]] });
+      b.push({ t: "text", text: "Effect on the field: " + (fx.join(", ") || "none yet") + "." });
+      if (l.log && l.log.length) { b.push({ t: "heading", text: "Recent" }); b.push({ t: "list", items: l.log.slice(0, 4) }); }
       if (canRunCaptain(s)) b.push({ t: "choices", items: [btn("life:captain", "Run for team captain", { desc: "Uses a hangout. Needs a tight locker room." })] });
     }
     return { title: "Life", blocks: b, actions: [] };

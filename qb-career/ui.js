@@ -15,7 +15,7 @@
   var active = reopen !== null ? readActive() : 0;
   if (!active) { try { sessionStorage.removeItem(ACTIVE_KEY); } catch (e) {} }
   var state = active ? load(active) : null;
-  var tab = "career", returnTab = null; // returnTab: back to Life after a scene
+  var tab = "home", returnTab = null; // returnTab: back to Life after a scene
   var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
   var isOpen = false, fresh = true, railPick = {};
   var notice = "";
@@ -34,42 +34,33 @@
     return b;
   }
 
+
   /* ---------- pixel art, drawn at runtime ---------- */
   var ART = {
     helmet: ["....######....", "..##########..", ".############.", ".####.....###.", "###.........##", "###.#######.##", "###.#.....#.##", "###.#######.##", "####.......###", ".###########..", ".##.#.#.#.##..", "..##.#.#.###..", "...#########..", "....#######..."],
-    mail: ["..............", "##############", "###........###", "#.##......##.#", "#..##....##..#", "#...##..##...#", "#....####....#", "#............#", "#............#", "#............#", "##############"],
-    trophy: ["..############..", "###.########.###", "#.#.########.#.#", "#.#.########.#.#", "#.##.######.##.#", ".###..####..###.", "....#.####.#....", ".....######.....", "......####......", ".......##.......", ".......##.......", "....########....", "....########...."],
-    shield: ["..############..", ".##############.", ".##.########.##.", ".##.########.##.", ".##.##..####.##.", ".##.########.##.", ".##..######..##.", "..##.######.##..", "..###.####.###..", "...###.##.###...", "....########....", ".....######....."]
+    ball: ["......####....", "....########..", "...###..#####.", "..###.#.#.####", ".####.#.#.####", ".###..#.#..###", ".###.#####.###", ".###..#.#..###", ".####.#.#.####", "..####.#.#.###", "...#########..", "....#######...", "......####...."],
+    wrench: ["......####..", ".....######.", "....###..###", "....###.####", ".....###.##.", "....###.....", "...###......", "..###.......", ".###........", "###.........", "##.........."],
+    star: ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##."],
+    hand: [".....#....", "..#..#.#..", ".##..#.##.", ".##.###.##", ".#########", ".#########", "..########", "...#######", "....######", "....#####."]
   };
   var iconCache = {};
   function icon(kind, fg, bg, px) {
-    var key = kind + fg + bg + px, cached = iconCache[key];
-    var img = el("img", "qbc-icon"); img.alt = ""; img.draggable = false;
-    if (cached) { img.src = cached; return img; }
-    var rows;
-    if (kind === "ball") { // a tilted football, drawn from a formula
-      rows = []; var N = 14;
-      for (var y = 0; y < N; y++) { var r = ""; for (var x = 0; x < N; x++) {
-        var u = (x - 6.5 + (y - 6.5)) / Math.SQRT2, v = ((y - 6.5) - (x - 6.5)) / Math.SQRT2;
-        var inside = (u * u) / 42 + (v * v) / 14 <= 1;
-        var lace = inside && Math.abs(v) < 0.6 && Math.abs(u) < 3.2 && Math.round(u) % 2 === 0;
-        r += lace ? "o" : inside ? "#" : "."; } rows.push(r); }
-    } else rows = ART[kind] || ART.helmet;
+    var key = kind + fg + bg + px, img = el("img", "rb-icon"); img.alt = ""; img.draggable = false;
+    if (iconCache[key]) { img.src = iconCache[key]; img.style.width = iconCache[key + "w"]; return img; }
+    var rows = ART[kind] || ART.helmet;
     var w = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0), c = document.createElement("canvas");
-    c.width = w + 2; c.height = rows.length + 2; var g = c.getContext("2d");
-    rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) { var ch = r[x]; if (ch === ".") continue; g.fillStyle = ch === "o" ? bg : fg; g.fillRect(x + 1, y + 1, 1, 1); } });
-    var url = c.toDataURL(); iconCache[key] = url; img.src = url; img.style.width = (c.width * px) + "px"; img.style.height = (c.height * px) + "px";
+    c.width = w; c.height = rows.length; var g = c.getContext("2d");
+    rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] === "#") { g.fillStyle = fg; g.fillRect(x, y, 1, 1); } });
+    iconCache[key] = c.toDataURL(); iconCache[key + "w"] = (w * px) + "px";
+    img.src = iconCache[key]; img.style.width = iconCache[key + "w"];
     return img;
   }
-  function meter(label, v, max, cls) {
-    var m = el("span", "qbc-meter " + (cls || ""));
-    m.appendChild(el("span", "qbc-meter-l", label));
-    var tr = el("span", "qbc-meter-t"), f = el("span", "qbc-meter-f"); f.style.width = Math.max(0, Math.min(100, v / max * 100)) + "%";
-    tr.appendChild(f); m.appendChild(tr); return m;
-  }
-  /* The page title as a ribbon with stars either side. */
-  function banner(text) {
-    var b = el("h2", "qbc-title"); b.appendChild(el("span", "qbc-title-t", text)); return b;
+  /* three stars either side of a title, filled by rating like the reference menu: red, white, dark */
+  function starTrio(n, flip) {
+    var d = el("span", "rb-stars");
+    var cols = flip ? ["dark", "white", "red"] : ["red", "white", "dark"];
+    cols.forEach(function (c, i) { d.appendChild(el("span", "rb-star " + c, "\u2605")); });
+    return d;
   }
 
   function readActive() {
@@ -105,7 +96,7 @@
     try { sessionStorage.setItem(ACTIVE_KEY, String(n)); } catch (e) {}
     state = fresh ? E.newState() : load(n);
     if (state.pending) { E.act(state, "matchAbort"); persist(); notice = "That game wasn't finished, so nothing was recorded."; }
-    tab = "career"; render(); body.scrollTop = 0;
+    tab = state.queue.length ? "career" : "home"; fresh = true; render(); body.scrollTop = 0;
   }
   function leaveSlot() {
     persist();
@@ -118,11 +109,9 @@
   var openBtn = button("QB CAREER", "", function () { open(); }); // never shown: career mode is the only mode
   openBtn.id = "qbc-open";
   var root = el("div"); root.id = "qbc";
-  var box = el("div", "qbc-box");
-  var head = el("div", "qbc-head"), tabsRow = el("div", "qbc-tabs"), subRow = el("div", "qbc-tabs qbc-sub"), body = el("div", "qbc-body"), foot = el("div", "qbc-foot");
-  var confirmBox = el("div", "qbc-confirm");
-  [head, body, foot, tabsRow, confirmBox].forEach(function (n) { box.appendChild(n); });
-  root.appendChild(box);
+  var app = el("div", "rb-app");
+  var body = el("div", "rb-screen"), confirmBox = el("div", "rb-confirm");
+  app.appendChild(body); root.appendChild(app); root.appendChild(confirmBox);
   document.body.appendChild(root);
 
   /* Keep clicks and typing away from the game underneath. */
@@ -130,32 +119,28 @@
     root.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
     openBtn.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
   });
-
-  /* Keyboard: 1-5 jump between dock pages, Enter takes the big yellow action. */
+  /* Keyboard: Enter takes the CONTINUE button, Escape goes back to the main menu. */
   document.addEventListener("keydown", function (e) {
     if (!isOpen || !state || e.ctrlKey || e.metaKey || e.altKey) return;
     var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") return;
-    var tabsNow = E.tabs(state);
-    if (/^[1-9]$/.test(e.key) && tabsNow[Number(e.key) - 1]) { tab = tabsNow[Number(e.key) - 1][0]; returnTab = null; fresh = true; render(); body.scrollTop = 0; e.preventDefault(); }
-    else if (e.key === "Enter") { var pb = foot.querySelector(".qbc-btn.primary:not(:disabled)"); if (pb && !confirmBox.classList.contains("show")) { pb.click(); e.preventDefault(); } }
+    if (confirmBox.classList.contains("show")) return;
+    if (e.key === "Enter") { var pb = body.querySelector(".rb-go:not(:disabled)"); if (pb) { pb.click(); e.preventDefault(); } }
+    else if (e.key === "Escape" && tab !== "home" && !state.queue.length) { go("home"); e.preventDefault(); }
   });
   function setPaused(p) { if (typeof window._cg4 === "boolean") window._cg4 = p; }
-  function open() { isOpen = true; tab = "career"; root.classList.add("open"); openBtn.classList.add("gone"); setPaused(true); render(); }
+  function open() { isOpen = true; tab = state && state.queue.length ? "career" : "home"; root.classList.add("open"); openBtn.classList.add("gone"); setPaused(true); render(); }
   function close() { isOpen = false; root.classList.remove("open"); setPaused(false); syncButton(); }
-
-  function syncButton() {
-    /* never sit on top of the field: it would get in the way of throws */
-    openBtn.classList.toggle("gone", isOpen || M.running() || M.inMatch());
-  }
+  function syncButton() { openBtn.classList.toggle("gone", isOpen || M.running() || M.inMatch()); }
   setInterval(syncButton, 400);
+  function go(t) { if (tab !== t) fresh = true; tab = t; returnTab = null; render(); body.scrollTop = 0; }
 
   function ask(text, yes) {
     confirmBox.textContent = "";
-    var inner = el("div", "qbc-dialog");
+    var inner = el("div", "rb-dialog");
     inner.appendChild(el("p", "", text));
-    var row = el("div", "qbc-row");
-    row.appendChild(button("NO", "qbc-btn", function () { confirmBox.classList.remove("show"); }));
-    row.appendChild(button("YES", "qbc-btn primary", function () { confirmBox.classList.remove("show"); yes(); }));
+    var row = el("div", "rb-row");
+    row.appendChild(button("NO", "rb-btn", function () { confirmBox.classList.remove("show"); }));
+    row.appendChild(button("YES", "rb-btn hot", function () { confirmBox.classList.remove("show"); yes(); }));
     inner.appendChild(row);
     confirmBox.appendChild(inner);
     confirmBox.classList.add("show");
@@ -209,17 +194,16 @@
       state = JSON.parse(snapshot);
       notice = "Something went wrong with that step. Nothing was changed.";
     }
-    /* Stay on the tab you clicked in. Only a popup or a new phase needs the Career screen, and the tab
-       you left comes back once that is done. */
-    if (state.queue.length || phaseBefore !== state.phase && fromTab !== "life" && fromTab !== "inbox" && fromTab !== "records" && fromTab !== "league" && fromTab !== "staff" && fromTab !== "awards") {
-      if (fromTab !== "career") returnTab = returnTab || fromTab;
-      tab = "career";
-    } else if (returnTab) { tab = returnTab; returnTab = null; }
+    /* Popups and scenes take over the career desk; when they are done you go back where you were. */
+    if (state.queue.length) { if (fromTab !== "career") returnTab = returnTab || fromTab; tab = "career"; }
+    else if (returnTab) { tab = returnTab; returnTab = null; }
+    else if (phaseBefore !== state.phase && fromTab === "career") tab = "home";
     else tab = fromTab;
+    if (tab !== fromTab) fresh = true;
     var keep = tab === fromTab && !/:page:|^lg:(team|player|open)|^records:|^awards:proday/.test(String(id));
-    var y = body.scrollTop;
+    var mainEl = body.querySelector(".rb-main"), y = mainEl ? mainEl.scrollTop : 0;
     render();
-    body.scrollTop = keep ? y : 0;
+    mainEl = body.querySelector(".rb-main"); if (mainEl) mainEl.scrollTop = keep ? y : 0;
   }
 
   function startMatch(cfg) {
@@ -245,9 +229,9 @@
   function showFinal(result) {
     setPaused(true); // nothing left to play, and the page reloads next
     var cover = el("div"); cover.id = "qbc-final";
-    var inner = el("div", "qbc-dialog");
+    var inner = el("div", "rb-dialog");
     inner.appendChild(el("p", "", "FINAL: " + result.my + " - " + result.opp));
-    inner.appendChild(button("CONTINUE CAREER", "qbc-btn primary", function () {
+    inner.appendChild(button("CONTINUE CAREER", "rb-btn hot", function () {
       sessionStorage.setItem(REOPEN_KEY, " ");
       M.leave();
     }));
@@ -258,426 +242,406 @@
     document.body.appendChild(cover);
   }
 
+
   /* ---------- rendering ---------- */
-  function slotCard(n) {
-    var s = readSlot(n), card = el("div", "qbc-card slot");
-    card.appendChild(el("div", "qbc-card-title", "Career " + n));
-    if (s && s.name) {
-      var info = E.headerInfo(s);
-      card.appendChild(el("p", "slot-name", info.name));
-      card.appendChild(el("p", "", info.info));
-      var line = [];
-      if (info.ovr) line.push(info.ovr + " OVR");
-      if (s.level === "nfl" && s.nfl) line.push(s.nfl.w + "-" + s.nfl.l + " career");
-      if (s.awards && s.awards.length) line.push(s.awards.length + (s.awards.length === 1 ? " award" : " awards"));
-      if (line.length) card.appendChild(el("p", "", line.join("  |  ")));
-      if (s.savedAt) card.appendChild(el("p", "slot-date", "Last played " + new Date(s.savedAt).toLocaleDateString()));
-      var row = el("div", "qbc-row");
-      var go = button("Continue", "qbc-btn", function () { chooseSlot(n, false); }); go.dataset.action = "slot:" + n;
-      var del = button("Delete", "qbc-btn", function () {
-        ask("Delete " + info.name + "? This career can't be recovered.", function () { try { localStorage.removeItem(SLOT_KEY + n); } catch (e) {} render(); });
-      });
-      del.dataset.action = "delete:" + n;
-      row.appendChild(go); row.appendChild(del); card.appendChild(row);
-    } else {
-      card.appendChild(el("p", "slot-name", "Empty"));
-      card.appendChild(el("p", "", "Start a new quarterback."));
-      var nb = button("New career", "qbc-btn", function () { chooseSlot(n, true); }); nb.dataset.action = "new:" + n;
-      card.appendChild(nb);
-    }
-    return card;
+  function bar(parent) { return parent.appendChild(el("div", "rb-top")); }
+  function titleBar(title, left, right) {
+    var t = el("div", "rb-top");
+    var l = el("div", "rb-top-l"), r = el("div", "rb-top-r");
+    if (left) l.appendChild(left); if (right) r.appendChild(right);
+    var mid = el("div", "rb-top-t");
+    mid.appendChild(starTrio(0, false)); mid.appendChild(el("span", "rb-top-name", title)); mid.appendChild(starTrio(0, true));
+    t.appendChild(l); t.appendChild(mid); t.appendChild(r);
+    return t;
   }
-  function renderSlots() {
-    head.textContent = "";
-    var who = el("div", "qbc-who");
-    who.appendChild(el("div", "qbc-name", "Better Retro Bowl"));
-    who.appendChild(el("div", "qbc-info", "Quarterback career mode"));
-    head.appendChild(who);
-    tabsRow.textContent = ""; tabsRow.style.display = "none"; subRow.textContent = ""; subRow.style.display = "none";
-    body.textContent = "";
-    if (notice) body.appendChild(el("p", "qbc-text bad", notice));
-    body.classList.remove("fit");
-    var hero = el("div", "qbc-hero"); hero.appendChild(icon("ball", "#ffe14d", "#0b1f66", 6));
-    hero.appendChild(el("div", "qbc-hero-t", "BETTER RETRO BOWL")); hero.appendChild(el("div", "qbc-hero-s", "QB CAREER MODE \u2022 SELECT A FILE"));
-    body.appendChild(hero);
-    var grid = el("div", "qbc-cards");
-    for (var n = 1; n <= SLOTS; n++) grid.appendChild(slotCard(n));
-    body.appendChild(grid);
-    foot.textContent = ""; foot.style.display = "none";
-  }
-
-  function render() {
-    if (!state) return renderSlots();
-    var info = E.headerInfo(state);
-    var tabs = E.tabs(state);
-    if (!tabs.some(function (t) { return t[0] === tab; })) tab = "career";
-    var view = E.view(state, tab);
-
-    /* Top HUD: helmet portrait, name, team line, two meters, the OVR scoreboard. */
-    head.textContent = "";
-    var port = el("div", "qbc-port"); port.appendChild(icon("helmet", "#ffe14d", "#0b1f66", 5));
-    head.appendChild(port);
-    var who = el("div", "qbc-who");
-    who.appendChild(el("div", "qbc-name", info.name));
-    if (info.info) who.appendChild(el("div", "qbc-info", info.info));
-    if (state.rb && state.energy !== undefined) {
-      var meters = el("div", "qbc-meters");
-      meters.appendChild(meter("NRG", state.energy, 100, state.energy < 35 ? "low" : ""));
-      if (state.trust !== undefined && state.level !== "hs" && state.phase !== "recruit") meters.appendChild(meter("TRUST", state.trust, 100, "trust"));
-      who.appendChild(meters);
-    }
-    head.appendChild(who);
-    if (info.ovr) {
-      var badge = el("div", "qbc-ovr");
-      badge.appendChild(el("div", "qbc-ovr-n", String(info.ovr)));
-      badge.appendChild(el("div", "qbc-ovr-l", "OVR"));
-      badge.appendChild(starRow(info.stars));
-      head.appendChild(badge);
-    }
-    head.appendChild(button("\u2261", "qbc-x", leaveSlot)); head.lastChild.title = "Saves";
-
-    /* Bottom dock: big pixel icons, like a game's main menu. */
-    var DOCK = { career: ["ball", "HOME"], inbox: ["mail", "MAIL"], player: ["helmet", "ME"], league: ["trophy", "LEAGUE"], team: ["shield", "TEAM"] };
-    tabsRow.textContent = "";
-    tabs.forEach(function (x) {
-      var d = DOCK[x[0]] || ["ball", x[1]], on = x[0] === tab, news = /\((\d+)\)/.exec(x[1]);
-      var b = button("", "qbc-tab t-" + x[0] + (on ? " on" : "") + (news ? " new" : ""), function () { if (tab !== x[0]) fresh = true; tab = x[0]; returnTab = null; render(); body.scrollTop = 0; });
-      b.appendChild(icon(d[0], on ? "#0b1f66" : "#ffffff", on ? "#ffffff" : "#0b1f66", 3));
-      b.appendChild(el("span", "qbc-tab-l", d[1]));
-      if (news) b.appendChild(el("span", "qbc-badge", news[1]));
-      b.title = x[1]; b.dataset.k = String(tabs.indexOf(x) + 1);
-      tabsRow.appendChild(b);
-    });
-    subRow.style.display = "none";
-    tabsRow.style.display = tabs.length ? "" : "none";
-    box.className = "qbc-box s-" + tab;
-
-    var keepScroll = body.scrollTop;
-    body.textContent = "";
-    if (notice) body.appendChild(el("p", "qbc-text bad", notice));
-    var scene = el("div", "qbc-scene" + (fresh ? " enter" : "")); fresh = false;
-    scene.appendChild(banner(view.title));
-    /* On a wide screen the page is a dashboard: every heading starts a framed panel, and panels sit side by side. */
-    function longish(b) { return (b.t === "table" && b.rows.length > 8) || ((b.t === "mail" || b.t === "people" || b.t === "cards") && b.items.length > 4) || (b.t === "list" && b.items.length > 8); }
-    function buildPanels(blocks) {
-      var panels = el("div", "qbc-panels"), cur = null;
-      function open(title) { cur = el("section", "qbc-sec" + (title ? "" : " bare")); if (title) cur.appendChild(el("h3", "qbc-sec-h", title)); panels.appendChild(cur); return cur; }
-      blocks.forEach(function (b) {
-        if (b.t === "heading") { open(b.text); return; }
-        if (!cur || cur.classList.contains("bare")) open(null);
-        cur.appendChild(block(b));
-        if (longish(b)) cur.classList.add("long");
-        if (b.t === "choices" || b.t === "options" || b.t === "week") cur.classList.add("act");
-      });
-      return panels;
-    }
-    /* Pages that bundle several screens (Player, League, Team) get a side rail: pick a screen, no endless scrolling. */
-    var pages = [], head0 = [];
-    view.blocks.forEach(function (b) { if (b.t === "heading" && b.page) pages.push({ title: b.text, blocks: [] }); else if (pages.length) pages[pages.length - 1].blocks.push(b); else head0.push(b); });
-    var panels;
-    if (pages.length >= 2) {
-      var sel = Math.max(0, Math.min(pages.length - 1, railPick[tab] || 0)), split = el("div", "qbc-split"), rail = el("div", "qbc-rail"), pane = el("div", "qbc-pane");
-      pages.forEach(function (pg, i) {
-        var rb = button(pg.title, "qbc-rail-b" + (i === sel ? " on" : ""), function () { railPick[tab] = i; fresh = true; render(); });
-        rail.appendChild(rb);
-      });
-      pane.appendChild(buildPanels(head0.concat(pages[sel].blocks)));
-      split.appendChild(rail); split.appendChild(pane);
-      panels = split; scene.classList.add("fit"); body.classList.add("fit");
-    } else { panels = buildPanels(view.blocks); body.classList.remove("fit"); }
-    scene.appendChild(panels);
-    body.appendChild(scene);
-    body.scrollTop = keepScroll;
-
-    foot.textContent = "";
-    view.actions.forEach(function (a) {
-      var btn = button(a.label, "qbc-btn" + (a.primary ? " primary" : ""), function () { send(a); });
-      btn.disabled = !!a.disabled;
-      foot.appendChild(btn);
-    });
-    foot.style.display = view.actions.length ? "" : "none";
-  }
-
-  function choice(item) {
-    var b = button("", "qbc-choice" + (item.danger ? " danger" : ""), function () { send(item); });
-    b.appendChild(el("span", "qbc-choice-label", item.label));
-    if (item.desc) b.appendChild(el("span", "qbc-choice-desc", item.desc));
-    b.disabled = !!item.disabled;
-    b.dataset.action = item.id;
+  function chip(text, cls) { return el("div", "rb-chip " + (cls || ""), text); }
+  function menuBtn(label, onClick, cls) {
+    var b = button("", "rb-btn " + (cls || ""), onClick);
+    String(label).split("\n").forEach(function (l, i) { if (i) b.appendChild(document.createElement("br")); b.appendChild(document.createTextNode(l)); });
     return b;
   }
+  function panel(title, cls) {
+    var p = el("section", "rb-panel " + (cls || ""));
+    if (title) p.appendChild(el("h3", "rb-panel-t", title));
+    return p;
+  }
 
-  /* Five stars, filled to the nearest half. */
+  /* The title screen: pick a file. */
+  function renderSlots() {
+    body.textContent = "";
+    body.className = "rb-screen s-title";
+    body.appendChild(titleBar("BETTER RETRO BOWL", null, chip("QB CAREER")));
+    var band = el("div", "rb-band"); band.appendChild(el("span", "rb-band-t", "SELECT A FILE")); body.appendChild(band);
+    var main = el("div", "rb-main");
+    if (notice) main.appendChild(el("p", "rb-note bad", notice));
+    var files = el("div", "rb-files");
+    for (var n = 1; n <= SLOTS; n++) files.appendChild(fileCard(n));
+    main.appendChild(files);
+    body.appendChild(main);
+  }
+  function fileCard(n) {
+    var s = readSlot(n), p = panel("FILE " + n, "file");
+    if (s && s.name) {
+      var info = E.headerInfo(s);
+      p.appendChild(el("div", "rb-file-name", info.name));
+      p.appendChild(el("div", "rb-file-info", info.info));
+      var line = [];
+      if (info.ovr) line.push(info.ovr + " OVR");
+      if (s.level === "nfl" && s.nfl) line.push(s.nfl.w + "-" + s.nfl.l);
+      if (s.awards && s.awards.length) line.push(s.awards.length + (s.awards.length === 1 ? " AWARD" : " AWARDS"));
+      if (line.length) p.appendChild(el("div", "rb-file-line", line.join("  \u2022  ")));
+      if (s.savedAt) p.appendChild(el("div", "rb-file-date", "LAST PLAYED " + new Date(s.savedAt).toLocaleDateString()));
+      var row = el("div", "rb-row");
+      var c = menuBtn("CONTINUE", function () { chooseSlot(n, false); }, "hot go"); c.dataset.action = "slot:" + n;
+      var d = menuBtn("DELETE", function () { ask("Delete " + info.name + "? This career can't be recovered.", function () { try { localStorage.removeItem(SLOT_KEY + n); } catch (e) {} render(); }); }, "red");
+      d.dataset.action = "delete:" + n;
+      row.appendChild(c); row.appendChild(d); p.appendChild(row);
+    } else {
+      p.appendChild(el("div", "rb-file-name dim", "EMPTY"));
+      p.appendChild(el("div", "rb-file-info", "Start a new quarterback."));
+      var nb = menuBtn("NEW CAREER", function () { chooseSlot(n, true); }, "hot"); nb.dataset.action = "new:" + n;
+      p.appendChild(nb);
+    }
+    return p;
+  }
+
+  function currentPrimary(view) {
+    var pr = view.actions.filter(function (a) { return a.primary && !a.disabled; })[0];
+    return pr && /play|kick|game|sim/i.test(pr.label) ? pr : null;
+  }
+
+  /* The main menu, laid out like the Retro Bowl one. */
+  function renderHome() {
+    var info = E.headerInfo(state), h = E.home(state), view = E.view(state, "career"), tabs = E.tabs(state);
+    body.textContent = ""; body.className = "rb-screen s-home";
+    body.appendChild(titleBar("QB CAREER", chip(info.ovr ? info.ovr + " OVR" : "ROOKIE"), chip(info.info.split(" | ")[0] || "")));
+    if (info.stars) { var st = body.firstChild.querySelector(".rb-top-t"); st.title = info.stars + " stars"; }
+
+    /* timeline: yellow band with a node for every game */
+    var band = el("div", "rb-band tl");
+    if (h.nodes.length) {
+      var line = el("div", "rb-tl"), track = el("div", "rb-tl-line");
+      line.appendChild(track);
+      h.nodes.forEach(function (n, i) {
+        var nd = el("div", "rb-node" + (n.done ? " done" : i === h.cur ? " now" : ""));
+        nd.appendChild(el("div", "rb-node-top", n.top)); nd.appendChild(el("div", "rb-node-mid", n.mid));
+        nd.appendChild(el("div", "rb-dot")); nd.appendChild(el("div", "rb-node-res", n.res || (i === h.cur ? "NEXT" : "")));
+        line.appendChild(nd);
+      });
+      band.appendChild(line);
+      setTimeout(function () { var cur = line.querySelector(".now") || line.querySelector(".done:last-of-type"); if (cur) line.scrollLeft = Math.max(0, cur.offsetLeft - line.clientWidth / 3); }, 0);
+    } else band.appendChild(el("div", "rb-band-t", view.title));
+    body.appendChild(band);
+
+    var main = el("div", "rb-main home");
+    if (notice) main.appendChild(el("p", "rb-note bad", notice));
+    var cols = el("div", "rb-cols");
+    /* left: your division, or your season if there is no league yet */
+    var left = panel(h.table ? h.title : "SEASON", "stand");
+    if (h.table) {
+      var tb = el("table", "rb-stand"), hd = el("tr");
+      ["", "W", "L", "T"].forEach(function (x) { hd.appendChild(el("th", "", x)); }); tb.appendChild(hd);
+      h.table.forEach(function (t) { var r = el("tr", t.me ? "me" : ""); r.appendChild(el("td", "nm", t.name)); r.appendChild(el("td", "", String(t.w))); r.appendChild(el("td", "", String(t.l))); r.appendChild(el("td", "", String(t.t))); tb.appendChild(r); });
+      left.appendChild(tb);
+    } else {
+      var se = h.season, rows = [["RECORD", se ? se.w + "-" + se.l : "0-0"], ["PHASE", String(view.title).toUpperCase()]];
+      if (se && se.st && se.st.att) rows.push(["PASSING", se.st.cmp + "/" + se.st.att + " " + se.st.yds + " YDS"], ["TD / INT", se.st.td + " / " + se.st.int]);
+      var tb2 = el("table", "rb-stand");
+      rows.forEach(function (r) { var tr = el("tr"); tr.appendChild(el("td", "nm", r[0])); tr.appendChild(el("td", "r", r[1])); tb2.appendChild(tr); });
+      left.appendChild(tb2);
+    }
+    cols.appendChild(left);
+    /* right: fans bar and three small boxes */
+    var right = el("div", "rb-right");
+    var fans = panel("FANS " + h.fans + "%", "fans");
+    var fb = el("div", "rb-fansbar"); fb.appendChild(icon("hand", "#ff8c3a", "#000", 3));
+    var tr2 = el("div", "rb-fanstrack"), ff = el("div", "rb-fansfill"); ff.style.width = Math.max(2, Math.min(100, h.fans)) + "%"; tr2.appendChild(ff); fb.appendChild(tr2);
+    fans.appendChild(fb); right.appendChild(fans);
+    var boxes = el("div", "rb-boxes");
+    h.boxes.forEach(function (b) { var bx = panel(b[0], "mini"); bx.appendChild(el("div", "rb-mini-v", b[1])); boxes.appendChild(bx); });
+    right.appendChild(boxes); cols.appendChild(right);
+    main.appendChild(cols);
+    body.appendChild(main);
+
+    /* the bottom row: wrench, menu buttons, CONTINUE */
+    var row = el("div", "rb-bottom");
+    var wr = button("", "rb-wrench", leaveSlot); wr.title = "Saves and files"; wr.appendChild(icon("wrench", "#ffffff", "#000", 3)); row.appendChild(wr);
+    var NAMES = { inbox: "INBOX", player: "PLAYER", life: "LIFE", league: "LEAGUE", team: "TEAM", records: "RECORDS" };
+    var menu = el("div", "rb-menu");
+    tabs.forEach(function (x) {
+      if (x[0] === "career") return;
+      var m = /\((\d+)\)/.exec(x[1]);
+      var b = menuBtn(NAMES[x[0]] || x[1].toUpperCase(), function () { go(x[0]); }, "t-" + x[0]);
+      b.dataset.page = x[0]; if (m) b.appendChild(el("span", "rb-badge", m[1]));
+      menu.appendChild(b);
+    });
+    row.appendChild(menu);
+    var pr = currentPrimary(view);
+    var cont = menuBtn((pr ? pr.label.toUpperCase() : "CONTINUE") + " \u25B6", function () { if (pr) send(pr); else go("career"); }, "hot go big");
+    cont.dataset.page = "career"; row.appendChild(cont);
+    body.appendChild(row);
+  }
+
+  /* Every other screen: a title bar with a back button, the page, and the action buttons underneath. */
+  function renderPage() {
+    var info = E.headerInfo(state), tabs = E.tabs(state), creating = !state.name || state.phase === "commit";
+    if (creating) tab = "career";
+    else if (!tabs.some(function (t) { return t[0] === tab; })) tab = "home";
+    if (tab === "home") return renderHome();
+    var view = E.view(state, tab);
+    var TITLES = { career: view.title, inbox: "INBOX", player: "PLAYER", life: "LIFE", league: "LEAGUE", team: "TEAM", records: "RECORDS" };
+    var back = menuBtn("\u25C0 HOME", function () { if (state.queue.length && tab === "career") return; go("home"); }, "back");
+    back.dataset.page = "home";
+    if ((state.queue.length || creating) && tab === "career") back.disabled = true;
+    if (creating) { back = menuBtn("\u25C0 FILES", leaveSlot, "back"); }
+    body.textContent = ""; body.className = "rb-screen s-page p-" + tab;
+    body.appendChild(titleBar(String(TITLES[tab] || view.title).toUpperCase(), back, chip(info.ovr ? info.ovr + " OVR" : "")));
+
+    /* a page that bundles screens gets a yellow band of pills */
+    var pages = [], head0 = [];
+    view.blocks.forEach(function (b) { if (b.t === "heading" && b.page) pages.push({ title: b.text, blocks: [] }); else if (pages.length) pages[pages.length - 1].blocks.push(b); else head0.push(b); });
+    var blocks = view.blocks;
+    if (pages.length >= 2) {
+      var sel = Math.max(0, Math.min(pages.length - 1, railPick[tab] || 0));
+      var band = el("div", "rb-band pills");
+      pages.forEach(function (pg, i) { band.appendChild(button(pg.title.toUpperCase(), "rb-pill" + (i === sel ? " on" : ""), function () { railPick[tab] = i; fresh = true; render(); })); });
+      body.appendChild(band);
+      blocks = head0.concat(pages[sel].blocks);
+    } else if (tab === "career" && view.title) {
+      var band2 = el("div", "rb-band"); band2.appendChild(el("span", "rb-band-t", view.title)); body.appendChild(band2);
+    }
+    var main = el("div", "rb-main page" + (fresh ? " enter" : "")); fresh = false;
+    if (notice) main.appendChild(el("p", "rb-note bad", notice));
+    main.appendChild(buildPanels(blocks));
+    body.appendChild(main);
+    if (view.actions.length) {
+      var row = el("div", "rb-bottom actions");
+      view.actions.forEach(function (a) {
+        var b = menuBtn(String(a.label).toUpperCase() + (a.primary ? " \u25B6" : ""), function () { send(a); }, a.primary ? "hot go" : "");
+        b.disabled = !!a.disabled; row.appendChild(b);
+      });
+      body.appendChild(row);
+    }
+  }
+  function buildPanels(blocks) {
+    var grid = el("div", "rb-grid"), cur = null;
+    function open(title) { cur = panel(title, title ? "" : "bare"); grid.appendChild(cur); return cur; }
+    blocks.forEach(function (b) {
+      if (b.t === "heading") { open(b.text.toUpperCase()); return; }
+      var ctl = b.t === "options" || b.t === "pips" || b.t === "chips";
+      if (!cur || (cur.classList.contains("bare") && !(ctl && cur.dataset.ctl))) open(null);
+      if (ctl) cur.dataset.ctl = "1";
+      cur.appendChild(block(b));
+      if (b.t === "table" || b.t === "mail" || b.t === "people" || b.t === "create" || b.t === "share" || b.t === "week" || b.t === "plan" || b.t === "cards") cur.classList.add("wide");
+    });
+    return grid;
+  }
+  function render() { if (!state) return renderSlots(); renderPage(); }
+
+  function choice(item) {
+    var b = button("", "rb-choice" + (item.danger ? " danger" : ""), function () { send(item); });
+    b.appendChild(el("span", "rb-choice-l", item.label));
+    if (item.desc) b.appendChild(el("span", "rb-choice-d", item.desc));
+    b.disabled = !!item.disabled; b.dataset.action = item.id;
+    return b;
+  }
   function starRow(n) {
-    var row = el("span", "qbc-stars");
-    for (var i = 1; i <= 5; i++) row.appendChild(el("span", "qbc-star" + (n >= i ? " full" : n >= i - 0.5 ? " half" : ""), "\u2605"));
+    var row = el("span", "rb-starrow");
+    for (var i = 1; i <= 5; i++) row.appendChild(el("span", "rb-s" + (n >= i ? " full" : n >= i - 0.5 ? " half" : ""), "\u2605"));
     row.title = n + " stars";
+    return row;
+  }
+  function hearts(bond) {
+    var d = el("span", "rb-hearts"), n = Math.min(5, Math.ceil(bond / 20));
+    for (var i = 1; i <= 5; i++) d.appendChild(el("span", "rb-heart" + (i <= n ? " on" : ""), "\u2665"));
+    return d;
+  }
+  function meterRow(label, v, max, value, tone) {
+    var row = el("div", "rb-meter " + (tone || ""));
+    row.appendChild(el("span", "rb-meter-l", label));
+    var tr = el("span", "rb-meter-t"), f = el("span", "rb-meter-f"); f.style.width = Math.max(0, Math.min(100, v / max * 100)) + "%"; tr.appendChild(f); row.appendChild(tr);
+    row.appendChild(el("span", "rb-meter-v", value));
     return row;
   }
 
   var BLOCKS = {
-    /* career card text, a save code you can copy, and a box to paste one in */
     share: function (b) {
-      var d = el("div", "qbc-share");
-      if (b.note) d.appendChild(el("p", "qbc-text", b.note));
-      var card = el("pre", "qbc-card", b.card); d.appendChild(card);
-      var row = el("div", "qbc-row");
-      var copyCard = el("button", "qbc-btn small", "Copy card");
-      copyCard.onclick = function () { copyText(b.card, copyCard); };
-      row.appendChild(copyCard); d.appendChild(row);
-      d.appendChild(el("p", "qbc-text", "Save code: move this career to another browser or keep a backup. Mail is left out to keep it short."));
-      var out = el("textarea", "qbc-area"); out.readOnly = true; out.placeholder = "Press Make save code"; d.appendChild(out);
-      var r2 = el("div", "qbc-row");
-      var mk = el("button", "qbc-btn small", "Make save code");
-      mk.onclick = function () { try { out.value = window.QBShare.encode(state); out.focus(); out.select(); } catch (e) { out.value = "Could not make a code."; } };
-      var cp = el("button", "qbc-btn small", "Copy code");
-      cp.onclick = function () { if (!out.value) mk.onclick(); copyText(out.value, cp); };
+      var d = el("div", "rb-share");
+      if (b.note) d.appendChild(el("p", "rb-say", b.note));
+      d.appendChild(el("pre", "rb-code", b.card));
+      var row = el("div", "rb-row"), copyCard = menuBtn("COPY CARD", function () { copyText(b.card, copyCard); }, "small"); row.appendChild(copyCard); d.appendChild(row);
+      d.appendChild(el("p", "rb-say", "Save code: move this career to another browser or keep a backup. Mail is left out to keep it short."));
+      var out = el("textarea", "rb-area"); out.readOnly = true; out.placeholder = "Press MAKE SAVE CODE"; d.appendChild(out);
+      var r2 = el("div", "rb-row");
+      var mk = menuBtn("MAKE SAVE CODE", function () { try { out.value = window.QBShare.encode(state); out.focus(); out.select(); } catch (e) { out.value = "Could not make a code."; } }, "small");
+      var cp = menuBtn("COPY CODE", function () { if (!out.value) mk.onclick(); copyText(out.value, cp); }, "small");
       r2.appendChild(mk); r2.appendChild(cp); d.appendChild(r2);
-      d.appendChild(el("p", "qbc-text", "Load a save code. This replaces the career on this screen."));
-      var inp = el("textarea", "qbc-area"); inp.placeholder = "Paste a code here"; d.appendChild(inp);
-      var load = el("button", "qbc-btn full", "Load code");
-      load.onclick = function () { if (!inp.value.trim()) return; send({ id: "share:import", confirm: "Replace your current career with this save code?" }, inp.value); };
-      d.appendChild(load);
+      d.appendChild(el("p", "rb-say", "Load a save code. This replaces the career on this screen."));
+      var inp = el("textarea", "rb-area"); inp.placeholder = "Paste a code here"; d.appendChild(inp);
+      d.appendChild(menuBtn("LOAD CODE", function () { if (!inp.value.trim()) return; send({ id: "share:import", confirm: "Replace your current career with this save code?" }, inp.value); }, "small"));
       return d;
     },
-    rating: function (b) {
-      var d = el("div", "qbc-rating");
-      d.appendChild(starRow(b.stars));
-      d.appendChild(el("div", "qbc-rating-ovr", b.ovr + " Overall"));
-      return d;
-    },
-    /* rows: [name, value, potential, cap, reachable now], one box per pip. */
+    rating: function (b) { var d = el("div", "rb-rating"); d.appendChild(starRow(b.stars)); d.appendChild(el("div", "rb-rating-n", String(b.ovr))); d.appendChild(el("div", "rb-rating-l", "OVERALL")); return d; },
     attrs: function (b) {
-      var d = el("div", "qbc-attrs");
+      var d = el("div", "rb-attrs");
       b.rows.forEach(function (r) {
-        var row = el("div", "qbc-attr");
-        row.appendChild(el("span", "qbc-bar-label", r[0]));
-        var boxes = el("span", "qbc-pips");
-        var now = r[4] === undefined ? r[2] : r[4];
-        for (var i = 1; i <= 10; i++) boxes.appendChild(el("span", "qbc-pip" + (i <= r[1] ? " on" : i <= now ? " pot" : i <= r[2] ? " lock" : i <= r[3] ? "" : " none")));
-        row.appendChild(boxes);
-        row.appendChild(el("span", "qbc-bar-value", r[1] + "/" + r[3]));
-        d.appendChild(row);
+        var row = el("div", "rb-attr"); row.appendChild(el("span", "rb-attr-l", r[0]));
+        var boxes = el("span", "rb-pips"), now = r[4] === undefined ? r[2] : r[4];
+        for (var i = 1; i <= 10; i++) boxes.appendChild(el("span", "rb-pip" + (i <= r[1] ? " on" : i <= now ? " pot" : i <= r[2] ? " lock" : i <= r[3] ? "" : " none")));
+        row.appendChild(boxes); row.appendChild(el("span", "rb-attr-v", r[1] + "/" + r[3])); d.appendChild(row);
       });
-      if (!b.nokey) d.appendChild(el("div", "qbc-key", b.locked ? "Yellow: now. Outlined: open in college. Striped: unlocks in the NFL." : "Yellow: now. Outlined: your potential."));
+      if (!b.nokey) d.appendChild(el("div", "rb-key", b.locked ? "YELLOW NOW | OUTLINE OPEN IN COLLEGE | STRIPES UNLOCK IN THE NFL" : "YELLOW NOW | OUTLINE POTENTIAL"));
       return d;
     },
-    xp: function (b) {
-      var d = el("div", "qbc-xp");
-      d.appendChild(el("div", "qbc-xp-text", "XP Level " + b.level + "   " + b.have + "/" + b.need + (b.got > 0 ? "   +" + b.got + " XP" : "")));
-      var track = el("span", "qbc-track"), fill = el("span", "qbc-fill");
-      fill.style.width = Math.max(0, Math.min(100, (b.have / b.need) * 100)) + "%";
-      track.appendChild(fill); d.appendChild(track);
-      return d;
-    },
-    text: function (b) { return el("p", "qbc-text " + (b.tone || ""), b.text); },
-    big: function (b) { return el("div", "qbc-big " + (b.tone || ""), b.text); },
-    heading: function (b) { return el("h3", "qbc-heading", b.text); },
-    list: function (b) { var u = el("ul", "qbc-list"); b.items.forEach(function (i) { u.appendChild(el("li", "", i)); }); return u; },
+    xp: function (b) { return meterRow("XP LV " + b.level, b.have, b.need, b.have + "/" + b.need + (b.got > 0 ? " +" + b.got : ""), "gold"); },
+    text: function (b) { return el("p", "rb-say " + (b.tone || ""), b.text); },
+    big: function (b) { return el("div", "rb-led " + (b.tone || ""), b.text); },
+    heading: function (b) { return el("h4", "rb-sub", b.text); },
+    list: function (b) { var u = el("ul", "rb-list"); b.items.forEach(function (i) { u.appendChild(el("li", "", i)); }); return u; },
     kv: function (b) {
-      var d = el("dl", "qbc-kv");
-      b.rows.forEach(function (r) { d.appendChild(el("dt", "", r[0])); d.appendChild(el("dd", "", r[1])); });
+      var t = el("table", "rb-kv");
+      b.rows.forEach(function (r) { var tr = el("tr"); tr.appendChild(el("td", "k", r[0])); tr.appendChild(el("td", "v", r[1])); t.appendChild(tr); });
+      return t;
+    },
+    pips: function (b) {
+      var d = el("div", "rb-hang"); d.appendChild(el("span", "rb-hang-l", b.label.toUpperCase()));
+      var p = el("span", "rb-hang-p"); for (var i = 0; i < b.of; i++) p.appendChild(el("span", "rb-ball" + (i < b.n ? " on" : ""))); d.appendChild(p); return d;
+    },
+    chips: function (b) {
+      var d = el("div", "rb-chips");
+      b.items.forEach(function (c) { var x = el("div", "rb-stat " + (c[2] || "")); x.appendChild(el("span", "rb-stat-l", c[0].toUpperCase())); x.appendChild(el("span", "rb-stat-v", c[1])); d.appendChild(x); });
       return d;
     },
     people: function (b) {
-      var d = el("div", "qbc-people");
+      var d = el("div", "rb-people" + (b.solo ? " solo" : ""));
       b.items.forEach(function (p) {
-        var card = el("div", "qbc-person" + (p.here ? " here" : "") + (p.drifting ? " drift" : ""));
-        card.dataset.action = p.id;
+        var card = el("div", "rb-contact" + (p.here ? " here" : "") + (p.drifting ? " drift" : "")); card.dataset.action = p.id;
         if (!b.solo) card.onclick = function () { send({ id: p.id }); };
-        var av = el("span", "qbc-avatar", p.name.replace(/^(Coach|Your) /, "").split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase());
+        var av = el("span", "rb-avatar", p.name.replace(/^(Coach|Your) /, "").split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase());
         av.style.background = p.color; card.appendChild(av);
-        var mid = el("span", "qbc-pmid");
-        mid.appendChild(el("span", "qbc-pname", p.name));
-        mid.appendChild(el("span", "qbc-prole", p.role + " | " + p.trait));
-        var track = el("span", "qbc-track"), fill = el("span", "qbc-fill" + (p.tierIdx >= 3 ? " gold" : ""));
-        fill.style.width = p.bond + "%";
-        [60, 85].forEach(function (m) { var tick = el("span", "qbc-tick"); tick.style.left = m + "%"; track.appendChild(tick); });
-        track.appendChild(fill); mid.appendChild(track);
-        mid.appendChild(el("span", "qbc-ptier", p.tier + " (" + p.bond + ")" + (p.here ? " | seen this week" : p.drifting ? " | drifting" : "")));
-        mid.appendChild(el("span", "qbc-pperk" + (p.perkOn ? " on" : ""), p.perk));
-        card.appendChild(mid);
-        d.appendChild(card);
+        var mid = el("span", "rb-cmid");
+        mid.appendChild(el("span", "rb-cname", p.name));
+        mid.appendChild(el("span", "rb-crole", p.role));
+        var line = el("span", "rb-cline"); line.appendChild(hearts(p.bond)); line.appendChild(el("span", "rb-ctier", p.tier.toUpperCase())); mid.appendChild(line);
+        mid.appendChild(el("span", "rb-cperk" + (p.perkOn ? " on" : ""), (p.here ? "SEEN THIS WEEK  " : p.drifting ? "DRIFTING  " : "") + p.perk));
+        card.appendChild(mid); d.appendChild(card);
       });
       return d;
     },
     bars: function (b) {
-      var d = el("div", "qbc-bars");
-      b.rows.forEach(function (r) {
-        var row = el("div", "qbc-bar " + (r[4] || ""));
-        row.appendChild(el("span", "qbc-bar-label", r[0]));
-        var track = el("span", "qbc-track"), fill = el("span", "qbc-fill");
-        fill.style.width = Math.max(0, Math.min(100, (r[1] / r[2]) * 100)) + "%";
-        track.appendChild(fill); row.appendChild(track);
-        row.appendChild(el("span", "qbc-bar-value", r[1] + (r[3] ? "  " + r[3] : "")));
-        d.appendChild(row);
-      });
+      var d = el("div", "rb-meters");
+      b.rows.forEach(function (r) { d.appendChild(meterRow(r[0].toUpperCase(), r[1], r[2], r[1] + (r[3] ? " " + r[3] : ""), r[4] || "")); });
       return d;
     },
     table: function (b) {
-      var wrap = el("div", "qbc-tablewrap"), t = el("table"), tr = el("tr");
-      b.head.forEach(function (h) { tr.appendChild(el("th", "", h)); });
-      t.appendChild(tr);
+      var wrap = el("div", "rb-tablewrap"), t = el("table", "rb-table"), tr = el("tr");
+      b.head.forEach(function (h) { tr.appendChild(el("th", "", h)); }); t.appendChild(tr);
       b.rows.forEach(function (r, i) {
         var row = el("tr", i === b.hi || (b.marks && b.marks[i]) ? "hi" : "");
         r.forEach(function (c) { row.appendChild(el("td", "", c)); });
-        if (b.act) { // a row that opens something
-          row.className += " tap";
-          row.dataset.action = b.act[i];
-          row.onclick = function () { send({ id: b.act[i] }); };
-        }
+        if (b.act) { row.className += " tap"; row.dataset.action = b.act[i]; row.onclick = function () { send({ id: b.act[i] }); }; }
         t.appendChild(row);
       });
-      wrap.appendChild(t);
-      return wrap;
+      wrap.appendChild(t); return wrap;
     },
     mail: function (b) {
-      var d = el("div", "qbc-mail");
+      var d = el("div", "rb-mail");
       b.items.forEach(function (m) {
-        var card = el("div", "qbc-msg k-" + m.kind + (m.read ? "" : " unread") + (m.open ? " open" : ""));
-        var top = el("div", "qbc-msg-top");
-        top.appendChild(el("span", "qbc-dot", m.read ? "" : "!"));
-        var mid = el("span", "qbc-msg-mid");
-        mid.appendChild(el("span", "qbc-msg-subject", m.subject));
-        mid.appendChild(el("span", "qbc-msg-from", m.from + (m.label ? " | " + m.label : "")));
-        top.appendChild(mid);
-        top.dataset.action = m.id;
-        top.onclick = function () { send({ id: m.id }); };
-        card.appendChild(top);
-        if (m.open) {
-          card.appendChild(el("p", "qbc-msg-body", m.body || "(no message)"));
-          var x = button("DELETE", "qbc-btn small", function () { send({ id: m.del }); }); x.dataset.action = m.del;
-          card.appendChild(x);
-        }
+        var card = el("div", "rb-msg k-" + m.kind + (m.read ? "" : " unread") + (m.open ? " open" : ""));
+        var top = el("div", "rb-msg-top"); top.appendChild(el("span", "rb-dot2", m.read ? "" : "!"));
+        var mid = el("span", "rb-msg-mid"); mid.appendChild(el("span", "rb-msg-s", m.subject)); mid.appendChild(el("span", "rb-msg-f", m.from + (m.label ? " | " + m.label : "")));
+        top.appendChild(mid); top.dataset.action = m.id; top.onclick = function () { send({ id: m.id }); }; card.appendChild(top);
+        if (m.open) { card.appendChild(el("p", "rb-msg-b", m.body || "(no message)")); var x = menuBtn("DELETE", function () { send({ id: m.del }); }, "small red"); x.dataset.action = m.del; card.appendChild(x); }
         d.appendChild(card);
       });
       return d;
     },
-    choices: function (b) { var d = el("div", "qbc-choices"); b.items.forEach(function (i) { d.appendChild(choice(i)); }); return d; },
+    choices: function (b) { var d = el("div", "rb-choices"); b.items.forEach(function (i) { d.appendChild(choice(i)); }); return d; },
     options: function (b) {
-      var d = el("div", "qbc-row");
-      b.items.forEach(function (i) { var x = button(i.label, "qbc-btn small" + (i.on ? " primary" : ""), function () { send(i); }); x.dataset.action = i.id; d.appendChild(x); });
+      var d = el("div", "rb-pills-row");
+      b.items.forEach(function (i) { var x = button(String(i.label).toUpperCase(), "rb-pill" + (i.on ? " on" : ""), function () { send(i); }); x.dataset.action = i.id; d.appendChild(x); });
       return d;
     },
     cards: function (b) {
-      var d = el("div", "qbc-cards");
+      var d = el("div", "rb-tiles");
       b.items.forEach(function (c) {
-        var card = el("div", "qbc-card");
-        var title = el("div", "qbc-card-title", c.title);
-        if (c.color) title.style.borderLeftColor = c.color;
-        card.appendChild(title);
+        var card = el("div", "rb-tile"), t = el("div", "rb-tile-t", c.title); if (c.color) t.style.borderLeftColor = c.color; card.appendChild(t);
         c.lines.forEach(function (l) { card.appendChild(el("p", "", l)); });
-        var x = button(c.button.label, "qbc-btn", function () { send(c.button); });
-        x.dataset.action = c.button.id;
-        card.appendChild(x);
-        d.appendChild(card);
+        var x = menuBtn(String(c.button.label).toUpperCase(), function () { send(c.button); }, "small"); x.dataset.action = c.button.id; card.appendChild(x); d.appendChild(card);
       });
       return d;
     },
     week: function (b) {
-      var d = el("div", "qbc-week");
+      var d = el("div", "rb-week");
       b.days.forEach(function (day, i) {
-        var row = el("div", "qbc-day" + (openDay === i ? " open" : "") + (day.counter ? " counter" : ""));
-        var head = button("", "qbc-day-head", function () { openDay = openDay === i ? -1 : i; render(); });
-        head.dataset.day = String(i);
-        head.appendChild(el("span", "qbc-day-name", day.day));
-        var mid = el("span", "qbc-day-mid");
-        mid.appendChild(el("span", "qbc-day-pick", day.pick + (day.counter ? "  [counter]" : "")));
-        mid.appendChild(el("span", "qbc-day-theme", day.theme));
-        head.appendChild(mid);
-        var bar = el("span", "qbc-day-energy" + (day.low ? " low" : ""));
-        var fill = el("span", "qbc-day-fill"); fill.style.width = Math.max(4, day.energy) + "%";
-        bar.appendChild(fill);
-        head.appendChild(bar);
+        var row = el("div", "rb-day" + (openDay === i ? " open" : "") + (day.counter ? " counter" : ""));
+        var head = button("", "rb-day-h", function () { openDay = openDay === i ? -1 : i; render(); }); head.dataset.day = String(i);
+        head.appendChild(el("span", "rb-day-n", day.day));
+        var mid = el("span", "rb-day-m"); mid.appendChild(el("span", "rb-day-p", day.pick + (day.counter ? "  [COUNTER]" : ""))); mid.appendChild(el("span", "rb-day-t", day.theme)); head.appendChild(mid);
+        var bar2 = el("span", "rb-day-e" + (day.low ? " low" : "")), f = el("span", "rb-day-f"); f.style.width = Math.max(4, day.energy) + "%"; bar2.appendChild(f); head.appendChild(bar2);
         row.appendChild(head);
         if (openDay === i) {
-          var menu = el("div", "qbc-day-menu");
+          var menu = el("div", "rb-day-menu");
           day.options.forEach(function (o) {
-            var x = button("", "qbc-day-opt" + (o.on ? " on" : ""), function () { openDay = -1; send({ id: o.id }); });
-            x.dataset.action = o.id;
-            x.appendChild(el("span", "qbc-choice-label", o.label));
-            x.appendChild(el("span", "qbc-choice-desc", o.desc));
-            menu.appendChild(x);
+            var x = button("", "rb-choice" + (o.on ? " on" : ""), function () { openDay = -1; send({ id: o.id }); }); x.dataset.action = o.id;
+            x.appendChild(el("span", "rb-choice-l", o.label)); x.appendChild(el("span", "rb-choice-d", o.desc)); menu.appendChild(x);
           });
           row.appendChild(menu);
         }
         d.appendChild(row);
       });
-      d.appendChild(el("p", "qbc-day-note", "Bars show your energy after each day. You recover 30 more by kickoff: ends the week at " + b.end + "."));
+      d.appendChild(el("p", "rb-key", "BARS SHOW ENERGY AFTER EACH DAY. +30 MORE BY KICKOFF: WEEK ENDS AT " + b.end + "."));
       return d;
     },
     plan: function (b) {
-      var d = el("div");
-      var slots = el("div", "qbc-slots");
-      for (var i = 0; i < b.slots; i++) {
-        (function (item) {
-          var s = button(item ? item.label + "  x" : "Empty", "qbc-slot" + (item ? " filled" : ""), function () { if (item) send(item); });
-          if (item) s.dataset.action = item.id;
-          slots.appendChild(s);
-        })(b.chosen[i]);
-      }
+      var d = el("div"), slots = el("div", "rb-slots");
+      for (var i = 0; i < b.slots; i++) (function (item) {
+        var s = button(item ? item.label + "  \u00D7" : "EMPTY", "rb-slot" + (item ? " filled" : ""), function () { if (item) send(item); });
+        if (item) s.dataset.action = item.id; slots.appendChild(s);
+      })(b.chosen[i]);
       d.appendChild(slots);
-      var opts = el("div", "qbc-choices grid");
-      b.options.forEach(function (o) { opts.appendChild(choice(o)); });
-      d.appendChild(opts);
+      var opts = el("div", "rb-choices"); b.options.forEach(function (o) { opts.appendChild(choice(o)); }); d.appendChild(opts);
       return d;
     },
     create: function (b) {
-      var d = el("div");
-      d.appendChild(el("p", "qbc-text", "Create your quarterback. You'll commit to a college, keep your grades up, fight for the starting job, get drafted and play out an NFL career."));
-      var names = el("div", "qbc-row");
+      var d = el("div", "rb-create");
+      d.appendChild(el("p", "rb-say", "Create your quarterback. You'll commit to a college, keep your grades up, fight for the starting job, get drafted and play out an NFL career."));
+      var names = el("div", "rb-row");
       [["first", "First name"], ["last", "Last name"]].forEach(function (f) {
-        var input = el("input", "qbc-input");
-        input.type = "text"; input.maxLength = 12; input.placeholder = f[1]; input.value = draft[f[0]];
-        input.setAttribute("aria-label", f[1]);
-        input.autocomplete = "off"; input.spellcheck = false;
-        input.oninput = function () { draft[f[0]] = input.value; };
-        names.appendChild(input);
+        var input = el("input", "rb-input"); input.type = "text"; input.maxLength = 12; input.placeholder = f[1]; input.value = draft[f[0]];
+        input.setAttribute("aria-label", f[1]); input.autocomplete = "off"; input.spellcheck = false;
+        input.oninput = function () { draft[f[0]] = input.value; }; names.appendChild(input);
       });
       d.appendChild(names);
-      /* story mode: a switch, right under the name */
-      var sm = button("", "qbc-switch" + (draft.story ? " on" : ""), function () { draft.story = !draft.story; render(); });
-      var knob = el("span", "qbc-knob", draft.story ? "ON" : "OFF");
-      var stx = el("span", "qbc-switch-t"); stx.appendChild(el("span", "qbc-switch-h", "STORY MODE")); stx.appendChild(el("span", "qbc-choice-desc", "Story scenes with your friend, coaches and rival from high school to retirement. Can't be changed after you start."));
-      sm.appendChild(stx); sm.appendChild(knob); sm.dataset.pick = "story:" + (draft.story ? 1 : 0);
-      d.appendChild(sm);
+      var sm = button("", "rb-switch" + (draft.story ? " on" : ""), function () { draft.story = !draft.story; render(); });
+      var stx = el("span", "rb-switch-t"); stx.appendChild(el("span", "rb-switch-h", "STORY MODE")); stx.appendChild(el("span", "rb-choice-d", "Story scenes with your friend, coaches and rival from high school to retirement. Can't be changed after you start."));
+      sm.appendChild(stx); sm.appendChild(el("span", "rb-knob", draft.story ? "ON" : "OFF")); sm.dataset.pick = "story:" + (draft.story ? 1 : 0); d.appendChild(sm);
       function picker(title, items, key, idOf, label) {
-        d.appendChild(el("h3", "qbc-heading", title));
-        var grid = el("div", "qbc-choices grid");
+        d.appendChild(el("h4", "rb-sub", title));
+        var grid = el("div", "rb-choices");
         items.forEach(function (it) {
-          var x = button("", "qbc-choice" + (draft[key] === idOf(it) ? " on" : ""), function () { draft[key] = idOf(it); render(); });
-          x.appendChild(el("span", "qbc-choice-label", label(it)));
-          x.appendChild(el("span", "qbc-choice-desc", it.desc));
-          x.dataset.pick = key + ":" + idOf(it);
-          grid.appendChild(x);
+          var x = button("", "rb-choice" + (draft[key] === idOf(it) ? " on" : ""), function () { draft[key] = idOf(it); render(); });
+          x.appendChild(el("span", "rb-choice-l", label(it))); x.appendChild(el("span", "rb-choice-d", it.desc)); x.dataset.pick = key + ":" + idOf(it); grid.appendChild(x);
         });
         d.appendChild(grid);
       }
-      picker("Play style", b.archetypes, "arch", function (a) { return a.id; }, function (a) { return a.name; });
-      picker("Recruit rating (lower = harder)", b.recruits, "stars", function (r) { return r.stars; }, function (r) { return r.name; });
-      /* hometown: a real high school, or a random one */
-      d.appendChild(el("h3", "qbc-heading", "Your high school (your senior year starts now)"));
+      picker("PLAY STYLE", b.archetypes, "arch", function (a) { return a.id; }, function (a) { return a.name; });
+      picker("RECRUIT RATING (LOWER = HARDER)", b.recruits, "stars", function (r) { return r.stars; }, function (r) { return r.name; });
+      d.appendChild(el("h4", "rb-sub", "YOUR HIGH SCHOOL (YOUR SENIOR YEAR STARTS NOW)"));
       function select(label, options, value, onchange) {
-        var sel = el("select", "qbc-input");
-        sel.setAttribute("aria-label", label);
+        var sel = el("select", "rb-input"); sel.setAttribute("aria-label", label);
         options.forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; if (o[0] === value) op.selected = true; sel.appendChild(op); });
-        sel.onchange = function () { onchange(sel.value); render(); };
-        return sel;
+        sel.onchange = function () { onchange(sel.value); render(); }; return sel;
       }
       var st = (b.hs || []).filter(function (x) { return x.st === draft.state; })[0];
       var rg = st && st.regions.filter(function (r) { return r.name === draft.region; })[0];
-      var row = el("div", "qbc-col");
-      row.appendChild(select("State", [["", "Random state"]].concat((b.hs || []).map(function (x) { return [x.st, x.name]; })), draft.state,
-        function (v) { draft.state = v; draft.region = ""; draft.school = ""; }));
-      if (st) row.appendChild(select("District", [["", "Random district"]].concat(st.regions.map(function (r) { return [r.name, r.name]; })), draft.region,
-        function (v) { draft.region = v; draft.school = ""; }));
-      if (rg) row.appendChild(select("School", [["", "Random school"]].concat(rg.ids.map(function (id, i) { return [id, rg.schools[i]]; })), draft.school,
-        function (v) { draft.school = v; }));
+      var row = el("div", "rb-col");
+      row.appendChild(select("State", [["", "Random state"]].concat((b.hs || []).map(function (x) { return [x.st, x.name]; })), draft.state, function (v) { draft.state = v; draft.region = ""; draft.school = ""; }));
+      if (st) row.appendChild(select("District", [["", "Random district"]].concat(st.regions.map(function (r) { return [r.name, r.name]; })), draft.region, function (v) { draft.region = v; draft.school = ""; }));
+      if (rg) row.appendChild(select("School", [["", "Random school"]].concat(rg.ids.map(function (id, i) { return [id, rg.schools[i]]; })), draft.school, function (v) { draft.school = v; }));
       d.appendChild(row);
-      d.appendChild(el("p", "qbc-text", "Your star rating decides who is calling. A 5 star starts with a pile of Division I offers. A 1 star starts with none and has to earn one."));
-      var go = button("Start career", "qbc-btn primary full", function () { send({ id: "create" }, draft); });
-      go.dataset.action = "create";
-      d.appendChild(go);
+      d.appendChild(el("p", "rb-say", "Your star rating decides who is calling. A 5 star starts with a pile of Division I offers. A 1 star starts with none and has to earn one."));
+      var go2 = menuBtn("START CAREER \u25B6", function () { send({ id: "create" }, draft); }, "hot go"); go2.dataset.action = "create"; d.appendChild(go2);
       return d;
     }
   };

@@ -2196,6 +2196,26 @@
   /* ---------- screens ---------- */
   function btn(id, label, extra) { var o = { id: id, label: label }; if (extra) for (var k in extra) o[k] = extra[k]; return o; }
 
+  /* What the main menu shows: the schedule as a timeline, your division, and a few meters. */
+  function home(s) {
+    var o = { nodes: [], cur: 0, table: null, title: "", fans: null, boxes: [], season: null };
+    if (!s.name || !s.rb) return o;
+    var done = s.season ? s.season.results.map(function (r) { return { top: String(r[0]), mid: String(r[1]), res: String(r[2]), done: true }; }) : [];
+    var rest = (s.schedule && !s.post && s.season) ? s.schedule.slice(s.week).map(function (g) { return { top: g.label, mid: g.bye ? "BYE" : (g.home ? "vs " : "at ") + oppName(g) }; }) : [];
+    o.nodes = done.concat(rest); o.cur = done.length;
+    try {
+      if (s.season && s.league && (s.level === "nfl" || (s.level === "college" && s.school))) {
+        var mine = L.myId(s), grp = L.groupOf(s, mine), rec = L.records(s);
+        var rows = L.groupTable(s, grp, rec).slice(0, 5);
+        o.title = String(grp);
+        o.table = rows.map(function (t) { return { name: isCollege(s) ? t.id : L.teamName(s, t.id), w: t.w, l: t.l, t: t.t || 0, me: t.id === mine }; });
+      }
+    } catch (e) { o.table = null; }
+    if (s.season) o.season = { w: s.season.w, l: s.season.l, st: s.season.stats };
+    o.fans = Math.round(s.pop || 0);
+    o.boxes = [["ENERGY", Math.round(s.energy || 0) + "%"], ["TRUST", s.level === "hs" || s.phase === "recruit" ? "-" : Math.round(s.trust || 0) + ""], ["STATUS", s.starter ? "STARTER" : "BENCH"]];
+    return o;
+  }
   function headerInfo(s) {
     migrate(s);
     if (!s.name) return { name: "QB Career", info: "" };
@@ -2210,8 +2230,11 @@
   function tabs(s) {
     if (!s.name || s.phase === "commit") return [];
     var un = Inbox.unread(s), inbox = ["inbox", "Inbox" + (un ? " (" + un + ")" : "")];
-    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["team", "Team"]];
-    return [["career", "Career"], inbox, ["player", "Player"], ["league", "League"], ["team", "Team"]];
+    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["team", "Team"], ["records", "Records"]];
+    var t = [["career", "Career"], inbox, ["player", "Player"], ["life", "Life"]];
+    if (s.season || (s.level === "college" && s.school)) t.push(["league", "League"]);
+    t.push(["team", "Team"], ["records", "Records"]);
+    return t;
   }
   function stack(parts) {
     var blocks = [], actions = [], title = "";
@@ -2224,14 +2247,14 @@
     return { title: title, blocks: blocks, actions: actions };
   }
   function stacked(s, tab) {
-    if (tab === "player") return stack([{ name: "Player", view: playerView(s) }, s.rb ? { name: "Life", view: Life.view(s, btn) } : null, { name: "Records", view: recordsView(s) }, { name: "History", view: historyView(s) }]);
+    if (tab === "records") return s.phase === "recruit" ? null : stack([{ name: "Records", view: recordsView(s) }, { name: "History", view: historyView(s) }]);
     if (tab === "league") {
       var p = [];
       if (s.season) p.push({ name: "Season", view: seasonView(s) }, { name: "League", view: leagueView(s) });
       if (s.level === "college" && s.school) p.push({ name: "Draft", view: draftView(s) });
       return p.length ? stack(p) : null;
     }
-    if (tab === "team") return stack([s.rb ? { name: "Staff and Rivals", view: staffView(s) } : null, s.rb ? { name: "Awards", view: awardsView(s) } : null, s.phase === "recruit" ? { name: "Records", view: recordsView(s) } : null]);
+    if (tab === "team") return stack([s.rb && s.phase !== "recruit" ? { name: "Staff and Rivals", view: staffView(s) } : null, s.rb ? { name: "Awards", view: awardsView(s) } : null]);
     return null;
   }
 
@@ -2822,6 +2845,7 @@
     randomName: randomName, cast: cast, arrow: arrowText, rnd: rnd, mail: mail });
 
   var QBEngine = {
+    home: home,
     smartPlan: smartPlan,
     newState: newState, act: act, view: view, tabs: tabs, headerInfo: headerInfo,
     /* exposed for tests */
