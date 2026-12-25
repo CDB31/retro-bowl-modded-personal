@@ -188,7 +188,13 @@ Not everyone makes the 53 man roster. Undrafted players and late picks can be of
 
 ### Life off the field
 
-The **Life** tab is a small story game about the people in your career. Eight named characters travel with you: your roommate and best friend, your top receiver, your center, your head coach, family, someone special, your agent and the beat reporter. You get two hangouts a week.
+The **Life** tab is a small story game about the people in your career. Eight named characters travel with you: your roommate and best friend, your top receiver, your center, your head coach, family, someone special, your agent and the beat reporter. Nothing here is a chore: there is no weekly limit and nobody drifts away if you skip them.
+
+- **Storylines.** Each person has a three-chapter story that arrives on its own as a scene with real choices (a prank war with your roommate, a 2 a.m. knock, the sideline moment with your center, a note from your coach, the banner over Main Street back home...). Closer bonds unlock the later chapters. Finish a story for a permanent perk, and your choices set flags that story mode's epilogue can mention.
+- **Phone.** Texts from your people come in during the season, and after wins and losses. Reply with one tap (warm, joke, or leave on read). The feed and night off live here too.
+- **Your place.** Buy a dog, a pickup truck, a house with a yard, or rebuild the old field back home. Each changes your weeks a little and sends small moments to your inbox.
+- **Memories.** Keepsakes from chapters and purchases, plus milestones.
+- **Hangouts** are optional, free of limits, once a week per person.
 
 - **People**: pick someone and an activity (extra reps, a linemen BBQ, office hours, a date night, a podcast spot...). Each one plays a short scene with real choices. Your choices move the bond up or down and can cost energy, money, fans or character. Neglect people for three weeks and they drift.
 - **Perks**: every bond has two unlocks (Close at 60, Ride-or-die at 85) that show up on the field: game grade, fewer injuries, faster XP, weekly energy, fans, better sponsor deals.

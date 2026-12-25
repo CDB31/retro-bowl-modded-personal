@@ -111,6 +111,7 @@
       var bits = [];
       if (f.chip) bits.push("the chip on your shoulder never left"); if (f.town) bits.push("you never stopped playing for the town"); if (f.out) bits.push("you got out, exactly as you said you would");
       if (f.ally) bits.push(s.rival && s.rival.name ? "the notebook you traded stayed in your locker for years" : "you shared the notebook");
+      if (s.life && s.life.keeps && s.life.keeps.length) bits.push("you kept " + s.life.keeps[s.life.keeps.length - 1].text.replace(/\.$/, "").replace(/^./, function (x) { return x.toLowerCase(); }));
       if (f.mentor) bits.push("you left the next quarterback better than you found him");
       s.queue.push({ k: "msg", title: "Epilogue", blocks: [{ t: "big", text: (s.name.first + " " + s.name.last).toUpperCase(), tone: "gold" },
         { t: "text", text: "Looking back, " + (bits.length ? bits.join(", and ") : "it was a good run") + ". " + c.friend + " still has the picture of the water tower." }] });

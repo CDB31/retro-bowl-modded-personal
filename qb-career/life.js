@@ -12,7 +12,7 @@
   var H = null; // engine helpers: clamp, ri, chance, pick, applyFx, money, isCollege, randomName, cast, arrow, mail
   function bind(h) { H = h; }
 
-  var SLOTS = 2;
+  var SLOTS = 0; // no weekly limit any more; kept so older callers still load
   var CHEM_NAME = { ol: "Offensive line", wr: "Receivers", coach: "Coaches", team: "Locker room" };
   /* For these three people, the bond is the chemistry the offense feels. */
   var CHEM_PEOPLE = { wr: 1, ol: 1, coach: 1 };
@@ -295,6 +295,203 @@
   ];
   function PERSON_IDS() { return P_ORDER; }
 
+  /* ---------- story arcs: three chapters per person, they come to you ---------- */
+  function K(o, keep, flag) { if (keep) o.keep = keep; if (flag) o.flag = flag; return o; }
+  var ARCS = {
+    bestie: [
+      { t: "The Prank War", sc: SC("You wake up to find {n} has filmed you asleep in full pads and sent it to the whole group chat. It has forty replies already.", [
+        O("Counter-prank", 5, { energy: -2, pop: 2 }, "Three days of escalating chaos. {n} finds a rubber chicken in every pocket. The apartment will never be the same."),
+        O("Laugh it off", 3, { energy: 3 }, "You frame the picture and hang it by the door. {n} is weirdly proud."),
+        O("Post it yourself", 4, { pop: 4 }, "You beat everyone to the punch. The fans love a QB who can take a joke.", { p: 0.2, text: "Your coach did not find the pads funny.", fx: { coach: -3 } })]) },
+      { t: "Two A.M.", sc: SC("{n} knocks on your door at 2 a.m. Something is wrong and it is not football. Everything is coming apart at once.", [
+        K(O("Stay up and listen", 8, { energy: -6 }, "You order food and listen until the sun comes up. Nothing gets solved, but nobody is alone."), 0, "bestie_there"),
+        O("Call someone who can help", 4, { money: -2 }, "You make the right calls and {n} gets real help. It matters more than the late night would have."),
+        O("You have film in the morning", -4, { energy: 4 }, "{n} nods and leaves quietly. It stays between you for a while.")]) },
+      { t: "Under The Lights", sc: SC("{n} has borrowed the keys to your old field and the lights are on. Nobody else is there. Just the two of you and a ball, like before any of this mattered.", [
+        K(O("Play like kids", 9, { energy: 8, pop: 1 }, "No scoreboard, no film. You throw until you can't feel your fingers and laugh the entire time."), "Under the lights: a night of nobody-watching football with {n}."),
+        K(O("Bring the whole team", 6, { team: 5, energy: 2 }, "Half the roster shows up. It turns into a legend nobody can quite explain on Monday."), "The night half the roster ended up at the field."),
+        O("Too busy for this", -6, { energy: 2 }, "{n} turns the lights off alone.")]) }
+    ],
+    wr: [
+      { t: "Route Disagreement", sc: SC("{n} pulls you aside. He says the corner route is wrong and has a better idea. He is not asking nicely.", [
+        O("Trust {n}", 6, { energy: -1 }, "You run it his way in practice. It works. He pretends not to enjoy being right."),
+        O("Stick to the playbook", 1, { trust: 2 }, "The coaches notice you keep the offense on script. {n} sulks."),
+        O("Run it both ways", 4, { energy: -3 }, "You rep both until dark. You learn something. So does he.")]) },
+      { t: "Contract Year", sc: SC("{n} hears the front office might not keep him. He asks you to say something on his behalf.", [
+        K(O("Vouch for {n}", 8, { trust: -2 }, "You tell anyone who'll listen. It costs you a little goodwill and buys you a teammate for life."), 0, "wr_vouched"),
+        O("Stay out of it", -3, {}, "Business is business. He understands. He doesn't like it."),
+        O("Earn it together", 4, { energy: -4 }, "You spend every free hour on the field with him. The stat sheet speaks for itself.")]) },
+      { t: "The Ball", sc: SC("After a huge touchdown, {n} runs to the sideline and hands you the ball. 'First one we ever scored together. Keep it.'", [
+        K(O("Keep it, put it on a shelf", 8, { pop: 2 }, "It sits in your locker and, later, on a shelf where you'll see it every day."), "The ball from the first touchdown {n} and you scored together."),
+        K(O("Give it back and call it his", 9, { char: 3 }, "{n} can't speak for a second. Then he says you're the best he's played with."), "Handing {n} the ball. Neither of you ever mentioned it again."),
+        O("Toss it to a fan", 1, { pop: 4 }, "A kid in the stands loses his mind. {n} laughs, mostly.")]) }
+    ],
+    ol: [
+      { t: "Steak Night", sc: SC("{n} says the line has not had a proper meal together all season and everyone knows who is supposed to pay.", [
+        O("Pick up the check", 7, { money: -3, team: 3 }, "Seven linemen, one table, a legendary tab. They will protect you with their lives."),
+        O("Split it", 3, { team: 1 }, "Everyone chips in. It's the thought that counts."),
+        O("Cook for them at your place", 8, { energy: -3, team: 4 }, "It's not good food, but nobody remembers that part.")]) },
+      { t: "Who Gave Up The Sack", sc: SC("Film shows a sack that was half your fault. {n} saw it too. The room goes quiet.", [
+        K(O("Take the blame publicly", 8, { char: 2, pop: -1 }, "You own it in the press conference. The line talks about it for weeks."), 0, "ol_blame"),
+        O("Say nothing", -2, {}, "Nobody argues. Nothing changes."),
+        O("Point at {n}", -7, { team: -3 }, "You were technically right. It still isn't something you can take back.")]) },
+      { t: "The Hit", sc: SC("A blitzer gets through and {n} throws himself in front of it. He's limping. The training staff comes out.", [
+        K(O("Check on him first", 9, { energy: -2 }, "You skip the huddle talk and walk to the sideline. The line sees it."), "Walking to the sideline to check on {n} first."),
+        O("Drive downfield", 3, { trust: 2 }, "You score on the next play. {n} insists you did the right thing."),
+        O("Call a timeout for him", 5, { char: 2 }, "He gets a minute to breathe. The crowd stands and claps.")]) }
+    ],
+    coach: [
+      { t: "Film Room", sc: SC("{n} keeps you after meetings. A silent clip plays three times. 'Tell me what you see.'", [
+        O("Break down the coverage", 6, { energy: -3 }, "You nail it. {n} nods once, which is the highest praise he gives."),
+        O("Admit you missed it", 7, { char: 2 }, "He respects honesty more than he respects polish."),
+        O("Say it's the receiver's fault", -4, { char: -2 }, "Silence. The clip plays again.")]) },
+      { t: "The Test", sc: SC("{n} bench-tests you in practice, puts you with the second team to see how you react.", [
+        K(O("Outwork everyone", 8, { energy: -6, trust: 3 }, "You're first in and last out. He says nothing, but the next depth chart has your name higher."), 0, "coach_tested"),
+        O("Ask what he wants", 5, { trust: 1 }, "He says that's the best question you've asked all year."),
+        O("Sulk", -6, { trust: -3 }, "It shows. He notes it.")]) },
+      { t: "The Note", sc: SC("{n} hands you a folded note after a big win. It is short, in his handwriting, and says something he has never said out loud.", [
+        K(O("Read it now", 9, { char: 2, energy: 4 }, "You read it twice. You keep it."), "A short handwritten note from {n}."),
+        K(O("Save it for later", 6, { char: 1 }, "You don't open it until the end of the season. It turns out to be the right call."), "A note from {n} that you saved until the right moment."),
+        O("Say thanks and leave", 1, {}, "He seems a little disappointed. He doesn't say so.")]) }
+    ],
+    fam: [
+      { t: "Call From Home", sc: SC("{n} calls during film study. It is nothing urgent. They just wanted to hear your voice before the weekend.", [
+        O("Talk for an hour", 7, { energy: 4 }, "You hear all the town gossip. You hang up feeling lighter."),
+        O("Five minutes, then back", 3, {}, "{n} understands. You promise to call tomorrow."),
+        O("Let it ring", -4, {}, "You call back too late. The tone has cooled.")]) },
+      { t: "The Visit", sc: SC("{n} drives eight hours to surprise you at the stadium with a cooler of food and a hand-painted sign.", [
+        K(O("Introduce them to the team", 8, { team: 3, pop: 2 }, "The whole roster fights over the food. {n} is a legend by halftime."), "The hand-painted sign {n} brought to the stadium."),
+        O("Take them out to dinner", 7, { money: -2, energy: 3 }, "You show them the city. They tell the waiter you're a quarterback twice."),
+        O("Send them to the hotel", -3, {}, "You were busy. They noticed anyway.")]) },
+      { t: "The Banner", sc: SC("Back home, the town has hung a banner with your name over Main Street. {n} sends you a picture and says nothing else.", [
+        K(O("Drive home for the unveiling", 10, { energy: 6, char: 3, pop: 3 }, "The whole town is there. Nobody asks how the season is going. They just want to see you."), "The banner over Main Street with your name on it."),
+        O("Send a video message", 5, { pop: 2 }, "They play it on the big screen. It's not the same, but it is something."),
+        O("Pretend you're too busy", -5, {}, "The banner stays up. It's harder to look at.")]) }
+    ],
+    partner: [
+      { t: "The Slow Walk", sc: SC("{n} asks if you want to walk instead of going out. No phones. Just walking.", [
+        O("Leave your phone behind", 7, { energy: 4, char: 1 }, "Two hours pass without noticing. You talk about everything except football."),
+        O("Bring your phone, just in case", 2, {}, "{n} says nothing about the phone. You both notice it."),
+        O("Say you can't", -3, {}, "Maybe another time. It feels like a lot of other times.")]) },
+      { t: "The Fight", sc: SC("{n} says they feel like a side character in your life. It's the first real argument.", [
+        K(O("Listen first", 8, { energy: -3 }, "You don't defend yourself. It's the hardest thing you've done all season."), 0, "partner_heard"),
+        O("Explain the schedule", 1, {}, "Technically right, emotionally wrong."),
+        O("Walk out", -8, { char: -1 }, "A bad night. The silence the next day is worse.")]) },
+      { t: "The Question", sc: SC("{n} asks, quietly, whether you see a future where football is not the center of everything.", [
+        K(O("Say yes and mean it", 10, { char: 3, energy: 5 }, "You say it out loud for the first time. It feels true."), "The night {n} asked about a future and you answered honestly."),
+        O("Say you'll figure it out", 4, {}, "Honest, at least."),
+        O("Change the subject", -6, {}, "{n} lets you. That's the worst part.")]) }
+    ],
+    agent: [
+      { t: "The Pitch", sc: SC("{n} bursts in with a deal: an energy drink wants your face on every can, and the check is bigger than it should be.", [
+        O("Take it", 4, { money: 4, pop: 2 }, "You sign. Billboard season begins."),
+        O("Ask for more", 6, { money: 6 }, "{n} grins. This is what they live for."),
+        O("Turn it down", 3, { char: 2 }, "You won't sell something you don't drink. {n} respects it.")]) },
+      { t: "The Shady Offer", sc: SC("A booster hands {n} an envelope. 'Think of it as appreciation.' {n} looks at you for the answer.", [
+        K(O("Refuse and walk", 8, { char: 4 }, "The envelope goes back. {n} says it was the first time anyone said no to that man."), 0, "agent_clean"),
+        O("Ask what it's for", 3, {}, "Nothing good, it turns out."),
+        O("Take it", -3, { money: 6, char: -8 }, "It's easy money until it isn't.", { p: 0.4, text: "A reporter has a photo of the handoff.", fx: { pop: -8, char: -5 } })]) },
+      { t: "The Long Game", sc: SC("{n} lays out a ten-year plan for what happens after football. Some of it is exciting. Some of it is frightening.", [
+        K(O("Buy in", 9, { money: 3, char: 2 }, "It feels like you finally have a plan beyond Sundays."), "{n}'s ten-year plan, folded in your wallet."),
+        O("Ask for time", 4, {}, "Fair. {n} schedules a follow-up."),
+        O("Say you'll keep playing", 1, {}, "{n} smiles. They've heard that one before.")]) }
+    ],
+    press: [
+      { t: "Off The Record", sc: SC("{n} catches you in the parking lot with no recorder out. 'Just a conversation.'", [
+        O("Talk honestly", 6, { pop: 2 }, "You say more than you meant to. It comes out fair."),
+        O("Stick to cliches", 2, {}, "'One game at a time.' {n} writes nothing down."),
+        O("Walk away", 0, { pop: -1 }, "The next story is a little colder.")]) },
+      { t: "The Hit Piece", sc: SC("A column calls you overrated. You can tell {n} had to fight for the headline.", [
+        K(O("Reach out and say thanks", 8, { char: 3 }, "You say it was fair to ask the question. {n} never forgets that."), 0, "press_respect"),
+        O("Respond on social", 2, { pop: 3, char: -2 }, "It gets clicks. It gets messy."),
+        O("Ignore it", 1, {}, "Silence says something too.")]) },
+      { t: "The Profile", sc: SC("{n} is writing a long feature on you and wants three days in your life. It will go out whether you cooperate or not.", [
+        K(O("Give full access", 9, { pop: 6, char: 2 }, "The profile runs on a Sunday. People talk about it for weeks."), "The long profile {n} wrote about you."),
+        O("Give an afternoon", 5, { pop: 3 }, "A decent piece with a few blanks."),
+        O("Decline", -2, { pop: -2 }, "It runs anyway, with a lot of guessing.")]) }
+    ]
+  };
+  var ARC_DONE = {
+    bestie: "Best friend for life: +2 energy a week.", wr: "Locked in: your receivers grade +1.", ol: "Brothers up front: fewer injuries.",
+    coach: "Trusted by the staff: +5% XP.", fam: "Home base: +2 energy a week.", partner: "Steady ground: +0.3 character a week.",
+    agent: "Strong deals: sponsors pay 15% more.", press: "Favorite beat: +0.5 fans a week."
+  };
+  function activity(id, aid) {
+    var m = /^arc(\d)$/.exec(aid);
+    if (m) { var a = ARCS[id][Number(m[1])]; return { id: aid, name: a.t, scenes: [a.sc], arc: Number(m[1]) }; }
+    return PEOPLE[id].acts.filter(function (a) { return a.id === aid; })[0];
+  }
+
+  /* ---------- texts: short messages with one-tap replies ---------- */
+  var TEXTS = {
+    bestie: { any: ["Yo. Pizza or tacos. Decide before I do.", "Found a clip of you from freshman year. It's bad. It's wonderful."], win: "THAT is why we live together. Celebration order is on me.", loss: "Rough one. Nachos are already in the oven." },
+    wr: { any: ["Send me the new play when you get it. I have ideas.", "Did you see the corner I beat on film? Tell me you saw it."], win: "We were cooking today. Don't let it go to your head.", loss: "That one stings. Let's fix it tomorrow." },
+    ol: { any: ["Big guys want burgers. You buying or what?", "Reminder: you're running behind me for a reason."], win: "Clean jersey. Clean pocket. You're welcome.", loss: "Film is going to be ugly. We'll fix it." },
+    coach: { any: ["Get your rest. Big week.", "Look at the third-down tape tonight."], win: "Good work. Now do it again.", loss: "We'll learn from it. Be early tomorrow." },
+    fam: { any: ["Saw a picture of you on the news. Hair needs a trim.", "Dinner's at six if you were ever home. Miss you."], win: "We watched the whole thing! The neighbors came over!", loss: "Proud of you no matter what. Eat something." },
+    partner: { any: ["Thinking about you. Don't stay up too late.", "Found a cute coffee place. Next time?"], win: "Saw it on TV and screamed. Cooked something special.", loss: "Come over. No football talk." },
+    agent: { any: ["Quick call when you can. Good things coming.", "Your numbers are moving. Keep it clean."], win: "That performance just made my phone ring. Nice.", loss: "Brands get nervous after weeks like this. We'll handle it." },
+    press: { any: ["Mind if I ask a question for a longer piece?", "Anything you want to say before I file?"], win: "Great game. Want to be quoted on the secret to the win?", loss: "Tough day. Do you want to tell your side first?" }
+  };
+  var REPLIES = [
+    ["Send something warm", 3, { energy: 1 }, "{n} sends back a heart. Small, nice."],
+    ["Send a joke", 2, { pop: 1 }, "{n} replies with five laughing faces."],
+    ["Leave on read", -1, {}, "Nothing. The check mark just sits there."]
+  ];
+  function pushText(s, pid, kind) {
+    var l = ensure(s), t = TEXTS[pid], line = kind === "win" || kind === "loss" ? t[kind] : H.pick(s, t.any);
+    if (l.texts.length && l.texts[0].pid === pid && l.texts[0].line === line) return;
+    l.texts.unshift({ pid: pid, line: line, done: false, wk: l.wk });
+    if (l.texts.length > 8) l.texts.pop();
+  }
+  function reply(s, i, r) {
+    var l = ensure(s), t = l.texts[Number(i)], rp = REPLIES[Number(r)];
+    if (!t || t.done || !rp) return;
+    t.done = true; t.reply = Number(r);
+    var p = l.people[t.pid]; addBond(s, t.pid, rp[1]); H.applyFx(s, rp[2]);
+    note(s, "Texted " + p.short + ".");
+    checkGoals(s);
+  }
+
+  /* ---------- lifestyle: things to own that make the place yours ---------- */
+  var STYLE = {
+    pet: { name: "Adopt a dog", cost: 2, desc: "A rescue who thinks you're the best QB alive. +2 energy a week.", mail: ["{pet} ate a cleat. Nobody is surprised.", "{pet} got into the team photo. The picture goes viral.", "{pet} waited at the door all week for you."] },
+    car: { name: "A pickup truck", cost: 12, desc: "Carpool to practice. Locker room +0.5 a week.", mail: ["The pickup became the team shuttle. Three linemen fit in the back seat. Barely."] },
+    home: { name: "A place with a yard", cost: 40, desc: "Cookouts and a backyard goalpost. +3 energy a week.", mail: ["Cookout at your place. Burgers, a backyard game, nobody hurt."] },
+    field: { name: "Rebuild the old field", cost: 30, desc: "New lights and turf for the kids back home. Fans and character grow slowly.", mail: ["The kids played under the new lights. Someone wore your number."] }
+  };
+  var STYLE_ORDER = ["pet", "car", "home", "field"];
+  var PET_NAMES = ["Biscuit", "Blitz", "Tater", "Waffles", "Moose", "Huddle", "Rookie"];
+  function buyStyle(s, id) {
+    var l = ensure(s), d = STYLE[id], c = d && d.cost * scale(s);
+    if (!d || l.style[id] || c > s.money) return;
+    s.money -= c; l.style[id] = id === "pet" ? H.pick(s, PET_NAMES) : true;
+    if (id === "field") addBond(s, "fam", 8);
+    note(s, "Got: " + (id === "pet" ? l.style.pet : d.name) + ".");
+    l.keeps.push({ pid: id, text: id === "pet" ? "Adopting " + l.style.pet + "." : d.name + "." });
+    checkGoals(s);
+  }
+  function styleMoment(s) {
+    var l = ensure(s), have = STYLE_ORDER.filter(function (k) { return l.style[k]; });
+    if (!have.length || !H.chance(s, 0.2)) return;
+    var id = H.pick(s, have), line = H.pick(s, STYLE[id].mail).replace(/\{pet\}/g, l.style.pet || "The dog");
+    H.mail(s, "At home", STYLE[id].name.replace(/^Adopt a dog$/, "The dog"), line, "life");
+  }
+
+  function nextArc(s) {
+    var l = ensure(s);
+    if (l.wk - l.lastArc < 3 || s.queue.some(function (q) { return q.k === "scene"; })) return;
+    var c = P_ORDER.filter(function (id) {
+      var n = l.arc[id] || 0, since = l.wk - (l.arcWk[id] || 0), b = bond(s, id);
+      return n === 0 ? l.wk >= 3 : n === 1 ? b >= 35 && since >= 8 : n === 2 ? b >= 50 && since >= 10 : false;
+    });
+    if (!c.length || !H.chance(s, 0.5)) return;
+    var id = H.pick(s, c), n = l.arc[id] || 0;
+    l.arc[id] = n + 1; l.arcWk[id] = l.wk; l.lastArc = l.wk;
+    s.queue.push({ k: "scene", pid: id, aid: "arc" + n, sc: 0 });
+    note(s, l.people[id].short + ": " + ARCS[id][n].t + ".");
+  }
+
   /* ---------- state ---------- */
   function first(name) { return String(name).replace(/^Coach /, "").split(" ")[0]; }
   function ensure(s) {
@@ -317,6 +514,7 @@
       l.total = 0; l.viral = 0; l.signed = 0; l.goals = {}; l.page = "home"; l.posts = 0; l.form = 0;
     }
     if (!l.goals) l.goals = {};
+    if (!l.arc) { l.arcDone = {}; l.arc = {}; l.arcWk = {}; l.keeps = []; l.texts = []; l.style = {}; l.wk = 0; l.lastArc = -9; l.rested = -1; }
     return l;
   }
   function person(s, id) { return ensure(s).people[id]; }
@@ -342,9 +540,9 @@
     var wr = perkLevel(s, "wr"), ol = perkLevel(s, "ol"), co = perkLevel(s, "coach"), pa = perkLevel(s, "partner");
     return {
       off: Math.round(H.clamp(off, -4, 5)),
-      xp: 1 + (l.owned.guru ? 0.1 : 0) + (l.owned.software ? 0.05 : 0) + Math.max(0, c.coach - 50) / 400 + co * 0.06,
-      inj: H.clamp(1 - (l.owned.nutri ? 0.12 : 0) + low - ol * 0.1, 0.65, 1.2),
-      grade: Math.round(H.clamp((c.wr - 50) / 30 + (l.owned.software ? 1 : 0) + wr + (pa >= 2 ? 1 : 0), -2, 4)),
+      xp: 1 + ((l.arcDone || {}).coach ? 0.05 : 0) + (l.owned.guru ? 0.1 : 0) + (l.owned.software ? 0.05 : 0) + Math.max(0, c.coach - 50) / 400 + co * 0.06,
+      inj: H.clamp(1 - ((l.arcDone || {}).ol ? 0.08 : 0) - (l.owned.nutri ? 0.12 : 0) + low - ol * 0.1, 0.65, 1.2),
+      grade: Math.round(H.clamp(((l.arcDone || {}).wr ? 1 : 0) + (c.wr - 50) / 30 + (l.owned.software ? 1 : 0) + wr + (pa >= 2 ? 1 : 0), -2, 4)),
       trust: (c.coach - 50) / 100
     };
   }
@@ -360,14 +558,16 @@
   /* ---------- weekly tick ---------- */
   function weekly(s) {
     var l = ensure(s), k = scale(s);
-    l.used = 0;
+    l.used = 0; l.wk++;
     var team = l.chem.team; // the locker room fades toward neutral without attention
     l.chem.team = team > 50 ? Math.max(50, team - 1) : team < 50 ? Math.min(50, team + 1) : team;
-    P_ORDER.forEach(function (id) { // people drift when you don't see them
-      var p = l.people[id];
-      if (p.idle >= 3) addBond(s, id, id === "partner" ? -2 : -1);
-      p.idle++;
+    P_ORDER.forEach(function (id) { // time together: bonds grow slowly by themselves, nobody drifts
+      var p = l.people[id]; p.idle++;
+      if (bond(s, id) < 60) addBond(s, id, 0.4);
     });
+    if (l.wk % 2 === 0 && H.chance(s, 0.7)) pushText(s, H.pick(s, P_ORDER), "any");
+    styleMoment(s);
+    nextArc(s);
     var pay = 0;
     l.deals = l.deals.filter(function (d) {
       if (s.flags.scandal && d.minChar > s.char) { note(s, d.brand + " dropped you after the headlines."); return false; }
@@ -379,8 +579,12 @@
     pay = Math.round(pay);
     if (pay > 0) { s.money += pay; l.earned += pay; }
     var be = perkLevel(s, "bestie"), fa = perkLevel(s, "fam"), pa = perkLevel(s, "partner"), co = perkLevel(s, "coach"), pr = perkLevel(s, "press");
-    s.energy = H.clamp(s.energy + (l.owned.nutri ? 3 : 0) + [0, 3, 6][be] + [0, 3, 5][fa] + (pa ? 4 : 0), 0, 100);
-    s.char = H.clamp(s.char + (l.owned.foundation ? 0.5 : 0) + [0, 0.3, 0.6][fa], 0, 100);
+    var ad = l.arcDone || {};
+    s.energy = H.clamp(s.energy + (l.owned.nutri ? 3 : 0) + (ad.bestie ? 2 : 0) + (ad.fam ? 2 : 0) + (l.style.pet ? 2 : 0) + (l.style.home ? 3 : 0) + [0, 3, 6][be] + [0, 3, 5][fa] + (pa ? 4 : 0), 0, 100);
+    if (l.style.car) l.chem.team = Math.min(100, l.chem.team + 0.5);
+    if (ad.press) s.pop = H.clamp(s.pop + 0.5, 0, 100);
+    if (l.style.field) s.pop = H.clamp(s.pop + 0.3, 0, 100);
+    s.char = H.clamp(s.char + (ad.partner ? 0.3 : 0) + (l.style.field ? 0.3 : 0) + (l.owned.foundation ? 0.5 : 0) + [0, 0.3, 0.6][fa], 0, 100);
     if (co) s.trust = H.clamp(s.trust + co, 0, 100);
     if (pr) s.pop = H.clamp(s.pop + pr, 0, 100);
     l.offers = l.offers.filter(function (o) { o.weeks--; return o.weeks > 0; });
@@ -398,7 +602,7 @@
     });
     if (!pool.length) return;
     var b = H.pick(s, pool);
-    var pay = Math.round(b[1] * k * (0.7 + s.pop / 100) * (H.isCollege(s) ? 0.7 : 1.4) * (1 + ag * 0.2));
+    var pay = Math.round(b[1] * k * (0.7 + s.pop / 100) * (H.isCollege(s) ? 0.7 : 1.4) * (1 + ag * 0.2) * ((l.arcDone || {}).agent ? 1.15 : 1));
     l.offers.push({ brand: b[0], pay: Math.max(1, pay), weeks: H.ri(s, 6, 12), term: H.ri(s, 8, 16) + ag * 3, minChar: b[2] });
     note(s, b[0] + " wants to sign you.");
     H.mail(s, b[0], "Sponsorship offer", b[0] + " wants to sign you for " + H.money(Math.max(1, pay)) + " a week. See the Money page in Life.", "life");
@@ -420,15 +624,14 @@
 
   /* ---------- hangouts ---------- */
   function canAct(s) { return ["week", "gameday", "camp", "offseason", "nflOffseason"].indexOf(s.phase) >= 0 && !s.queue.length; }
-  function activity(id, aid) { return PEOPLE[id].acts.filter(function (a) { return a.id === aid; })[0]; }
 
   /* Start a hangout: pay for it and put the scene on screen. */
   function start(s, pid, aid, auto) {
     var l = ensure(s), a = PEOPLE[pid] && activity(pid, aid), p = l.people[pid];
-    if (!a || !canAct(s) || l.used >= SLOTS) return false;
+    if (!a || !canAct(s) || p.wk === l.wk) return false;
     var cost = (a.cost || 0) * scale(s);
     if (cost > s.money) return false;
-    l.used++; l.total++; p.idle = 0;
+    l.used++; l.total++; p.idle = 0; p.wk = l.wk;
     if (cost) s.money -= cost;
     /* a scene you haven't seen yet, else the one you saw longest ago */
     var order = a.scenes.map(function (x, i) { return i; });
@@ -461,6 +664,15 @@
     addBond(s, pid, bd);
     H.applyFx(s, fx);
     var after = bond(s, pid), tier1 = tierIdx(after), blocks = [{ t: "text", text: text }];
+    if (a.arc !== undefined) {
+      if (o.keep) { l.keeps.push({ pid: pid, text: fill(o.keep, p) }); blocks.push({ t: "text", text: "Memory saved: " + fill(o.keep, p), tone: "gold" }); }
+      if (o.flag) { s.flags["lf_" + o.flag] = 1; if (s.story && s.story.f) s.story.f[o.flag] = 1; }
+      if (a.arc === 2) {
+        l.arcDone[pid] = true; addBond(s, pid, 5);
+        blocks.push({ t: "big", text: "Story complete", tone: "gold" }); blocks.push({ t: "text", text: ARC_DONE[pid] });
+        H.mail(s, p.name, "Storyline complete", ARC_DONE[pid], "life");
+      }
+    }
     if (extra) blocks.push({ t: "text", text: extra });
     var arrows = H.arrow(s, fx), line = p.short.replace(/^./, function (c) { return c.toUpperCase(); }) + " " + (bd > 0 ? (bd >= 6 ? "++" : "+") : bd < 0 ? (bd <= -4 ? "--" : "-") : "=");
     blocks.push({ t: "text", text: line + (arrows && arrows !== "Nothing changes" ? " | " + arrows : ""), tone: "dim" });
@@ -479,8 +691,8 @@
   /* ---------- the feed ---------- */
   function post(s, kind) {
     var l = ensure(s), def = POSTS[kind];
-    if (!def || !canAct(s) || l.used >= SLOTS) return;
-    l.used++; l.posts++;
+    if (!def || !canAct(s)) return;
+    l.posts++;
     var w = def.w.slice(), pr = perkLevel(s, "press");
     var hot = Math.min(1, s.pop / 100) * 0.12, bad = s.char < 40 ? 0.08 : 0;
     w[0] += hot + (l.form > 1 ? 0.05 : 0); w[3] += bad - pr * 0.05 - (kind === "trash" && l.form < 0 ? -0.1 : 0);
@@ -508,9 +720,11 @@
     if (id === "choose") return; // handled through the scene popup
     if (!canAct(s)) return;
     if (id === "hang") { start(s, rest[0], rest[1], false); }
+    else if (id === "reply") { reply(s, rest[0], rest[1]); }
+    else if (id === "style") { buyStyle(s, rest[0]); }
     else if (id === "rest") {
-      if (l.used >= SLOTS) return;
-      l.used++; H.applyFx(s, { energy: 16 }); note(s, "A night off.");
+      if (l.rested === l.wk) return;
+      l.rested = l.wk; H.applyFx(s, { energy: 16 }); note(s, "A night off.");
     } else if (id === "post") { post(s, rest[0]); }
     else if (id === "deal") {
       var o = l.offers[Number(rest[0])];
@@ -531,7 +745,7 @@
       checkGoals(s);
     } else if (id === "captain") {
       if (!canRunCaptain(s)) return;
-      l.lastRun = s.calYear || 0; l.used++;
+      l.lastRun = s.calYear || 0;
       var score = l.chem.team + l.chem.coach * 0.4 + (s.starter ? 12 : -10) + (s.char - 50) * 0.3 + H.ri(s, -12, 12);
       if (score >= 88) {
         l.captain++; chem(s, "team", 6);
@@ -544,7 +758,7 @@
   function canRunCaptain(s) {
     var l = ensure(s);
     var yearOk = H.isCollege(s) ? s.year >= 2 : s.age >= 23;
-    return !!(canAct(s) && s.starter && yearOk && l.used < SLOTS && l.lastRun !== (s.calYear || 0) && l.chem.team >= 60 && l.chem.coach >= 50 && !s.flags.scandal);
+    return !!(canAct(s) && s.starter && yearOk && l.lastRun !== (s.calYear || 0) && l.chem.team >= 60 && l.chem.coach >= 50 && !s.flags.scandal);
   }
 
   /* A scene is on screen: take the choice. */
@@ -572,12 +786,8 @@
   function auto(s) {
     var l = ensure(s);
     if (!canAct(s)) return;
-    while (l.used < SLOTS) {
-      if (s.energy < 40) { act(s, "rest", []); continue; }
-      var pid = P_ORDER.filter(function (id) { return id !== "partner" && id !== "agent" && id !== "press"; }).sort(function (a, b) { return bond(s, a) - bond(s, b); })[0];
-      var a = PEOPLE[pid].acts.filter(function (x) { return !x.cost || x.cost * scale(s) <= s.money * 0.2; })[0] || PEOPLE[pid].acts[0];
-      if (!start(s, pid, a.id, true)) act(s, "rest", []);
-    }
+    if (s.energy < 40) act(s, "rest", []);
+    l.texts.forEach(function (t, i) { if (!t.done) reply(s, i, 0); }); // fast forward keeps in touch
   }
 
   /* After each game: winning together builds the room. */
@@ -586,60 +796,84 @@
     chem(s, "team", won ? 1.5 : -1);
     if (started) { chem(s, "ol", won ? 0.8 : -0.5); chem(s, "wr", won ? 0.8 : -0.5); }
     l.form = H.clamp((l.form || 0) + (won ? 1 : -1), -3, 3);
+    if (H.chance(s, 0.3)) pushText(s, H.pick(s, P_ORDER), won ? "win" : "loss");
   }
 
   /* ---------- screens ---------- */
+  function arcLine(s, id) {
+    var l = ensure(s), n = l.arc[id] || 0;
+    if (l.arcDone[id]) return "Story complete";
+    return "Story " + n + "/3";
+  }
   function personCard(s, id, btn) {
     var p = person(s, id), v = Math.round(bond(s, id)), lv = perkLevel(s, id), perks = PEOPLE[id].perks;
     return { id: "life:page:p-" + id, name: p.name, role: PEOPLE[id].role, trait: PEOPLE[id].trait, color: PEOPLE[id].color,
-      bond: v, tier: tierName(id, v), tierIdx: tierIdx(v), perk: lv ? perks[lv - 1][1] : "Next perk at " + perks[0][0] + ": " + perks[0][1].split(": ")[0],
-      perkOn: !!lv, here: p.idle === 0, drifting: p.idle >= 3 && v > 0 };
+      bond: v, tier: tierName(id, v), tierIdx: tierIdx(v), perk: arcLine(s, id) + " | " + (lv ? perks[lv - 1][1] : "Next perk at " + perks[0][0]),
+      perkOn: !!lv, here: p.wk === ensure(s).wk, drifting: false };
   }
-
+  function unread(s) { return ensure(s).texts.filter(function (t) { return !t.done; }).length; }
   function nav(s, btn, here) {
-    var items = [["home", "People"], ["phone", "Phone"], ["money", "Money"], ["goals", "Milestones"]].map(function (x) {
+    var u = unread(s);
+    var items = [["home", "People"], ["phone", "Phone" + (u ? " (" + u + ")" : "")], ["money", "Money and Home"], ["goals", "Memories"]].map(function (x) {
       return { id: "life:page:" + x[0], label: x[1], on: here === x[0] };
     });
     return { t: "options", items: items };
   }
   function header(s, here, btn) {
-    var l = ensure(s), left = Math.max(0, SLOTS - l.used);
     return [nav(s, btn, here),
-      { t: "pips", label: "Hangouts left", n: left, of: SLOTS },
       { t: "chips", items: [["Energy", Math.round(s.energy) + "%", s.energy < 35 ? "bad" : ""], ["Fans", String(Math.round(s.pop)), ""], ["Cash", H.money(s.money), ""]] }];
+  }
+  function storyHint(s) {
+    var l = ensure(s), open = P_ORDER.filter(function (id) { return (l.arc[id] || 0) < 3; }), done = Object.keys(l.arcDone).length;
+    return done + " of " + P_ORDER.length + " storylines finished. " + (open.length ? "New chapters arrive on their own as the season goes on; closer friends get deeper stories." : "Every story is told.");
   }
 
   function view(s, btn) {
     var l = ensure(s), page = l.page || "home", open = canAct(s), b = [], m = mods(s);
-    var left = l.used < SLOTS;
     if (page.indexOf("p-") === 0 && PEOPLE[page.slice(2)]) {
-      var id = page.slice(2), p = person(s, id), meta = PEOPLE[id], v = Math.round(bond(s, id));
+      var id = page.slice(2), p = person(s, id), meta = PEOPLE[id], v = Math.round(bond(s, id)), seen = p.wk === l.wk;
       b.push({ t: "options", items: [{ id: "life:page:home", label: "< Everyone" }] });
       b.push({ t: "people", items: [personCard(s, id, btn)], solo: true });
+      b.push({ t: "heading", text: "Their story" });
+      b.push({ t: "list", items: ARCS[id].map(function (a, i) { return ((l.arc[id] || 0) > i ? "[x] " : "[ ] ") + ((l.arc[id] || 0) > i ? a.t : "???"); }) });
+      b.push({ t: "text", text: l.arcDone[id] ? ARC_DONE[id] : "Chapters unlock as your bond grows. " + meta.trait + "." });
       b.push({ t: "heading", text: "What it unlocks" });
       b.push({ t: "list", items: meta.perks.map(function (x) { return (v >= x[0] ? "[x] " : "[ ] ") + x[1] + (v >= x[0] ? "" : " (needs " + x[0] + ")"); }) });
-      b.push({ t: "heading", text: "Spend time" });
-      b.push({ t: "text", text: open ? (left ? "Pick something to do with " + p.short + ". It costs one of your " + SLOTS + " weekly hangouts." : "No hangouts left this week. Next week.") : "Finish what's on screen first." });
+      b.push({ t: "heading", text: "Hang out" });
+      b.push({ t: "text", text: open ? (seen ? "You already spent time with " + p.short + " this week." : "Free to do, once a week per person. Entirely optional.") : "Finish what's on screen first." });
       b.push({ t: "choices", items: meta.acts.map(function (a) {
         var cost = (a.cost || 0) * scale(s);
-        return btn("life:hang:" + id + ":" + a.id, fill(a.name, p), { desc: a.desc + (cost ? " (" + H.money(cost) + ")" : ""), disabled: !open || !left || cost > s.money });
+        return btn("life:hang:" + id + ":" + a.id, fill(a.name, p), { desc: a.desc + (cost ? " (" + H.money(cost) + ")" : ""), disabled: !open || seen || cost > s.money });
       }) });
       return { title: p.name, blocks: b, actions: [] };
     }
     if (page === "phone") {
       b = header(s, "phone", btn);
-      b.push({ t: "text", text: "Fans see what you post. Big names get bigger swings. " + (l.form > 1 ? "You're riding a hot streak." : l.form < -1 ? "A losing streak makes every post riskier." : "") });
+      b.push({ t: "heading", text: "Messages" });
+      if (l.texts.length) {
+        l.texts.slice(0, 5).forEach(function (t, i) {
+          var pp = l.people[t.pid];
+          b.push({ t: "text", text: pp.name + ": " + t.line + (t.done ? "   [" + REPLIES[t.reply][0].toLowerCase() + "]" : "") });
+          if (!t.done) b.push({ t: "choices", items: REPLIES.map(function (r, ri) { return btn("life:reply:" + i + ":" + ri, r[0], { desc: ri === 2 ? "No reply." : "Bond +" + r[1] }); }) });
+        });
+      } else b.push({ t: "text", text: "No messages yet. They'll start coming in." });
+      b.push({ t: "heading", text: "Your feed" });
+      b.push({ t: "text", text: "Fans see what you post. " + (l.form > 1 ? "You're riding a hot streak." : l.form < -1 ? "A losing streak makes every post riskier." : "Big names get bigger swings.") });
       b.push({ t: "kv", rows: [["Posts so far", String(l.posts)], ["Times gone viral", String(l.viral)], ["Fans", String(Math.round(s.pop))]] });
-      b.push({ t: "heading", text: "Post something" });
-      b.push({ t: "choices", items: POST_ORDER.map(function (k) { return btn("life:post:" + k, POSTS[k].name, { desc: POSTS[k].desc, disabled: !open || !left, danger: k === "trash" }); }) });
-      b.push({ t: "heading", text: "Or take the night" });
-      b.push({ t: "choices", items: [btn("life:rest", "Night off", { desc: "Switch your phone off. Energy +16.", disabled: !open || !left })] });
+      b.push({ t: "choices", items: POST_ORDER.map(function (k) { return btn("life:post:" + k, POSTS[k].name, { desc: POSTS[k].desc, disabled: !open, danger: k === "trash" }); }).concat([btn("life:rest", "Night off", { desc: "Phone off, energy +16. Once a week.", disabled: !open || l.rested === l.wk })]) });
     } else if (page === "money") {
       b = header(s, "money", btn);
       var k = scale(s);
+      b.push({ t: "heading", text: "Your place" });
+      b.push({ t: "text", text: "Own things that make it yours. Each one changes the week a little." });
+      b.push({ t: "choices", items: STYLE_ORDER.map(function (sid) {
+        var d = STYLE[sid], c = d.cost * k;
+        if (l.style[sid]) return btn("life:none:" + sid, (sid === "pet" ? l.style.pet + " the dog" : d.name) + " (yours)", { desc: d.desc, disabled: true });
+        return btn("life:style:" + sid, d.name, { desc: d.desc + " (" + H.money(c) + ")", disabled: !open || c > s.money });
+      }) });
+      b.push({ t: "heading", text: "Sponsors" });
       b.push({ t: "kv", rows: [["Brand deals", l.deals.length + " of " + dealLimit(s)], ["Brand money earned", H.money(l.earned)]] });
       if (l.offers.length) {
-        b.push({ t: "heading", text: "Sponsor offers" });
         var items = [];
         l.offers.forEach(function (o, i) {
           items.push(btn("life:deal:" + i, "Sign with " + o.brand, { desc: H.money(o.pay) + " a week for " + o.term + " weeks", disabled: l.deals.length >= dealLimit(s) }));
@@ -648,7 +882,7 @@
         b.push({ t: "choices", items: items });
       } else b.push({ t: "text", text: "No offers right now. Fans, character and your agent bring them in." });
       if (l.deals.length) b.push({ t: "table", head: ["Sponsor", "Pays", "Weeks left"], rows: l.deals.map(function (d) { return [d.brand, H.money(d.pay) + "/wk", String(d.weeks)]; }) });
-      b.push({ t: "heading", text: "Invest your money" });
+      b.push({ t: "heading", text: "Invest" });
       b.push({ t: "choices", items: V_ORDER.map(function (id2) {
         var vv = VENTURES[id2], c = vv.cost * k;
         if (l.owned[id2]) return btn("life:none:" + id2, vv.name + " (owned)", { desc: vv.desc, disabled: true });
@@ -656,29 +890,33 @@
       }) });
     } else if (page === "goals") {
       b = header(s, "goals", btn);
-      b.push({ t: "text", text: "Each milestone pays out once. " + Object.keys(l.goals).length + " of " + GOALS.length + " done." });
+      b.push({ t: "heading", text: "Memories" });
+      b.push({ t: "text", text: l.keeps.length ? "Moments that stuck with you." : "Nothing here yet. Story chapters and big purchases leave keepsakes." });
+      if (l.keeps.length) b.push({ t: "list", items: l.keeps.slice().reverse().map(function (x) { return x.text; }) });
+      b.push({ t: "heading", text: "Milestones" });
+      b.push({ t: "text", text: Object.keys(l.goals).length + " of " + GOALS.length + " done. Each pays out once." });
       b.push({ t: "list", items: GOALS.map(function (g) { return (l.goals[g.id] ? "[x] " : "[ ] ") + g.name + ": " + g.desc + (l.goals[g.id] ? "" : " (" + g.prog(s) + ")"); }) });
-      if (canRunCaptain(s)) b.push({ t: "choices", items: [btn("life:captain", "Run for team captain", { desc: "Uses a hangout. Needs a tight locker room." })] });
+      if (canRunCaptain(s)) b.push({ t: "choices", items: [btn("life:captain", "Run for team captain", { desc: "Needs a tight locker room." })] });
     } else {
       b = header(s, "home", btn);
       var fx = [];
       if (m.off) fx.push("offense " + (m.off > 0 ? "+" : "") + m.off);
       if (m.grade) fx.push("game grade " + (m.grade > 0 ? "+" : "") + m.grade);
       if (l.captain) fx.push("team captain");
-      b.push({ t: "text", text: left ? "Who do you want to see this week? Every choice in a hangout moves the bond up or down. Close bonds unlock perks." : "That's your hangouts for the week. People notice who you skip." });
+      b.push({ t: "text", text: storyHint(s) });
       b.push({ t: "people", items: P_ORDER.map(function (id2) { return personCard(s, id2, btn); }) });
       b.push({ t: "heading", text: "Locker room" });
       b.push({ t: "bars", rows: [["Chemistry", Math.round(l.chem.team), 100, CHEM_NAME.team.toLowerCase(), ""]] });
       b.push({ t: "text", text: "Effect on the field: " + (fx.join(", ") || "none yet") + "." });
       if (l.log && l.log.length) { b.push({ t: "heading", text: "Recent" }); b.push({ t: "list", items: l.log.slice(0, 4) }); }
-      if (canRunCaptain(s)) b.push({ t: "choices", items: [btn("life:captain", "Run for team captain", { desc: "Uses a hangout. Needs a tight locker room." })] });
+      if (canRunCaptain(s)) b.push({ t: "choices", items: [btn("life:captain", "Run for team captain", { desc: "Needs a tight locker room." })] });
     }
     return { title: "Life", blocks: b, actions: [] };
   }
 
   var QBLife = { bind: bind, ensure: ensure, mods: mods, legacy: legacy, chemFx: chemFx, weekly: weekly, act: act, auto: auto, view: view,
     gameResult: gameResult, choose: choose, sceneView: sceneView, PEOPLE: PEOPLE, P_ORDER: P_ORDER, VENTURES: VENTURES, GOALS: GOALS, SLOTS: SLOTS,
-    CHEM_NAME: CHEM_NAME, bond: bond, perkLevel: perkLevel, start: start, resolve: resolve };
+    CHEM_NAME: CHEM_NAME, ARCS: ARCS, STYLE: STYLE, bond: bond, perkLevel: perkLevel, start: start, resolve: resolve };
   root.QBLife = QBLife;
   if (typeof module !== "undefined" && module.exports) module.exports = QBLife;
 })(typeof window !== "undefined" ? window : globalThis);
