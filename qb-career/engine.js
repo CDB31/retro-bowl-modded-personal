@@ -2644,6 +2644,17 @@
     b.push({ t: "table", head: ["Team", "Record", "Off", "Def"], rows: [
       [myTeamName(s) + rankTag(s, L.myId(s)), s.season.w + "-" + s.season.l, String(me.off), String(me.def)],
       [oppName(g) + rankTag(s, g.opp), recordText(s, g.opp), String(g.off), String(g.def)]] });
+    try { // key players on both sides
+      var rowsFor = function (id) { return L.roster(s, id).slice().sort(function (x, y) { return y.ovr - x.ovr; }).slice(0, 3).map(function (p) { return [p.name, p.pos, String(p.ovr)]; }); };
+      var mine = rowsFor(L.myId(s)), theirs = rowsFor(g.opp), kp = [];
+      for (var ki = 0; ki < 3; ki++) kp.push([(mine[ki] || ["", "", ""]).join(" ").trim() , (theirs[ki] || ["", "", ""]).join(" ").trim()].map(function (x) { return x.replace(/^(.*) (\S+) (\d+)$/, "$1, $2 $3"); }));
+      b.push({ t: "heading", text: "Key players" });
+      b.push({ t: "table", head: [myTeamName(s), oppName(g)], rows: kp });
+      var sl = starLines(s, g);
+      if (sl.length) b.push({ t: "text", text: "Watch for: " + sl.join("; ") + "." });
+    } catch (e) { /* no league at this level */ }
+    var edge = me.off - g.def, edge2 = me.def - g.off;
+    b.push({ t: "text", text: "Your offense is " + (edge >= 4 ? "well ahead of" : edge <= -4 ? "behind" : "even with") + " their defense. Your defense is " + (edge2 >= 4 ? "well ahead of" : edge2 <= -4 ? "behind" : "even with") + " their offense." });
     if (st === "starter") {
       b.push({ t: "text", text: "You're starting. Play the game yourself or sim it." });
       b.push({ t: "options", items: optionButtons(s) });

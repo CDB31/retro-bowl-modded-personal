@@ -184,6 +184,7 @@
     }
     if ((id === "play" || id === "scrim:play" || id === "mk:hsplay") && M.problem()) { notice = M.problem(); return render(); }
     var snapshot = JSON.stringify(state), fromTab = tab, phaseBefore = state.phase;
+    var hadQueue = state.queue.length > 0;
     try {
       var effect = E.act(state, id, payload);
       E.view(state, "career");
@@ -197,7 +198,7 @@
     /* Popups and scenes take over the career desk; when they are done you go back where you were. */
     if (state.queue.length) { if (fromTab !== "career") returnTab = returnTab || fromTab; tab = "career"; }
     else if (returnTab) { tab = returnTab; returnTab = null; }
-    else if (phaseBefore !== state.phase && fromTab === "career") tab = "home";
+    else if (fromTab === "career" && (hadQueue || phaseBefore !== state.phase)) tab = "home"; // popups done, or the game is over: back to the hub
     else tab = fromTab;
     if (tab !== fromTab) fresh = true;
     var keep = tab === fromTab && !/:page:|^lg:(team|player|open)|^records:|^awards:proday/.test(String(id));
@@ -377,7 +378,8 @@
     });
     row.appendChild(menu);
     var pr = currentPrimary(view);
-    var cont = menuBtn((pr ? pr.label.toUpperCase() : "CONTINUE") + " \u25B6", function () { if (pr) send(pr); else go("career"); }, "hot go big");
+    var preview = pr && /^(play|scrim:play)$/.test(pr.id); // games open a matchup preview first
+    var cont = menuBtn((pr ? pr.label.toUpperCase() : "CONTINUE") + " \u25B6", function () { if (pr && !preview) send(pr); else go("career"); }, "hot go big");
     cont.dataset.page = "career"; row.appendChild(cont);
     body.appendChild(row);
   }
