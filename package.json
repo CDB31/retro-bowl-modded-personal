@@ -5,7 +5,7 @@
   "scripts": {
     "start": "npx serve .",
     "dev": "npx serve .",
-    "test": "node tests/career-extras.cjs && node tests/sim-stress.cjs"
+    "test": "node tests/career-extras.cjs && node tests/sim-stress.cjs && node tests/career-progression.cjs"
   },
   "author": "jaxsonbunch",
   "license": "MIT",
