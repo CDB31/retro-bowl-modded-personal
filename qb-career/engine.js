@@ -1847,6 +1847,26 @@
     s.phase = "retired"; s.retireNote = why || "You hung up your cleats.";
   }
 
+  /* Come out of retirement: a year away leaves some rust, then pick a league. */
+  function comebackOk(s) { return s.phase === "retired" && s.age <= 44 && !!s.nfl && s.level === "nfl"; }
+  function comeback(s, league) {
+    if (!comebackOk(s) || ["NFL", "CFL", "UFL"].indexOf(league) < 0) return;
+    s.comebacks = (s.comebacks || 0) + 1;
+    s.age++; s.calYear++;
+    ATTRS.forEach(function (k) { if (s.rb[k] > 1 && chance(s, 0.3 + Math.max(0, s.age - 33) * 0.04)) s.rb[k]--; });
+    ATTRS.forEach(function (k) { s.max[k] = Math.min(s.max[k], s.rb[k] + 1); });
+    sync(s);
+    s.queue = []; s.offers = []; s.triedSpring = {}; s.springPro = null; s.injury = 0; s.energy = 100; s.fa = null; s.post = null;
+    s.flags = {};
+    var line = "After a year away, " + (s.name ? s.name.first + " " + s.name.last : "you") + " is back at age " + s.age + ". The rust shows, and every team knows it.";
+    if (league === "NFL") { s.queue.push({ k: "msg", title: "Comeback", blocks: [{ t: "text", text: line }] }); freeAgency(s, [line]); }
+    else {
+      s.phase = "springMarket";
+      s.queue.push({ k: "msg", title: "Comeback", blocks: [{ t: "text", text: line + " You called the " + league + " about a tryout." }] });
+      springTryout(s, league);
+    }
+  }
+
   /* ---------- fast forward ---------- */
   function fastForward(s) {
     var start = s.season.results.length, guard = 0, wasPost = !!s.post;
@@ -2140,6 +2160,7 @@
           s.offers = []; s.phase = "springMarket"; s.triedSpring = {};
         }
         break;
+      case "comeback": comeback(s, b); break;
       case "springRetire": if (s.phase === "springMarket" || s.phase === "springReturn") retire(s, "You retired from professional football."); break;
       case "startDraft": if (s.phase === "mockFinal") runDraft(s); break;
       case "draftNext": if (s.phase === "draftDay") draftNext(s); break;
@@ -2197,6 +2218,10 @@
   function btn(id, label, extra) { var o = { id: id, label: label }; if (extra) for (var k in extra) o[k] = extra[k]; return o; }
 
   /* What the main menu shows: the schedule as a timeline, your division, and a few meters. */
+  function matchupInfo(s, ng, game) {
+    var me2 = myStrength(s);
+    return { label: ng.label, home: !!ng.home, mine: { name: myTeamName(s), rec: s.season.w + "-" + s.season.l, off: me2.off, def: me2.def }, opp: { name: oppName(ng), rec: recordText(s, ng.opp), off: ng.off, def: ng.def }, game: !!game };
+  }
   function home(s) {
     var o = { nodes: [], cur: 0, table: null, title: "", fans: null, boxes: [], season: null };
     if (!s.name || !s.rb) return o;
@@ -2211,6 +2236,12 @@
         o.table = rows.map(function (t) { return { name: isCollege(s) ? t.id : L.teamName(s, t.id), w: t.w, l: t.l, t: t.t || 0, me: t.id === mine }; });
       }
     } catch (e) { o.table = null; }
+    try {
+      if (s.schedule && s.season && !s.post && s.week < s.schedule.length && (s.phase === "week" || s.phase === "gameday")) {
+        var ng = currentGame(s);
+        if (!ng.bye) o.next = matchupInfo(s, ng, s.phase === "gameday");
+      }
+    } catch (e2) { o.next = null; }
     if (s.season) o.season = { w: s.season.w, l: s.season.l, st: s.season.stats };
     o.fans = Math.round(s.pop || 0);
     o.boxes = [["ENERGY", Math.round(s.energy || 0) + "%"], ["TRUST", s.level === "hs" || s.phase === "recruit" ? "-" : Math.round(s.trust || 0) + ""], ["STATUS", s.starter ? "STARTER" : "BENCH"]];
@@ -2541,6 +2572,11 @@
         b.push({ t: "big", text: !s.nfl.g ? "NEVER MADE THE LEAGUE" : h >= 150 ? "FIRST BALLOT HALL OF FAMER" : h >= 90 ? "HALL OF FAMER" : h >= 50 ? "FRANCHISE LEGEND" : h >= 22 ? "SOLID PRO" : "JOURNEYMAN", tone: h >= 90 ? "gold" : "" });
         b.push({ t: "kv", rows: [["Legacy score", String(h)], ["NFL record as starter", s.nfl.w + "-" + s.nfl.l], ["Passing", s.nfl.yds + " yds, " + s.nfl.td + " TD, " + s.nfl.int + " INT"], ["Rushing", s.nfl.ryds + " yds, " + s.nfl.rtd + " TD"], ["Earnings", money(s.money)]] });
         b.push({ t: "list", items: s.awards.length ? s.awards : ["No awards"] });
+        if (comebackOk(s)) {
+          b.push({ t: "heading", text: "Not done yet?" });
+          b.push({ t: "text", text: "Come back at " + (s.age + 1) + ". You'll be rusty after a year away and teams will notice. Pick where to try." });
+          a.push(btn("comeback:NFL", "Comeback: NFL", { desc: "Free agency. Teams make offers based on what you still have." }), btn("comeback:UFL", "Comeback: UFL", { desc: "Tryout. Easier to make a roster." }), btn("comeback:CFL", "Comeback: CFL", { desc: "Tryout. Spring season, a path back to the NFL." }));
+        }
         break;
     }
     return v;
@@ -2640,10 +2676,7 @@
     if (g.bye) { v.title = "Bye Week"; b.push({ t: "text", text: "No game. Heal up." }); v.actions.push(btn("bye", "Continue", { primary: true })); return; }
     v.title = "Game Day: " + g.label;
     var me = myStrength(s);
-    b.push({ t: "big", text: (g.home ? "vs " : "at ") + oppName(g) });
-    b.push({ t: "table", head: ["Team", "Record", "Off", "Def"], rows: [
-      [myTeamName(s) + rankTag(s, L.myId(s)), s.season.w + "-" + s.season.l, String(me.off), String(me.def)],
-      [oppName(g) + rankTag(s, g.opp), recordText(s, g.opp), String(g.off), String(g.def)]] });
+    b.push({ t: "matchup", info: matchupInfo(s, g, true) });
     try { // key players on both sides
       var rowsFor = function (id) { return L.roster(s, id).slice().sort(function (x, y) { return y.ovr - x.ovr; }).slice(0, 3).map(function (p) { return [p.name, p.pos, String(p.ovr)]; }); };
       var mine = rowsFor(L.myId(s)), theirs = rowsFor(g.opp), kp = [];
