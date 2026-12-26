@@ -2,6 +2,7 @@
    flat colour with hard shadows; two bundled pixel fonts (both SIL OFL, see fonts/). */
 
 @font-face{font-family:"Silkscreen";src:url("fonts/Silkscreen-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Press Start 2P";src:url("fonts/Silkscreen-Regular.ttf") format("truetype");font-display:block}
 @font-face{font-family:"Pixelify Sans";src:url("fonts/PixelifySans-Medium.ttf") format("truetype");font-weight:400 700;font-style:normal;font-display:block}
 
 #qbc,#qbc-final,#qbc-load,#qbc-wait,#qbc-open{
@@ -11,7 +12,7 @@
   font-family:var(--f-body);font-size:16px;color:#fff;line-height:1.35;image-rendering:pixelated;-webkit-font-smoothing:none;letter-spacing:0;
 }
 #qbc,#qbc *,#qbc-final,#qbc-final *,#qbc-load *{box-sizing:border-box}
-#qbc button,#qbc input,#qbc select,#qbc textarea,#qbc-final button{font-family:inherit;color:inherit}
+:where(#qbc button,#qbc input,#qbc select,#qbc textarea,#qbc-final button){font-family:inherit;color:inherit}
 
 #qbc-open{position:fixed;top:60px;right:12px;z-index:9990;font:12px var(--f-disp);color:#fff;background:var(--blue);border:var(--bw) solid #fff;padding:12px 14px;cursor:pointer}
 #qbc-open.gone{display:none}
@@ -41,7 +42,7 @@
 
 /* yellow band: timeline, sub-page pills */
 .rb-band{flex:none;background:var(--band);color:var(--ink);margin:0 -14px;padding:8px 14px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;border-top:var(--bw) solid #fff;border-bottom:var(--bw) solid var(--ink)}
-.rb-band-t{font:14px var(--f-disp)}
+.rb-band-t{font:14px var(--f-disp);text-align:center;width:100%}
 .rb-band.tl{padding:4px 0 6px;display:block}
 .rb-tl{position:relative;display:flex;overflow-x:auto;padding:2px 14px 0;scrollbar-width:none}
 .rb-tl::-webkit-scrollbar{display:none}
@@ -338,7 +339,9 @@ select.rb-input{background:var(--ink)}
   .rb-top-t{font-size:14px;gap:6px}.rb-stars{display:none}
   .rb-chip{min-width:0;padding:4px 6px;font-size:10px}
   .rb-hero-row{grid-template-columns:1fr;gap:8px}.rb-vs{justify-self:center}
-  .rb-menu{gap:6px}.rb-menu .rb-btn{font-size:9px;min-height:44px}
+  .rb-menu{gap:6px}.rb-menu .rb-btn{font-size:9px;min-height:38px;padding:4px 2px}
+  .rb-bottom{gap:6px;padding-top:2px}.rb-bottom .rb-wrench,.rb-btn.go.big{min-height:44px}
+  .rb-node{min-width:120px}.rb-node-mid{max-width:120px;font-size:14px}
   .rb-bottom.actions{flex-wrap:wrap}.rb-bottom.actions .rb-btn{flex:1 1 140px}
   .rb-attr{grid-template-columns:1fr 52px;grid-template-areas:"l v" "p p"}.rb-attr-l{grid-area:l}.rb-attr-v{grid-area:v}.rb-pips{grid-area:p}
   .rb-grid{grid-template-columns:minmax(0,1fr)}
@@ -358,3 +361,5 @@ select.rb-input{background:var(--ink)}
 #qbc.calm .rb-main.enter,#qbc.calm .rb-node.now .rb-dot{animation:none!important}
 #qbc.calm .rb-btn:active:not(:disabled),#qbc.calm .rb-choice:active:not(:disabled){transform:none}
 .qbc-calm .qbc-load-ball,.qbc-calm .qbc-load-t,.qbc-calm .qbc-load-fill{animation:none!important}
+/* dark helmets stay readable on the grass: a pixel outline */
+.rb-hero .rb-team>.rb-icon{filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)}

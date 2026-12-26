@@ -178,7 +178,9 @@
   function close() { isOpen = false; root.classList.remove("open"); setPaused(false); syncButton(); }
   function syncButton() { openBtn.classList.toggle("gone", isOpen || M.running() || M.inMatch()); }
   setInterval(syncButton, 400);
-  function go(t) { if (tab !== t) fresh = true; tab = t; returnTab = null; render(); body.scrollTop = 0; }
+  /* keyboard users start inside the screen: park focus on the scroll area so Tab reaches the first button */
+  function focusMain() { var m = body.querySelector(".rb-main"); if (m) { m.tabIndex = -1; try { m.focus({ preventScroll: true }); } catch (e) { m.focus(); } } }
+  function go(t) { if (tab !== t) fresh = true; tab = t; returnTab = null; render(); body.scrollTop = 0; focusMain(); }
 
   function ask(text, yes) {
     confirmBox.textContent = "";
@@ -398,6 +400,7 @@
   /* The career hub: player card on the left, the next game and league in the middle, season and to-dos on the right. */
   function renderHome() {
     var info = E.headerInfo(state), h = E.home(state), view = E.view(state, "career"), tabs = E.tabs(state), pl = h.player;
+    if (pl) { var tl0 = state.level === "nfl" ? teamByName(pl.team) : null; if (tl0) { pl.c1 = tl0.c1; pl.c2 = tl0.c2; } } // NFL colours come from the shared team table
     body.textContent = ""; body.className = "rb-screen s-home";
     body.appendChild(titleBar("QB CAREER", chip(info.ovr ? info.ovr + " OVR" : "ROOKIE"), chip(h.week || "")));
 
