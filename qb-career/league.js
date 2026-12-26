@@ -175,6 +175,7 @@
         if (p.key !== "me" && last !== parts.slice(1).join(" ")) p.name = parts[0] + " " + last;
       });
     }
+    if (!isCollege(s)) { ensureDrafts(s); list = overlay(s, id, list); }
     return list;
   }
 
@@ -535,11 +536,129 @@
     return all.filter(function (p, i) { return i < 2 && p.delta >= 3; });
   }
 
+
+  /* ---------- the draft: college seniors become pros ----------
+     Each year the best seniors from the college rosters are drafted onto NFL teams.
+     Only the picks are saved (s.world); a drafted player's ratings, age and exit are
+     worked out from the pick, so he stays the same man for his whole career. */
+  var POS_VALUE = { QB: 3, RB: -2, WR: 0, TE: -1, OL: 0, DL: 1, LB: -1, CB: 0, S: -2, K: -14 };
+  function world(s) {
+    if (!s.world) s.world = { last: s.calYear - 5, drafts: {}, pros: {} }; // earlier classes are filled in when first needed
+    return s.world;
+  }
+  var classCache = {};
+  function classOf(s, y) {
+    var tag = seed(s) + "|" + y;
+    if (classCache[tag]) return classCache[tag];
+    var cv = Object.assign({}, s, { level: "college", calYear: y, school: { name: "\u0000none", off: 70, def: 70 } }), out = [];
+    D.COLLEGES.forEach(function (c) {
+      if (c.tier === "juco") return;
+      roster(cv, c.name).forEach(function (p) {
+        if (p.year === 4 && p.pos !== "QB") out.push({ key: p.key, name: p.name, pos: p.pos, school: c.name, ovr: p.ovr, v: p.ovr + bell(stream(p.key + "|scout")) * 2 });
+      });
+    });
+    out.sort(function (a, b) { return b.v - a.v; });
+    classCache[tag] = out;
+    return out;
+  }
+  function proOvr(p) {
+    var r = stream(p.key + "|proovr");
+    return clamp(Math.round(p.ovr * 0.93 - 1 + bell(r) * 2.5), 35, 94);
+  }
+  function runDraft(s, y, opt) {
+    opt = opt || {};
+    var w = world(s);
+    if (w.drafts[y]) return w.drafts[y];
+    for (var yy = w.last + 1; yy < y; yy++) runDraft(s, yy, {});
+    var teams = s.teams || D.NFL, r = stream(seed(s) + "|draft|" + y);
+    var order = D.NFL.map(function (t) { return { uid: t.uid, k: teams[t.uid].off + teams[t.uid].def + r() * 7 }; })
+      .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.uid; });
+    var reserved = {}, pool = classOf(s, y).filter(function (p) { return !(opt.qbs || []).some(function (q) { return q.name === p.name; }); }).slice(), picks = [], need = {};
+    (opt.qbs || []).forEach(function (q) { reserved[q.pick] = { n: q.pick, name: q.name, pos: "QB", school: q.school, qb: true }; });
+    if (opt.userPick) reserved[opt.userPick] = { n: opt.userPick, me: true, pos: "QB" };
+    var taken = {};
+    for (var n = 1; n <= 224; n++) {
+      var team = order[(n - 1) % 32], round = Math.ceil(n / 32);
+      if (reserved[n]) { var rv = reserved[n]; picks.push({ n: n, team: opt.userPick === n ? opt.userTeam : team, name: rv.name || "You", pos: rv.pos, school: rv.school || "", ovr: 0, me: !!rv.me, qb: !!rv.qb }); continue; }
+      var best = null, bs = -999, seen = 0;
+      for (var i = 0; i < pool.length && seen < 14; i++) {
+        var p = pool[i]; if (taken[p.key]) continue; seen++;
+        if (p.pos === "K" && round < 6) continue;
+        if (p.pos === "QB" && round < 2 && n > 40) continue;
+        var cnt = (need[team + p.pos] || 0), sc = p.v + POS_VALUE[p.pos] - cnt * 4 + stream(team + p.key + y)() * 3;
+        if (sc > bs) { bs = sc; best = p; }
+      }
+      if (!best) break;
+      taken[best.key] = 1; need[team + best.pos] = (need[team + best.pos] || 0) + 1;
+      picks.push({ n: n, team: team, key: best.key, name: best.name, pos: best.pos, school: best.school, ovr: best.ovr });
+      if (best.pos !== "QB") { var tp = w.pros[team] || (w.pros[team] = []); tp.push({ key: best.key, name: best.name, pos: best.pos, school: best.school, y0: y + 1, o0: proOvr(best), a0: 22, pick: n }); }
+    }
+    w.drafts[y] = picks.map(function (k) { return [k.n, k.team, k.name, k.pos, k.school, k.ovr, k.me ? 1 : 0]; });
+    w.last = Math.max(w.last, y);
+    Object.keys(w.drafts).forEach(function (k) { if (Number(k) < y - 5) delete w.drafts[k]; });
+    Object.keys(w.pros).forEach(function (k) { w.pros[k] = w.pros[k].filter(function (p) { var st = proNow(p, y + 1); return st.age < 35 && st.ovr >= 45; }).sort(function (p, q) { return proNow(q, y + 1).ovr - proNow(p, y + 1).ovr; }).slice(0, 34); });
+    return w.drafts[y];
+  }
+  function ensureDrafts(s) {
+    if (isCollege(s)) return;
+    var w = world(s);
+    for (var y = w.last + 1; y < s.calYear; y++) runDraft(s, y, {});
+  }
+  /* Where a drafted player stands in a given season. */
+  function proNow(p, year) {
+    var ovr = p.o0, age = p.a0 + (year - p.y0);
+    for (var i = 1; i <= year - p.y0; i++) {
+      var a = p.a0 + i, d = a <= 24 ? 2.5 : a <= 26 ? 1.5 : a <= 29 ? 0 : a <= 31 ? -1 : -2.5;
+      ovr += d + bell(stream(p.key + "|prog" + i)) * 1.3;
+    }
+    return { ovr: clamp(Math.round(ovr), 30, 97), age: age };
+  }
+  function overlay(s, id, list) {
+    var w = s.world; if (!w || !w.pros[id]) return list;
+    var y = s.calYear, add = [];
+    w.pros[id].forEach(function (p) {
+      if (p.y0 > y) return;
+      var st = proNow(p, y);
+      if (st.age >= 35 || (st.age >= 31 && st.ovr < 55) || st.ovr < 42) return;
+      add.push(finishPlayer({ key: "pro|" + p.key, name: p.name, pos: p.pos, age: st.age, year: y - p.y0 + 1, school: p.school, pick: p.pick, rookie: y === p.y0, breakout: false }, st.ovr, p.key + "|" + y));
+    });
+    if (!add.length) return list;
+    var qbs = list.filter(function (p) { return p.pos === "QB"; }), rest = list.filter(function (p) { return p.pos !== "QB"; });
+    add.forEach(function (np) {
+      var same = rest.filter(function (p) { return p.pos === np.pos && !p.school; }).sort(function (a, b) { return a.ovr - b.ovr; })[0];
+      if (same) rest.splice(rest.indexOf(same), 1);
+      rest.push(np);
+    });
+    var out = qbs;
+    DEPTH.forEach(function (d) {
+      if (d[0] === "QB") return;
+      out = out.concat(rest.filter(function (p) { return p.pos === d[0]; }).sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, d[1]));
+    });
+    return out;
+  }
+
+  /* ---------- the injury report: every team, every week ---------- */
+  var HURT = ["hamstring", "ankle", "knee", "shoulder", "concussion", "groin", "calf", "hand"];
+  function injuries(s, id, week) {
+    var list = roster(s, id), starters = [], out = [], y = s.calYear;
+    DEPTH.forEach(function (d) { list.filter(function (p) { return p.pos === d[0]; }).slice(0, STARTERS[d[0]]).forEach(function (p) { if (!p.me) starters.push(p); }); });
+    if (!starters.length) return out;
+    for (var w = Math.max(0, week - 4); w <= week; w++) {
+      var r = stream(seed(s) + "|hurt|" + y + "|" + w + "|" + id), roll = r(), n = roll < 0.52 ? 0 : roll < 0.86 ? 1 : 2;
+      for (var k = 0; k < n; k++) {
+        var p = starters[Math.floor(r() * starters.length)], len = 1 + Math.floor(r() * r() * 7), left = w + len - week;
+        if (left > 0 && !out.some(function (o) { return o.name === p.name; })) out.push({ name: p.name, pos: p.pos, weeks: left, what: HURT[Math.floor(r() * HURT.length)] });
+      }
+    }
+    return out;
+  }
+
   var QBLeague = {
     KITS: KITS, tierOf: tierOf, baseOf: baseOf, LABELS: LABELS, CATEGORIES: CATEGORIES, STAT_NAMES: STAT_NAMES, CONFERENCES: CONFERENCES, DIVISIONS: DIVISIONS,
     teamIds: teamIds, teamName: teamName, myId: myId, groups: groups, groupOf: groupOf, strength: strength, roster: roster,
     fresh: fresh, ensure: ensure, playWeek: playWeek, records: records, groupTable: groupTable, rankings: rankings, rankOf: rankOf,
-    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup, fullLineup: fullLineup, generated: generated, defenders: defenders, stars: stars
+    seeds: seeds, seasonStats: seasonStats, leaders: leaders, lineup: lineup, fullLineup: fullLineup, generated: generated, defenders: defenders, stars: stars,
+    classOf: classOf, runDraft: runDraft, ensureDrafts: ensureDrafts, proNow: proNow, injuries: injuries
   };
   root.QBLeague = QBLeague;
   if (typeof module !== "undefined" && module.exports) module.exports = QBLeague;

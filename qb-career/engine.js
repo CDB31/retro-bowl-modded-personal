@@ -1559,7 +1559,7 @@
       }
     }
     if (mine === null && target <= 250 && chance(s, 0.25)) { mine = ri(s, 193, 224); team = d.order[(mine - 1) % 32]; }
-    d.pick = mine; d.team = team; d.round = 0;
+    d.pick = mine; d.team = team; d.round = 0; var worldQbs = null;
     /* Where the other quarterbacks go. */
     var taken = {}; if (mine) taken[mine] = 1;
     d.others = s.qbClass.map(function (q) {
@@ -1568,6 +1568,7 @@
       taken[n] = 1;
       return { name: q.name, school: q.school, pick: n };
     }).filter(function (q) { return q.pick <= 224; }).sort(function (a, b) { return a.pick - b.pick; });
+    L.runDraft(s, s.calYear, { userPick: mine || 0, userTeam: team, qbs: d.others }); // the whole class goes to the league
     s.phase = "draftDay";
   }
 
@@ -1644,13 +1645,7 @@
     }
     if (onSquad(s)) s.psYears = (s.psYears || 0) + 1;
     s.contract.years--;
-    s.teams.forEach(function (t) {
-      t.off = clamp(t.off + ri(s, -2, 2) + (t.off < 3 ? 1 : t.off > 8 ? -1 : 0), 1, 10);
-      t.def = clamp(t.def + ri(s, -2, 2) + (t.def < 3 ? 1 : t.def > 8 ? -1 : 0), 1, 10);
-      t.qbAge++;
-      if (t.qbAge > 34 && chance(s, (t.qbAge - 34) * 0.22)) { t.qb = randomName(s); t.qbOvr = ri(s, 68, 82); t.qbAge = ri(s, 22, 24); }
-      else t.qbOvr = clamp(t.qbOvr + ri(s, -2, 2) + (t.qbAge < 27 ? 1 : t.qbAge > 33 ? -2 : 0), 64, 95);
-    });
+    tickTeams(s);
     var wasStarter = s.starter;
     var cut = s.contract.years > 0 && ((!wasStarter && ovr(s) < s.rival.ovr - 5 && s.trust < 45 && chance(s, 0.55)) || (s.age >= 35 && ovr(s) < 74 && chance(s, 0.5)));
     /* Update the quarterback room. */
@@ -1676,6 +1671,15 @@
     }
     if (notes.length) s.queue.push({ k: "msg", title: "Offseason News", blocks: [{ t: "text", text: notes.join(" ") }] });
     startSeason(s);
+  }
+  function tickTeams(s) {
+    s.teams.forEach(function (t) {
+      t.off = clamp(t.off + ri(s, -2, 2) + (t.off < 3 ? 1 : t.off > 8 ? -1 : 0), 1, 10);
+      t.def = clamp(t.def + ri(s, -2, 2) + (t.def < 3 ? 1 : t.def > 8 ? -1 : 0), 1, 10);
+      t.qbAge++;
+      if (t.qbAge > 34 && chance(s, (t.qbAge - 34) * 0.22)) { t.qb = randomName(s); t.qbOvr = ri(s, 68, 82); t.qbAge = ri(s, 22, 24); }
+      else t.qbOvr = clamp(t.qbOvr + ri(s, -2, 2) + (t.qbAge < 27 ? 1 : t.qbAge > 33 ? -2 : 0), 64, 95);
+    });
   }
   function seasonGradeFromHistory(s) {
     var h = s.history[s.history.length - 1];
@@ -1849,16 +1853,29 @@
 
   /* Come out of retirement: a year away leaves some rust, then pick a league. */
   function comebackOk(s) { return s.phase === "retired" && s.age <= 44 && !!s.nfl && s.level === "nfl"; }
-  function comeback(s, league) {
-    if (!comebackOk(s) || ["NFL", "CFL", "UFL"].indexOf(league) < 0) return;
-    s.comebacks = (s.comebacks || 0) + 1;
-    s.age++; s.calYear++;
+  function rust(s) {
     ATTRS.forEach(function (k) { if (s.rb[k] > 1 && chance(s, 0.3 + Math.max(0, s.age - 33) * 0.04)) s.rb[k]--; });
     ATTRS.forEach(function (k) { s.max[k] = Math.min(s.max[k], s.rb[k] + 1); });
     sync(s);
+  }
+  /* Sit out a year: the league keeps going without you. */
+  function waitYear(s) {
+    if (!comebackOk(s) || s.age > 43) return;
+    s.retYears = (s.retYears || 0) + 1;
+    s.age++; s.calYear++; rust(s); tickTeams(s);
+    L.ensureDrafts(s);
+    var dr = s.world && s.world.drafts[s.calYear - 1], first = dr && dr[0];
+    var line = "A year goes by. You are " + s.age + ". " + (first ? "The " + (s.calYear - 1) + " draft opened with " + first[2] + " (" + first[3] + ", " + first[4] + ") going #1 to " + nflTeam(first[1]).name + ". " : "") + "The league keeps playing without you.";
+    s.queue.push({ k: "msg", title: "Year " + s.retYears + " Away", blocks: [{ t: "text", text: line }] });
+  }
+  function comeback(s, league) {
+    if (!comebackOk(s) || ["NFL", "CFL", "UFL"].indexOf(league) < 0) return;
+    s.comebacks = (s.comebacks || 0) + 1;
+    if (!s.retYears) { s.age++; s.calYear++; rust(s); tickTeams(s); }
     s.queue = []; s.offers = []; s.triedSpring = {}; s.springPro = null; s.injury = 0; s.energy = 100; s.fa = null; s.post = null;
     s.flags = {};
-    var line = "After a year away, " + (s.name ? s.name.first + " " + s.name.last : "you") + " is back at age " + s.age + ". The rust shows, and every team knows it.";
+    var away = s.retYears || 1; s.retYears = 0;
+    var line = "After " + (away > 1 ? away + " years" : "a year") + " away, " + (s.name ? s.name.first + " " + s.name.last : "you") + " is back at age " + s.age + ". The rust shows, and every team knows it.";
     if (league === "NFL") { s.queue.push({ k: "msg", title: "Comeback", blocks: [{ t: "text", text: line }] }); freeAgency(s, [line]); }
     else {
       s.phase = "springMarket";
@@ -2161,6 +2178,7 @@
         }
         break;
       case "comeback": comeback(s, b); break;
+      case "waitYear": waitYear(s); break;
       case "springRetire": if (s.phase === "springMarket" || s.phase === "springReturn") retire(s, "You retired from professional football."); break;
       case "startDraft": if (s.phase === "mockFinal") runDraft(s); break;
       case "draftNext": if (s.phase === "draftDay") draftNext(s); break;
@@ -2517,6 +2535,9 @@
           var rows = s.draft.others.filter(function (q) { return roundOf(q.pick) <= r; }).map(function (q) { return ["#" + q.pick, nflTeam(s.draft.order[(q.pick - 1) % 32]).name, q.name]; });
           b.push({ t: "heading", text: "Through round " + r + " - quarterbacks taken" });
           b.push(rows.length ? { t: "table", head: ["Pick", "Team", "QB"], rows: rows } : { t: "text", text: "No quarterbacks yet." });
+          var wd = (s.world && s.world.drafts[s.calYear]) || [], top = wd.filter(function (k) { return k[0] <= r * 32 && k[0] > (r - 1) * 32 && !k[6] && k[3] !== "QB"; }).slice(0, 8);
+          b.push({ t: "heading", text: "Round " + r + " picks" });
+          b.push({ t: "table", head: ["Pick", "Team", "Player", "Pos", "School"], rows: top.map(function (k) { return ["#" + k[0], nflTeam(k[1]).name, k[2], k[3], k[4]]; }) });
           b.push({ t: "text", text: "Your phone is quiet..." });
         }
         a.push(btn("draftNext", r ? "Next round" : "Start round 1", { primary: true }));
@@ -2574,7 +2595,8 @@
         b.push({ t: "list", items: s.awards.length ? s.awards : ["No awards"] });
         if (comebackOk(s)) {
           b.push({ t: "heading", text: "Not done yet?" });
-          b.push({ t: "text", text: "Come back at " + (s.age + 1) + ". You'll be rusty after a year away and teams will notice. Pick where to try." });
+          b.push({ t: "text", text: (s.retYears ? "You have been away " + s.retYears + " year" + (s.retYears > 1 ? "s" : "") + ". " : "") + "Each year away costs ratings and teams notice. You can come back at any time until about 45." });
+          if (s.age <= 43) a.push(btn("waitYear", "Sim a year", { desc: "Watch the league go on without you, then decide." }));
           a.push(btn("comeback:NFL", "Comeback: NFL", { desc: "Free agency. Teams make offers based on what you still have." }), btn("comeback:UFL", "Comeback: UFL", { desc: "Tryout. Easier to make a roster." }), btn("comeback:CFL", "Comeback: CFL", { desc: "Tryout. Spring season, a path back to the NFL." }));
         }
         break;
@@ -2678,7 +2700,7 @@
     var me = myStrength(s);
     b.push({ t: "matchup", info: matchupInfo(s, g, true) });
     try { // key players on both sides
-      var rowsFor = function (id) { return L.roster(s, id).slice().sort(function (x, y) { return y.ovr - x.ovr; }).slice(0, 3).map(function (p) { return [p.name, p.pos, String(p.ovr)]; }); };
+      var rowsFor = function (id) { var out = L.injuries(s, id, s.week).map(function (h) { return h.name; }); return L.roster(s, id).filter(function (p) { return out.indexOf(p.name) < 0; }).slice().sort(function (x, y) { return y.ovr - x.ovr; }).slice(0, 3).map(function (p) { return [p.name, p.pos, String(p.ovr)]; }); };
       var mine = rowsFor(L.myId(s)), theirs = rowsFor(g.opp), kp = [];
       for (var ki = 0; ki < 3; ki++) kp.push([(mine[ki] || ["", "", ""]).join(" ").trim() , (theirs[ki] || ["", "", ""]).join(" ").trim()].map(function (x) { return x.replace(/^(.*) (\S+) (\d+)$/, "$1, $2 $3"); }));
       b.push({ t: "heading", text: "Key players" });
@@ -2686,6 +2708,12 @@
       var sl = starLines(s, g);
       if (sl.length) b.push({ t: "text", text: "Watch for: " + sl.join("; ") + "." });
     } catch (e) { /* no league at this level */ }
+    try {
+      var hurt = L.injuries(s, g.opp, s.week);
+      if (hurt.length) b.push({ t: "text", text: "Injury report, " + oppName(g) + ": " + hurt.map(function (h) { return h.name + " (" + h.pos + ", " + h.what + ", " + h.weeks + " wk)"; }).join("; ") + "." });
+      var mineHurt = L.injuries(s, L.myId(s), s.week);
+      if (mineHurt.length) b.push({ t: "text", text: "Your team is missing: " + mineHurt.map(function (h) { return h.name + " (" + h.pos + ", " + h.weeks + " wk)"; }).join("; ") + "." });
+    } catch (e3) { /* college or no league */ }
     var edge = me.off - g.def, edge2 = me.def - g.off;
     b.push({ t: "text", text: "Your offense is " + (edge >= 4 ? "well ahead of" : edge <= -4 ? "behind" : "even with") + " their defense. Your defense is " + (edge2 >= 4 ? "well ahead of" : edge2 <= -4 ? "behind" : "even with") + " their offense." });
     if (st === "starter") {
@@ -2777,11 +2805,32 @@
   function recText(t) { return t.w + "-" + t.l + (t.t ? "-" + t.t : ""); }
   function leagueView(s) {
     L.ensure(s);
-    var v = lg(s), b = [chips("lg:page:", [["standings", "Standings"], ["leaders", "Leaders"], ["teams", "Teams"]], v.page)];
-    if (v.page === "leaders") leadersPage(s, v, b);
+    var v = lg(s), b = [chips("lg:page:", [["standings", "Standings"], ["leaders", "Leaders"], ["teams", "Teams"], ["draft", "Draft"]], v.page)];
+    if (v.page === "draft") draftPage(s, b);
+    else if (v.page === "leaders") leadersPage(s, v, b);
     else if (v.page === "teams") teamsPage(s, v, b);
     else standingsPage(s, v, b);
     return { title: (isCollege(s) ? "College " : "NFL ") + s.calYear, blocks: b, actions: [] };
+  }
+  function draftPage(s, b) {
+    if (isCollege(s)) {
+      var cls = L.classOf(s, s.calYear).slice(0, 24);
+      b.push({ t: "heading", text: "Draft watch: " + s.calYear + " seniors" });
+      b.push({ t: "text", text: "The best seniors in the country. Every year the top of this list is drafted onto NFL rosters, and they will be on those teams when you get there." });
+      b.push({ t: "table", head: ["#", "Player", "Pos", "School", "OVR"], rows: cls.map(function (p, i) { return [String(i + 1), p.name, p.pos, p.school, String(p.ovr)]; }) });
+      return;
+    }
+    L.ensureDrafts(s);
+    var years = s.world ? Object.keys(s.world.drafts).sort() : [], yr = years[years.length - 1];
+    if (!yr) { b.push({ t: "text", text: "No draft class has reached the league yet. After the next draft, the first round shows up here." }); return; }
+    var picks = s.world.drafts[yr].filter(function (k) { return k[0] <= 32; });
+    b.push({ t: "heading", text: yr + " draft: first round" });
+    b.push({ t: "table", head: ["Pick", "Team", "Player", "Pos", "School"], rows: picks.map(function (k) { return ["#" + k[0], nflTeam(k[1]).name, k[2] + (k[6] ? " (you)" : ""), k[3], k[4]]; }) });
+    var mineRook = L.roster(s, L.myId(s)).filter(function (p) { return p.pick; });
+    if (mineRook.length) {
+      b.push({ t: "heading", text: "Drafted by your team" });
+      b.push({ t: "table", head: ["Player", "Pos", "School", "Pick", "OVR"], rows: mineRook.map(function (p) { return [p.name, p.pos, p.school, "#" + p.pick, String(p.ovr)]; }) });
+    }
   }
   function standingsPage(s, v, b) {
     var mine = L.myId(s), table = L.records(s);
