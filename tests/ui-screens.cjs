@@ -52,6 +52,10 @@ const VIEWPORTS = { desktop: [1280, 720], tablet: [820, 1100], mobile: [390, 780
             if (b.right > vw + 1 && !scrollers(n.parentElement)) out.push('overflow-x ' + n.className + ' ' + Math.round(b.right));
             if (n.children.length === 0 && n.textContent.trim() && n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflow === 'hidden' && getComputedStyle(n).textOverflow !== 'ellipsis' && n.tagName !== 'I' && n.tagName !== 'B') out.push('clipped ' + n.className + ' "' + n.textContent.slice(0, 30) + '"');
           });
+          const sc = root.querySelector('.rb-screen'), mn = root.querySelector('.rb-main');
+          if (sc && sc.scrollHeight > sc.clientHeight + 1) out.push('page scrolls: screen ' + sc.scrollHeight + '>' + sc.clientHeight);
+          if (mn && mn.scrollHeight > mn.clientHeight + 1) out.push('page scrolls: main ' + mn.scrollHeight + '>' + mn.clientHeight);
+          if (document.documentElement.scrollHeight > innerHeight + 1) out.push('document scrolls');
           const fam = getComputedStyle(root.querySelector('.rb-screen')).fontFamily;
           if (!/Pixelify|Silkscreen/.test(fam)) out.push('font ' + fam);
           return out.slice(0, 6);

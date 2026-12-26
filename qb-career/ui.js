@@ -19,8 +19,11 @@
   var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
   var isOpen = false, fresh = true, railPick = {};
   var notice = "";
+  var narrow = window.matchMedia ? window.matchMedia("(max-width:700px)") : { matches: false };
+  var panelPick = {};
+  if (narrow.addEventListener) narrow.addEventListener("change", function () { if (isOpen && state) render(); });
   var calm = false; try { calm = localStorage.getItem("qbc_calm") === "1"; } catch (e) {}
-  var SECTIONS = [["player", "CAREER", "1"], ["team", "TEAM", "2"], ["league", "LEAGUE", "3"], ["training", "TRAINING", "4"], ["life", "LIFE", "5"], ["inbox", "INBOX", "6"], ["records", "RECORDS", "7"], ["settings", "SETTINGS", "8"]];
+  var SECTIONS = [["player", "CAREER", "1", "star"], ["team", "TEAM", "2", "helmet"], ["league", "LEAGUE", "3", "ball"], ["training", "TRAINING", "4", "bolt"], ["life", "LIFE", "5", "heart"], ["inbox", "INBOX", "6", "mail"], ["records", "RECORDS", "7", "trophy"], ["settings", "SETTINGS", "8", "gear"]];
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -43,6 +46,11 @@
     wrench: ["......####..", ".....######.", "....###..###", "....###.####", ".....###.##.", "....###.....", "...###......", "..###.......", ".###........", "###.........", "##.........."],
     star: ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##."],
     helmetT: ["....######....", "..##########..", ".############.", ".####.....###.", "###.........##", "###.ooooooo.##", "###.o.....o.##", "###.ooooooo.##", "####.......###", ".###########..", ".##.#.#.#.##..", "..##.#.#.###..", "...#########..", "....#######..."],
+    heart: [".##...##.", "####.####", "#########", "#########", ".#######.", "..#####..", "...###...", "....#...."],
+    mail: ["#########", "##.....##", "#.#...#.#", "#..#.#..#", "#...#...#", "#.......#", "#.......#", "#########"],
+    trophy: ["#########", "#.#####.#", "#.#####.#", ".#######.", "..#####..", "...###...", "....#....", ".#######."],
+    gear: ["...###...", ".#.###.#.", "..#####..", "###...###", "###...###", "..#####..", ".#.###.#.", "...###..."],
+    bolt: ["....###..", "...###...", "..###....", ".#######.", "...###...", "..###....", ".###.....", "###......"],
     hand: [".....#....", "..#..#.#..", ".##..#.##.", ".##.###.##", ".#########", ".#########", "..########", "...#######", "....######", "....#####."]
   };
   var iconCache = {};
@@ -388,7 +396,8 @@
     var menu = el("nav", "rb-menu"); menu.setAttribute("aria-label", "Sections");
     SECTIONS.forEach(function (sec) {
       var avail = sec[0] === "settings" || tabs.some(function (x) { return x[0] === sec[0]; });
-      var b = menuBtn(sec[1], function () { go(sec[0]); }, "t-" + sec[0] + (tab === sec[0] ? " on" : ""));
+      var b = button("", "rb-btn t-" + sec[0] + (tab === sec[0] ? " on" : ""), function () { go(sec[0]); });
+      b.appendChild(icon(sec[3], "#ffffff", "#000", 2)); b.appendChild(el("span", "t", sec[1]));
       b.dataset.page = sec[0]; b.title = sec[1] + " (" + sec[2] + ")"; b.disabled = !avail; b.setAttribute("aria-label", sec[1]);
       if (tab === sec[0]) b.setAttribute("aria-current", "page");
       if (sec[0] === "inbox" && unread) b.appendChild(el("span", "rb-badge", String(unread)));
@@ -423,9 +432,9 @@
     var main = el("div", "rb-main home" + (fresh ? " enter" : "")); fresh = false;
     if (notice) main.appendChild(el("p", "rb-note bad", notice));
     var dash = el("div", "rb-dash");
+    function area(node, name, label) { node.classList.add("a-" + name); node.dataset.label = label; dash.appendChild(node); return node; }
 
-    /* left: who you are */
-    var left = el("div", "rb-col-l"), pp = panel("PLAYER", ""), card = el("div", "rb-pcard");
+    var pp = panel("PLAYER", ""), card = el("div", "rb-pcard");
     if (pl) {
       var pt = el("div", "rb-portrait"); pt.appendChild(portrait(pl.name, pl.c1, pl.c2, 8)); card.appendChild(pt);
       var who = el("div", ""); who.appendChild(el("div", "rb-pname", pl.name)); who.appendChild(el("div", "rb-pstage", pl.stage)); card.appendChild(who);
@@ -436,15 +445,16 @@
     mt.appendChild(meterRow("ENERGY", Math.round(state.energy || 0), 100, Math.round(state.energy || 0) + "%", ""));
     if (state.level !== "hs" && state.phase !== "recruit") mt.appendChild(meterRow("TRUST", Math.round(state.trust || 0), 100, String(Math.round(state.trust || 0)), ""));
     mt.appendChild(meterRow("FANS", h.fans || 0, 100, (h.fans || 0) + "%", ""));
-    card.appendChild(mt); pp.appendChild(card); left.appendChild(pp);
-    dash.appendChild(left);
+    card.appendChild(mt); pp.appendChild(card); area(pp, "pl", "Player");
 
-    /* centre: next game, division */
-    var cen = el("div", "rb-col-c");
-    if (h.next) { h.next.mineLook = pl ? { c1: pl.c1, c2: pl.c2 } : null; cen.appendChild(heroEl(h.next)); }
-    else { var np = panel("NEXT", ""); np.appendChild(el("div", "rb-led", view.title)); np.appendChild(el("p", "rb-say", h.week ? h.week : "")); cen.appendChild(np); }
+    var hero;
+    if (h.next) { h.next.mineLook = pl ? { c1: pl.c1, c2: pl.c2 } : null; hero = heroEl(h.next); }
+    else { hero = panel("NEXT", ""); hero.appendChild(el("div", "rb-led", view.title)); if (h.week) hero.appendChild(el("p", "rb-say", h.week)); }
+    area(hero, "hero", "Next game");
+
+    var sp = panel(h.table ? h.title : "SEASON", "stand");
     if (h.table) {
-      var sp = panel(h.title, "stand"), tb = el("table", "rb-stand"), hd = el("tr");
+      var tb = el("table", "rb-stand"), hd = el("tr");
       ["", "W", "L", "T"].forEach(function (x) { hd.appendChild(el("th", "", x)); }); tb.appendChild(hd);
       h.table.forEach(function (tt) {
         var r = el("tr", tt.me ? "me" : ""), nm = el("td", "nm"), lk = teamByName(tt.name);
@@ -452,26 +462,27 @@
         nm.appendChild(document.createTextNode(tt.name)); r.appendChild(nm);
         r.appendChild(el("td", "", String(tt.w))); r.appendChild(el("td", "", String(tt.l))); r.appendChild(el("td", "", String(tt.t))); tb.appendChild(r);
       });
-      sp.appendChild(tb); cen.appendChild(sp);
-    }
+      sp.appendChild(tb);
+    } else sp.appendChild(el("p", "rb-empty", "No league table yet."));
+    area(sp, "stand", "League");
+
     var mp = panel("MESSAGES", "msgs");
     if (h.messages.length) h.messages.forEach(function (m) {
       var mb = button("", "rb-mailrow" + (m.read ? "" : " new"), function () { go("inbox"); }); mb.dataset.page = "inbox";
       mb.appendChild(el("span", "s", m.subject)); mb.appendChild(el("span", "f", m.from)); mp.appendChild(mb);
     }); else mp.appendChild(el("p", "rb-empty", "No messages yet."));
-    cen.appendChild(mp); dash.appendChild(cen);
+    area(mp, "msg", "Messages");
 
-    /* right: season and decisions */
-    var right = el("div", "rb-col-r");
-    var se = [["RECORD", h.record], ["WEEK", h.week || "-"]];
-    right.appendChild(statPanel("SEASON", se.concat(h.stats)));
+    area(statPanel("SEASON", [["RECORD", h.record], ["WEEK", h.week || "-"]].concat(h.stats)), "se", "Season");
+
     var dp = panel("TO DO", "todo"), tl = el("div", "rb-todo");
     if (h.todo.length) h.todo.forEach(function (x) {
       var b = button("", "rb-btn", function () { go(x.tab); }); b.dataset.page = x.tab;
       b.appendChild(el("span", "", x.label)); b.appendChild(el("span", "go", "\u25B6")); tl.appendChild(b);
     }); else tl.appendChild(el("p", "rb-empty", "Nothing waiting. Play on."));
-    dp.appendChild(tl); right.appendChild(dp); dash.appendChild(right);
-    main.appendChild(dash); body.appendChild(main);
+    dp.appendChild(tl); area(dp, "td", "To do");
+    var dashEl = switcher("home", dash);
+    main.appendChild(dashEl); body.appendChild(main);
 
     /* bottom: files, the eight sections, and PLAY */
     var row = el("div", "rb-bottom");
@@ -537,6 +548,20 @@
       body.appendChild(row);
     }
   }
+  /* On a phone only one panel shows at a time, picked from a row of buttons, so the page never scrolls. */
+  function switcher(key, grid) {
+    var kids = Array.prototype.slice.call(grid.children);
+    if (!narrow.matches || kids.length < 2) return grid;
+    var sel = Math.max(0, Math.min(kids.length - 1, panelPick[key] || 0));
+    var wrap = el("div", "rb-switcher"), row = el("div", "rb-pills-row rb-switch-row");
+    kids.forEach(function (k, i) {
+      var tt = k.querySelector(".rb-panel-t"), lab = (tt ? tt.textContent : k.dataset.label || (i ? "More " + i : "Main"));
+      var pb = button(lab.toUpperCase(), "rb-pill" + (i === sel ? " on" : ""), function () { panelPick[key] = i; render(); });
+      pb.dataset.panel = String(i); row.appendChild(pb);
+      if (i !== sel) k.classList.add("off");
+    });
+    wrap.appendChild(row); wrap.appendChild(grid); return wrap;
+  }
   function buildPanels(blocks) {
     var grid = el("div", "rb-grid"), cur = null;
     function open(title) { cur = panel(title, title ? "" : "bare"); grid.appendChild(cur); return cur; }
@@ -549,7 +574,8 @@
       cur.appendChild(block(b));
       if (b.t === "table" || b.t === "mail" || b.t === "people" || b.t === "create" || b.t === "share" || b.t === "week" || b.t === "plan" || b.t === "cards" || b.t === "bracket") cur.classList.add("wide");
     });
-    return grid;
+    grid.dataset.count = String(grid.children.length);
+    return switcher(tab + ":" + (railPick[tab] || 0), grid);
   }
   function render() { if (!state) return renderSlots(); renderPage(); }
 
@@ -675,6 +701,7 @@
         r.forEach(function (c, ci) {
           var td = el("td", ""), txt = String(c), lk = teamByName(txt), head = String(b.head[ci] || "");
           if (lk) { td.appendChild(helmetOf(lk.c1, lk.c2, 2)); td.appendChild(document.createTextNode(txt)); }
+          else if (/^(Player|Name|QB|Recruit|Rival)$/i.test(head) && /[A-Za-z]{2,}/.test(txt) && txt.length < 40) { td.appendChild(portrait(txt.replace(/ \(you\)$/, ""), "#2c5fe6", "#0a1c66", 2)); td.appendChild(document.createTextNode(txt)); }
           else if (/^(OVR|OFF|DEF|RTG|RATING|OVERALL)$/i.test(head) && /^\d{1,3}$/.test(txt)) {
             td.className = "bar"; var cb = el("span", "rb-cbar"), tk = el("i"), fl = el("b"); fl.style.width = Math.max(4, Math.min(100, Number(txt))) + "%"; tk.appendChild(fl); cb.appendChild(tk); cb.appendChild(el("span", "", txt)); td.appendChild(cb);
           } else td.textContent = txt;

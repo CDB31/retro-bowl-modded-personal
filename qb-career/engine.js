@@ -2271,7 +2271,7 @@
     o.record = s.season ? s.season.w + "-" + s.season.l : "0-0";
     o.week = weekText(s);
     var st = s.season && s.season.stats;
-    if (st && (st.att || st.ratt || st.gs)) {
+    if (st) {
       o.stats = [["CMP/ATT", st.cmp + "/" + st.att], ["PASS YDS", String(st.yds)], ["TD / INT", st.td + " / " + st.int], ["RUSH YDS", String(st.ryds || 0)], ["RUSH TD", String(st.rtd || 0)], ["STARTS", String(st.gs || 0)]];
     } else o.stats = [];
     var items = (s.inbox || []).slice().sort(function (a, b) { return (a.read ? 1 : 0) - (b.read ? 1 : 0); }).slice(0, 3);
