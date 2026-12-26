@@ -1013,7 +1013,9 @@
   function finishGame(s, res, played, fast) {
     var g = currentGame(s), st = status(s), notes = [];
     var won = res.my > res.opp, tie = res.my === res.opp;
-    addRecord(s.season, res.my, res.opp);
+    var postG = !!s.post; // playoff games are tracked apart from the regular season
+    if (postG) { s.season.pst = s.season.pst || emptyStats(); addRecord(s.season.pst, res.my, res.opp); }
+    else addRecord(s.season, res.my, res.opp);
     var grade = null, xpGot = 0;
     var career = isCollege(s) ? s.college : s.nfl;
 
@@ -1021,7 +1023,7 @@
       grade = gameGrade(res.qb, won, isCollege(s));
       if (res.started) grade = clamp(grade + Life.mods(s).grade, 0, 100);
       Life.gameResult(s, won, res.started);
-      [s.season.stats, career].forEach(function (t) {
+      (postG ? [s.season.pst, career.post || (career.post = emptyStats())] : [s.season.stats, career]).forEach(function (t) {
         t.g++; addStats(t, res.qb);
         if (res.started) { t.gs++; addRecord(t, res.my, res.opp); }
       });
@@ -1292,7 +1294,8 @@
     if (isCollege(s)) { if (cumGpa(s) >= 3.5 && st.gs >= 6) award("Academic All-American"); }
     else s.money += OffField.income(s, s.contract.salary);
     s.history.push({ year: s.calYear, level: s.level, yr: s.year, team: myTeamName(s), rec: s.season.w + "-" + s.season.l + (s.season.t ? "-" + s.season.t : ""),
-      gs: st.gs, yds: st.yds, td: st.td, int: st.int, ryds: st.ryds, rtd: st.rtd, grade: grade, ovr: ovr(s) });
+      gs: st.gs, yds: st.yds, td: st.td, int: st.int, ryds: st.ryds, rtd: st.rtd, grade: grade, ovr: ovr(s), post: s.season.pst && s.season.pst.g ? s.season.pst : null,
+      cmp: st.cmp, att: st.att, g: st.g });
     var rl = Rec.levelOf(s);
     Rec.season(s, rl, st, recordMail(s));
     Rec.career(s, rl, isCollege(s) ? s.college : s.nfl, recordMail(s));
@@ -2923,8 +2926,22 @@
 
   function historyView(s) {
     var b = [];
-    if (s.history.length) b.push({ t: "table", head: ["Year", "Team", "W-L", "GS", "Yds", "TD", "INT", "Grd"], rows: s.history.map(function (h) { return [String(h.year), h.team, h.rec, String(h.gs), String(h.yds), String(h.td), String(h.int), h.grade ? letter(h.grade) : "-"]; }) });
+    function line(t) { return [String(t.g), t.w + "-" + t.l + (t.t ? "-" + t.t : ""), t.cmp + "/" + t.att, String(t.yds), String(t.td), String(t.int), t.ryds + (t.rtd ? ", " + t.rtd + " TD" : "")]; }
+    var HEAD = ["GP", "W-L", "Cmp/Att", "Yds", "TD", "INT", "Rush"];
+    b.push({ t: "heading", text: "Regular season" });
+    if (s.history.length) b.push({ t: "table", head: ["Year", "Team", "W-L", "GS", "Cmp/Att", "Yds", "TD", "INT", "Grd"], rows: s.history.map(function (h) { return [String(h.year), h.team, h.rec, String(h.gs), (h.cmp !== undefined ? h.cmp + "/" + h.att : "-"), String(h.yds), String(h.td), String(h.int), h.grade ? letter(h.grade) : "-"]; }) });
     else b.push({ t: "text", text: "No completed seasons yet." });
+    var posts = s.history.filter(function (h) { return h.post; });
+    b.push({ t: "heading", text: "Postseason" });
+    if (posts.length) b.push({ t: "table", head: ["Year", "Team"].concat(HEAD), rows: posts.map(function (h) { return [String(h.year), h.team].concat(line(h.post)); }) });
+    else b.push({ t: "text", text: "No playoff games yet." });
+    var tot = [];
+    [["College", s.college], ["Pro", s.nfl]].forEach(function (x) {
+      var c = x[1]; if (!c || !c.g) { if (!(c && c.post && c.post.g)) return; }
+      if (c.g) tot.push([x[0] + " regular season"].concat(line(c)));
+      if (c.post && c.post.g) tot.push([x[0] + " postseason"].concat(line(c.post)));
+    });
+    if (tot.length) { b.push({ t: "heading", text: "Career totals" }); b.push({ t: "table", head: [""].concat(HEAD), rows: tot }); }
     if (s.awards.length) { b.push({ t: "heading", text: "Trophy case" }); b.push({ t: "list", items: s.awards }); }
     return { title: "Career History", blocks: b, actions: [] };
   }
