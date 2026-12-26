@@ -438,3 +438,55 @@
 @media (prefers-reduced-motion:reduce){
   .rb-page.enter,.rb-main.enter,.rb-btn.go.big,.rb-node.now,.qbc-load-ball,.qbc-load-t{animation:none!important;transition:none!important}
 }
+
+
+/* Retro Bowl pixel typography: keep every career screen, including
+   form controls and nested text, in the same arcade typeface. */
+#qbc, #qbc *, #qbc-final, #qbc-final *, #qbc-open, #qbc-wait,
+#qbc-load, #qbc-load * {
+  font-family:"Press Start 2P",monospace !important;
+  font-weight:400;
+  font-synthesis:none;
+}
+#qbc button, #qbc input, #qbc textarea, #qbc select,
+#qbc-final button {font-family:inherit !important}
+#qbc {
+  background:#2c5fe6;
+  --blue:#2c5fe6;--deep:#1744b5;--ink:#0a1c66;
+  --gold:#ffe14d;--yellow:#d9d300;
+}
+#qbc .rb-panel {
+  background:var(--blue);border:3px solid #fff;border-radius:5px;
+  box-shadow:0 0 0 2px var(--ink);
+}
+#qbc .rb-panel-t {
+  background:var(--blue);color:#fff;border:0;box-shadow:none;
+  padding:0 7px;top:-9px;border-radius:0;
+}
+#qbc .rb-band {background:var(--yellow);color:#101010;box-shadow:none;border:0}
+#qbc .rb-btn, #qbc .rb-choice, #qbc .rb-day-h, #qbc .rb-tile,
+#qbc .rb-contact, #qbc .rb-msg, #qbc .rb-stat {
+  background:var(--blue);border:3px solid #fff;border-radius:5px;
+  box-shadow:0 0 0 2px var(--ink);
+}
+#qbc .rb-btn.hot, #qbc .rb-choice.on, #qbc .rb-pills-row .rb-pill.on {
+  background:var(--yellow);color:var(--ink);border-color:#fff;
+}
+#qbc .rb-choice.on .rb-choice-d {color:var(--ink)}
+#qbc .rb-say, #qbc .rb-list, #qbc .rb-kv, #qbc .rb-table,
+#qbc .rb-choice-d, #qbc .rb-msg-b, #qbc .rb-crole, #qbc .rb-cperk,
+#qbc .rb-msg-f, #qbc .rb-day-m, #qbc .rb-file-info,
+#qbc .rb-file-line, #qbc .rb-file-date, #qbc .rb-stand {
+  font-size:10px;line-height:1.9;letter-spacing:0;
+}
+#qbc .rb-input, #qbc .rb-area {font-size:11px;line-height:1.9}
+#qbc .rb-table td, #qbc .rb-table th {font-size:9px;line-height:1.8}
+#qbc .rb-tile {font-size:10px;line-height:1.9}
+#qbc .rb-hero, #qbc .rb-btn.hot {background-color:var(--blue)}
+#qbc .rb-btn.hot {background:var(--yellow)}
+#qbc .rb-choice-l, #qbc .rb-cname, #qbc .rb-msg-s {line-height:1.8}
+@media(max-width:600px){
+  #qbc .rb-say, #qbc .rb-list, #qbc .rb-kv, #qbc .rb-table,
+  #qbc .rb-choice-d, #qbc .rb-msg-b {font-size:8px;line-height:1.9}
+  #qbc .rb-table td, #qbc .rb-table th {font-size:8px}
+}
