@@ -19,6 +19,8 @@
   var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
   var isOpen = false, fresh = true, railPick = {};
   var notice = "";
+  var calm = false; try { calm = localStorage.getItem("qbc_calm") === "1"; } catch (e) {}
+  var SECTIONS = [["player", "CAREER", "1"], ["team", "TEAM", "2"], ["league", "LEAGUE", "3"], ["training", "TRAINING", "4"], ["life", "LIFE", "5"], ["inbox", "INBOX", "6"], ["records", "RECORDS", "7"], ["settings", "SETTINGS", "8"]];
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -29,7 +31,6 @@
   function button(label, cls, onClick) {
     var b = el("button", cls, label);
     b.type = "button";
-    b.tabIndex = -1;
     b.onclick = onClick;
     return b;
   }
@@ -41,6 +42,7 @@
     ball: ["......####....", "....########..", "...###..#####.", "..###.#.#.####", ".####.#.#.####", ".###..#.#..###", ".###.#####.###", ".###..#.#..###", ".####.#.#.####", "..####.#.#.###", "...#########..", "....#######...", "......####...."],
     wrench: ["......####..", ".....######.", "....###..###", "....###.####", ".....###.##.", "....###.....", "...###......", "..###.......", ".###........", "###.........", "##.........."],
     star: ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##."],
+    helmetT: ["....######....", "..##########..", ".############.", ".####.....###.", "###.........##", "###.ooooooo.##", "###.o.....o.##", "###.ooooooo.##", "####.......###", ".###########..", ".##.#.#.#.##..", "..##.#.#.###..", "...#########..", "....#######..."],
     hand: [".....#....", "..#..#.#..", ".##..#.##.", ".##.###.##", ".#########", ".#########", "..########", "...#######", "....######", "....#####."]
   };
   var iconCache = {};
@@ -50,10 +52,38 @@
     var rows = ART[kind] || ART.helmet;
     var w = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0), c = document.createElement("canvas");
     c.width = w; c.height = rows.length; var g = c.getContext("2d");
-    rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] === "#") { g.fillStyle = fg; g.fillRect(x, y, 1, 1); } });
+    rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] === "#" || r[x] === "o") { g.fillStyle = r[x] === "#" ? fg : bg; g.fillRect(x, y, 1, 1); } });
     iconCache[key] = c.toDataURL(); iconCache[key + "w"] = (w * px) + "px";
     img.src = iconCache[key]; img.style.width = iconCache[key + "w"];
     return img;
+  }
+  /* Team colours: colleges have them; NFL teams get a stable pair drawn from their abbreviation. */
+  var teamMap = null;
+  function hashOf(str) { var h = 2166136261; str = String(str); for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function teamByName(name) {
+    if (!teamMap) {
+      teamMap = {}; var D = window.QBData || {};
+      (D.NFL || []).forEach(function (t) { var h = hashOf(t.tla) % 360; teamMap[t.name] = { tla: t.tla, c1: "hsl(" + h + ",68%,48%)", c2: "hsl(" + ((h + 150) % 360) + ",30%,92%)" }; });
+      (D.COLLEGES || []).forEach(function (c) { teamMap[c.name] = { tla: c.tla, c1: c.c1, c2: c.c2 }; });
+    }
+    return teamMap[String(name).replace(/^(vs|at)\s+/i, "")] || null;
+  }
+  function helmetOf(c1, c2, px) { return icon("helmetT", c1 || "#ffe14d", c2 || "#0a1c66", px || 3); }
+  /* A 12x12 pixel face. Same name, same face. */
+  function portrait(name, c1, c2, px) {
+    var h = hashOf(name || "QB"), key = "pt" + h + c1 + c2 + px, img = el("img", "rb-icon"); img.alt = ""; img.draggable = false;
+    if (!iconCache[key]) {
+      var skins = ["#f1c9a0", "#e0a97a", "#c68a5b", "#9b6a43", "#6e4a2f"], hairs = ["#1c1209", "#3a2410", "#6b4423", "#d9b24c", "#8a2b14"];
+      var skin = skins[h % 5], hair = hairs[(h >> 3) % 5], c = document.createElement("canvas"); c.width = 12; c.height = 12;
+      var g = c.getContext("2d"); function px1(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+      px1(0, 0, 12, 12, c2 || "#0a1c66"); px1(0, 9, 12, 3, c1 || "#2c5fe6"); px1(4, 8, 4, 2, skin);
+      px1(3, 2, 6, 7, skin); px1(2, 3, 1, 3, skin); px1(9, 3, 1, 3, skin); px1(3, 1, 6, 2, hair);
+      if ((h >> 6) % 3 === 0) px1(2, 2, 1, 3, hair), px1(9, 2, 1, 3, hair);
+      px1(4, 5, 1, 1, "#10143a"); px1(7, 5, 1, 1, "#10143a"); px1(5, 7, 2, 1, "#a8553f");
+      if ((h >> 9) % 4 === 0) px1(4, 7, 4, 1, hair);
+      iconCache[key] = c.toDataURL();
+    }
+    img.src = iconCache[key]; img.style.width = (12 * px) + "px"; img.style.height = (12 * px) + "px"; return img;
   }
   /* three stars either side of a title, filled by rating like the reference menu: red, white, dark */
   function starTrio(n, flip) {
@@ -113,20 +143,36 @@
   var body = el("div", "rb-screen"), confirmBox = el("div", "rb-confirm");
   app.appendChild(body); root.appendChild(app); root.appendChild(confirmBox);
   document.body.appendChild(root);
+  function applyCalm() { root.classList.toggle("calm", calm); document.body.classList.toggle("qbc-calm", calm); }
+  applyCalm();
 
   /* Keep clicks and typing away from the game underneath. */
   ["keydown", "keyup", "keypress", "mousedown", "mouseup", "click", "pointerdown", "pointerup", "touchstart", "touchmove", "touchend", "wheel"].forEach(function (type) {
     root.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
     openBtn.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
   });
-  /* Keyboard: Enter takes the CONTINUE button, Escape goes back to the main menu. */
-  document.addEventListener("keydown", function (e) {
+  /* Keyboard: Enter takes the PLAY button, Escape goes back, 1-8 jump to a section, arrows move between buttons. */
+  function onKey(e) {
+    if (e._qbc) return; e._qbc = true;
     if (!isOpen || !state || e.ctrlKey || e.metaKey || e.altKey) return;
     var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") return;
-    if (confirmBox.classList.contains("show")) return;
-    if (e.key === "Enter") { var pb = body.querySelector(".rb-go:not(:disabled)"); if (pb) { pb.click(); e.preventDefault(); } }
-    else if (e.key === "Escape" && tab !== "home" && !state.queue.length) { go("home"); e.preventDefault(); }
-  });
+    if (confirmBox.classList.contains("show")) { if (e.key === "Escape") { confirmBox.classList.remove("show"); e.preventDefault(); } return; }
+    var focusedBtn = e.target && e.target.tagName === "BUTTON";
+    if (e.key === "Enter" && !focusedBtn) { var pb = body.querySelector(".rb-go:not(:disabled)"); if (pb) { pb.click(); e.preventDefault(); } }
+    else if (e.key === "Escape" && tab !== "home" && !state.queue.length && state.name && state.phase !== "commit") { go("home"); e.preventDefault(); }
+    else if (/^[1-8]$/.test(e.key) && !state.queue.length && state.name && state.phase !== "commit") {
+      var sec = SECTIONS[Number(e.key) - 1], ok = sec && (sec[0] === "settings" || E.tabs(state).some(function (x) { return x[0] === sec[0]; }));
+      if (ok) { go(sec[0]); e.preventDefault(); }
+    } else if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
+      var list = Array.prototype.slice.call(body.querySelectorAll("button:not(:disabled),[tabindex='0']")).filter(function (n) { return n.offsetParent !== null; });
+      if (!list.length) return;
+      var i = list.indexOf(document.activeElement), d = /Right|Down/.test(e.key) ? 1 : -1;
+      var next = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
+      next.focus(); e.preventDefault();
+    }
+  }
+  document.addEventListener("keydown", onKey);
+  root.addEventListener("keydown", onKey); // the shield above stops keys at root, so listen here too
   function setPaused(p) { if (typeof window._cg4 === "boolean") window._cg4 = p; }
   function open() { isOpen = true; tab = state && state.queue.length ? "career" : "home"; root.classList.add("open"); openBtn.classList.add("gone"); setPaused(true); render(); }
   function close() { isOpen = false; root.classList.remove("open"); setPaused(false); syncButton(); }
@@ -153,6 +199,8 @@
     done(false);
   }
   function send(item, payload) {
+    if (item.id === "ui:files") return leaveSlot();
+    if (item.id === "ui:calm") { calm = !calm; try { localStorage.setItem("qbc_calm", calm ? "1" : "0"); } catch (e) {} applyCalm(); return render(); }
     if (item.confirm) return ask(item.confirm, function () { perform(item.id, payload); });
     perform(item.id, payload);
   }
@@ -267,7 +315,8 @@
     var hrow = el("div", "rb-hero-row");
     var side = function (t, gold) {
       var d = el("div", "rb-team" + (gold ? " me" : ""));
-      d.appendChild(icon("helmet", gold ? "#ffe14d" : "#ff6b7a", "#000", 5));
+      var tc = gold ? (nx.mineLook || null) : teamByName(t.name);
+      d.appendChild(tc ? helmetOf(tc.c1, tc.c2, 5) : icon("helmet", gold ? "#ffe14d" : "#ff6b7a", "#000", 5));
       d.appendChild(el("div", "rb-team-n", t.name)); d.appendChild(el("div", "rb-team-r", t.rec));
       [["OFF", t.off], ["DEF", t.def]].forEach(function (x) {
         var r = el("div", "rb-mini-bar"); r.appendChild(el("span", "", x[0]));
@@ -328,12 +377,29 @@
     return pr && /play|kick|game|sim/i.test(pr.label) ? pr : null;
   }
 
-  /* The main menu, laid out like the Retro Bowl one. */
+  function statPanel(title, rows, cls) {
+    var p = panel(title, cls || ""), g = el("div", "rb-statgrid");
+    rows.forEach(function (r) { var c = el("div", "rb-sg"); c.appendChild(el("span", "l", r[0])); c.appendChild(el("span", "v", r[1])); g.appendChild(c); });
+    p.appendChild(g); return p;
+  }
+  function navButtons(tabs, unread) {
+    var menu = el("nav", "rb-menu"); menu.setAttribute("aria-label", "Sections");
+    SECTIONS.forEach(function (sec) {
+      var avail = sec[0] === "settings" || tabs.some(function (x) { return x[0] === sec[0]; });
+      var b = menuBtn(sec[1], function () { go(sec[0]); }, "t-" + sec[0] + (tab === sec[0] ? " on" : ""));
+      b.dataset.page = sec[0]; b.title = sec[1] + " (" + sec[2] + ")"; b.disabled = !avail; b.setAttribute("aria-label", sec[1]);
+      if (tab === sec[0]) b.setAttribute("aria-current", "page");
+      if (sec[0] === "inbox" && unread) b.appendChild(el("span", "rb-badge", String(unread)));
+      menu.appendChild(b);
+    });
+    return menu;
+  }
+
+  /* The career hub: player card on the left, the next game and league in the middle, season and to-dos on the right. */
   function renderHome() {
-    var info = E.headerInfo(state), h = E.home(state), view = E.view(state, "career"), tabs = E.tabs(state);
+    var info = E.headerInfo(state), h = E.home(state), view = E.view(state, "career"), tabs = E.tabs(state), pl = h.player;
     body.textContent = ""; body.className = "rb-screen s-home";
-    body.appendChild(titleBar("QB CAREER", chip(info.ovr ? info.ovr + " OVR" : "ROOKIE"), chip(info.info.split(" | ")[0] || "")));
-    if (info.stars) { var st = body.firstChild.querySelector(".rb-top-t"); st.title = info.stars + " stars"; }
+    body.appendChild(titleBar("QB CAREER", chip(info.ovr ? info.ovr + " OVR" : "ROOKIE"), chip(h.week || "")));
 
     /* timeline: yellow band with a node for every game */
     var band = el("div", "rb-band tl");
@@ -341,7 +407,7 @@
       var line = el("div", "rb-tl"), track = el("div", "rb-tl-line");
       line.appendChild(track);
       h.nodes.forEach(function (n, i) {
-        var nd = el("div", "rb-node" + (n.done ? " done" : i === h.cur ? " now" : ""));
+        var nd = el("div", "rb-node" + (n.done ? " done" : i === h.cur ? " now" : "") + (/^L/i.test(n.res || "") ? " loss" : ""));
         nd.appendChild(el("div", "rb-node-top", n.top)); nd.appendChild(el("div", "rb-node-mid", n.mid));
         nd.appendChild(el("div", "rb-dot")); nd.appendChild(el("div", "rb-node-res", n.res || (i === h.cur ? "NEXT" : "")));
         line.appendChild(nd);
@@ -351,50 +417,64 @@
     } else band.appendChild(el("div", "rb-band-t", view.title));
     body.appendChild(band);
 
-    var main = el("div", "rb-main home");
+    var main = el("div", "rb-main home" + (fresh ? " enter" : "")); fresh = false;
     if (notice) main.appendChild(el("p", "rb-note bad", notice));
-    if (h.next) main.appendChild(heroEl(h.next));
-    var cols = el("div", "rb-cols");
-    /* left: your division, or your season if there is no league yet */
-    var left = panel(h.table ? h.title : "SEASON", "stand");
-    if (h.table) {
-      var tb = el("table", "rb-stand"), hd = el("tr");
-      ["", "W", "L", "T"].forEach(function (x) { hd.appendChild(el("th", "", x)); }); tb.appendChild(hd);
-      h.table.forEach(function (t) { var r = el("tr", t.me ? "me" : ""); r.appendChild(el("td", "nm", t.name)); r.appendChild(el("td", "", String(t.w))); r.appendChild(el("td", "", String(t.l))); r.appendChild(el("td", "", String(t.t))); tb.appendChild(r); });
-      left.appendChild(tb);
-    } else {
-      var se = h.season, rows = [["RECORD", se ? se.w + "-" + se.l : "0-0"], ["PHASE", String(view.title).toUpperCase()]];
-      if (se && se.st && se.st.att) rows.push(["PASSING", se.st.cmp + "/" + se.st.att + " " + se.st.yds + " YDS"], ["TD / INT", se.st.td + " / " + se.st.int]);
-      var tb2 = el("table", "rb-stand");
-      rows.forEach(function (r) { var tr = el("tr"); tr.appendChild(el("td", "nm", r[0])); tr.appendChild(el("td", "r", r[1])); tb2.appendChild(tr); });
-      left.appendChild(tb2);
-    }
-    cols.appendChild(left);
-    /* right: fans bar and three small boxes */
-    var right = el("div", "rb-right");
-    var fans = panel("FANS " + h.fans + "%", "fans");
-    var fb = el("div", "rb-fansbar"); fb.appendChild(icon("hand", "#ff8c3a", "#000", 3));
-    var tr2 = el("div", "rb-fanstrack"), ff = el("div", "rb-fansfill"); ff.style.width = Math.max(2, Math.min(100, h.fans)) + "%"; tr2.appendChild(ff); fb.appendChild(tr2);
-    fans.appendChild(fb); right.appendChild(fans);
-    var boxes = el("div", "rb-boxes");
-    h.boxes.forEach(function (b) { var bx = panel(b[0], "mini"); bx.appendChild(el("div", "rb-mini-v", b[1])); boxes.appendChild(bx); });
-    right.appendChild(boxes); cols.appendChild(right);
-    main.appendChild(cols);
-    body.appendChild(main);
+    var dash = el("div", "rb-dash");
 
-    /* the bottom row: wrench, menu buttons, CONTINUE */
+    /* left: who you are */
+    var left = el("div", "rb-col-l"), pp = panel("PLAYER", ""), card = el("div", "rb-pcard");
+    if (pl) {
+      var pt = el("div", "rb-portrait"); pt.appendChild(portrait(pl.name, pl.c1, pl.c2, 8)); card.appendChild(pt);
+      var who = el("div", ""); who.appendChild(el("div", "rb-pname", pl.name)); who.appendChild(el("div", "rb-pstage", pl.stage)); card.appendChild(who);
+      var tm = el("div", "rb-pteam"); tm.appendChild(helmetOf(pl.c1, pl.c2, 3)); tm.appendChild(el("span", "abbr", pl.abbr)); tm.appendChild(el("span", "", pl.team)); card.appendChild(tm);
+      var ov = el("div", "rb-ovrrow"), ovl = el("div", ""); ovl.appendChild(el("div", "l", "OVERALL")); ovl.appendChild(starRow(pl.stars)); ov.appendChild(ovl); ov.appendChild(el("div", "n", String(pl.ovr || "-"))); card.appendChild(ov);
+    }
+    var mt = el("div", "rb-meters");
+    mt.appendChild(meterRow("ENERGY", Math.round(state.energy || 0), 100, Math.round(state.energy || 0) + "%", ""));
+    if (state.level !== "hs" && state.phase !== "recruit") mt.appendChild(meterRow("TRUST", Math.round(state.trust || 0), 100, String(Math.round(state.trust || 0)), ""));
+    mt.appendChild(meterRow("FANS", h.fans || 0, 100, (h.fans || 0) + "%", ""));
+    card.appendChild(mt); pp.appendChild(card); left.appendChild(pp);
+    dash.appendChild(left);
+
+    /* centre: next game, division */
+    var cen = el("div", "rb-col-c");
+    if (h.next) { h.next.mineLook = pl ? { c1: pl.c1, c2: pl.c2 } : null; cen.appendChild(heroEl(h.next)); }
+    else { var np = panel("NEXT", ""); np.appendChild(el("div", "rb-led", view.title)); np.appendChild(el("p", "rb-say", h.week ? h.week : "")); cen.appendChild(np); }
+    if (h.table) {
+      var sp = panel(h.title, "stand"), tb = el("table", "rb-stand"), hd = el("tr");
+      ["", "W", "L", "T"].forEach(function (x) { hd.appendChild(el("th", "", x)); }); tb.appendChild(hd);
+      h.table.forEach(function (tt) {
+        var r = el("tr", tt.me ? "me" : ""), nm = el("td", "nm"), lk = teamByName(tt.name);
+        if (lk) nm.appendChild(helmetOf(lk.c1, lk.c2, 2)); else if (tt.me && pl) nm.appendChild(helmetOf(pl.c1, pl.c2, 2));
+        nm.appendChild(document.createTextNode(tt.name)); r.appendChild(nm);
+        r.appendChild(el("td", "", String(tt.w))); r.appendChild(el("td", "", String(tt.l))); r.appendChild(el("td", "", String(tt.t))); tb.appendChild(r);
+      });
+      sp.appendChild(tb); cen.appendChild(sp);
+    }
+    var mp = panel("MESSAGES", "msgs");
+    if (h.messages.length) h.messages.forEach(function (m) {
+      var mb = button("", "rb-mailrow" + (m.read ? "" : " new"), function () { go("inbox"); }); mb.dataset.page = "inbox";
+      mb.appendChild(el("span", "s", m.subject)); mb.appendChild(el("span", "f", m.from)); mp.appendChild(mb);
+    }); else mp.appendChild(el("p", "rb-empty", "No messages yet."));
+    cen.appendChild(mp); dash.appendChild(cen);
+
+    /* right: season and decisions */
+    var right = el("div", "rb-col-r");
+    var se = [["RECORD", h.record], ["WEEK", h.week || "-"]];
+    right.appendChild(statPanel("SEASON", se.concat(h.stats)));
+    var dp = panel("TO DO", "todo"), tl = el("div", "rb-todo");
+    if (h.todo.length) h.todo.forEach(function (x) {
+      var b = button("", "rb-btn", function () { go(x.tab); }); b.dataset.page = x.tab;
+      b.appendChild(el("span", "", x.label)); b.appendChild(el("span", "go", "\u25B6")); tl.appendChild(b);
+    }); else tl.appendChild(el("p", "rb-empty", "Nothing waiting. Play on."));
+    dp.appendChild(tl); right.appendChild(dp); dash.appendChild(right);
+    main.appendChild(dash); body.appendChild(main);
+
+    /* bottom: files, the eight sections, and PLAY */
     var row = el("div", "rb-bottom");
-    var wr = button("", "rb-wrench", leaveSlot); wr.title = "Saves and files"; wr.appendChild(icon("wrench", "#ffffff", "#000", 3)); row.appendChild(wr);
-    var NAMES = { inbox: "INBOX", player: "PLAYER", life: "LIFE", league: "LEAGUE", team: "TEAM", records: "RECORDS" };
-    var menu = el("div", "rb-menu");
-    tabs.forEach(function (x) {
-      if (x[0] === "career") return;
-      var m = /\((\d+)\)/.exec(x[1]);
-      var b = menuBtn(NAMES[x[0]] || x[1].toUpperCase(), function () { go(x[0]); }, "t-" + x[0]);
-      b.dataset.page = x[0]; if (m) b.appendChild(el("span", "rb-badge", m[1]));
-      menu.appendChild(b);
-    });
-    row.appendChild(menu);
+    var wr = button("", "rb-wrench", leaveSlot); wr.title = "Save files"; wr.setAttribute("aria-label", "Save files"); wr.appendChild(icon("wrench", "#ffffff", "#000", 3)); row.appendChild(wr);
+    var unreadN = 0; tabs.forEach(function (x) { var m = x[0] === "inbox" && /\((\d+)\)/.exec(x[1]); if (m) unreadN = Number(m[1]); });
+    row.appendChild(navButtons(tabs, unreadN));
     var pr = currentPrimary(view);
     var preview = pr && /^(play|scrim:play)$/.test(pr.id); // games open a matchup preview first
     var cont = menuBtn((pr ? pr.label.toUpperCase() : "CONTINUE") + " \u25B6", function () { if (pr && !preview) send(pr); else go("career"); }, "hot go big");
@@ -402,14 +482,27 @@
     body.appendChild(row);
   }
 
+  /* Settings: files, motion, keys. Only the UI's own preferences live here. */
+  function settingsView() {
+    var b = [];
+    b.push({ t: "heading", text: "Save files" });
+    b.push({ t: "text", text: "Your career saves by itself after every step. Switch files here; nothing is lost." });
+    b.push({ t: "choices", items: [{ id: "ui:files", label: "Save files", desc: "Back to the three save slots." }] });
+    b.push({ t: "heading", text: "Motion" });
+    b.push({ t: "choices", items: [{ id: "ui:calm", label: calm ? "Reduced motion: ON" : "Reduced motion: OFF", desc: "Turns off blinking and sliding. Your device setting is respected too." }] });
+    b.push({ t: "heading", text: "Keys" });
+    b.push({ t: "keys", rows: [["1-8", "Jump to a section"], ["ENTER", "Play or continue"], ["ESC", "Back to the hub"], ["ARROWS", "Move between buttons"], ["TAB", "Move forward"], ["SPACE", "Press a focused button"]] });
+    return { title: "Settings", blocks: b, actions: [] };
+  }
+
   /* Every other screen: a title bar with a back button, the page, and the action buttons underneath. */
   function renderPage() {
     var info = E.headerInfo(state), tabs = E.tabs(state), creating = !state.name || state.phase === "commit";
     if (creating) tab = "career";
-    else if (!tabs.some(function (t) { return t[0] === tab; })) tab = "home";
+    else if (tab !== "settings" && !tabs.some(function (t) { return t[0] === tab; })) tab = "home";
     if (tab === "home") return renderHome();
-    var view = E.view(state, tab);
-    var TITLES = { career: view.title, inbox: "INBOX", player: "PLAYER", life: "LIFE", league: "LEAGUE", team: "TEAM", records: "RECORDS" };
+    var view = tab === "settings" ? settingsView() : E.view(state, tab);
+    var TITLES = { career: view.title, inbox: "INBOX", player: "CAREER", training: "TRAINING", life: "LIFE", league: "LEAGUE", team: "TEAM", records: "RECORDS", settings: "SETTINGS" };
     var back = menuBtn("\u25C0 HOME", function () { if (state.queue.length && tab === "career") return; go("home"); }, "back");
     back.dataset.page = "home";
     if ((state.queue.length || creating) && tab === "career") back.disabled = true;
@@ -451,7 +544,7 @@
       if (!cur || (cur.classList.contains("bare") && !(ctl && cur.dataset.ctl))) open(null);
       if (ctl) cur.dataset.ctl = "1";
       cur.appendChild(block(b));
-      if (b.t === "table" || b.t === "mail" || b.t === "people" || b.t === "create" || b.t === "share" || b.t === "week" || b.t === "plan" || b.t === "cards") cur.classList.add("wide");
+      if (b.t === "table" || b.t === "mail" || b.t === "people" || b.t === "create" || b.t === "share" || b.t === "week" || b.t === "plan" || b.t === "cards" || b.t === "bracket") cur.classList.add("wide");
     });
     return grid;
   }
@@ -500,6 +593,25 @@
       d.appendChild(menuBtn("LOAD CODE", function () { if (!inp.value.trim()) return; send({ id: "share:import", confirm: "Replace your current career with this save code?" }, inp.value); }, "small"));
       return d;
     },
+    keys: function (b) { var d = el("div", "rb-keys"); b.rows.forEach(function (r) { d.appendChild(el("kbd", "", r[0])); d.appendChild(el("span", "", r[1])); }); return d; },
+    bracket: function (b) {
+      var d = el("div", "rb-bracket");
+      b.rounds.forEach(function (r) {
+        var col = el("div", "rb-bcol"); col.appendChild(el("h5", "", String(r.name).toUpperCase()));
+        r.games.forEach(function (g) {
+          var gm = el("div", "rb-bgame");
+          g.forEach(function (tm) {
+            var row = el("div", "rb-bteam" + (tm.me ? " me" : "") + (tm.name === "TBD" ? " tbd" : ""));
+            if (tm.seed) row.appendChild(el("span", "sd", String(tm.seed)));
+            var lk = teamByName(tm.name); if (lk) row.appendChild(helmetOf(lk.c1, lk.c2, 2));
+            row.appendChild(el("span", "", tm.name)); gm.appendChild(row);
+          });
+          col.appendChild(gm);
+        });
+        d.appendChild(col);
+      });
+      return d;
+    },
     rating: function (b) { var d = el("div", "rb-rating"); d.appendChild(starRow(b.stars)); d.appendChild(el("div", "rb-rating-n", String(b.ovr))); d.appendChild(el("div", "rb-rating-l", "OVERALL")); return d; },
     attrs: function (b) {
       var d = el("div", "rb-attrs");
@@ -536,8 +648,7 @@
       b.items.forEach(function (p) {
         var card = el("div", "rb-contact" + (p.here ? " here" : "") + (p.drifting ? " drift" : "")); card.dataset.action = p.id;
         if (!b.solo) card.onclick = function () { send({ id: p.id }); };
-        var av = el("span", "rb-avatar", p.name.replace(/^(Coach|Your) /, "").split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase());
-        av.style.background = p.color; card.appendChild(av);
+        var av = el("span", "rb-avatar"); av.style.background = p.color; av.appendChild(portrait(p.name, p.color, "#0a1c66", 4)); card.appendChild(av);
         var mid = el("span", "rb-cmid");
         mid.appendChild(el("span", "rb-cname", p.name));
         mid.appendChild(el("span", "rb-crole", p.role));
@@ -558,7 +669,14 @@
       b.head.forEach(function (h) { tr.appendChild(el("th", "", h)); }); t.appendChild(tr);
       b.rows.forEach(function (r, i) {
         var row = el("tr", i === b.hi || (b.marks && b.marks[i]) ? "hi" : "");
-        r.forEach(function (c) { row.appendChild(el("td", "", c)); });
+        r.forEach(function (c, ci) {
+          var td = el("td", ""), txt = String(c), lk = teamByName(txt), head = String(b.head[ci] || "");
+          if (lk) { td.appendChild(helmetOf(lk.c1, lk.c2, 2)); td.appendChild(document.createTextNode(txt)); }
+          else if (/^(OVR|OFF|DEF|RTG|RATING|OVERALL)$/i.test(head) && /^\d{1,3}$/.test(txt)) {
+            td.className = "bar"; var cb = el("span", "rb-cbar"), tk = el("i"), fl = el("b"); fl.style.width = Math.max(4, Math.min(100, Number(txt))) + "%"; tk.appendChild(fl); cb.appendChild(tk); cb.appendChild(el("span", "", txt)); td.appendChild(cb);
+          } else td.textContent = txt;
+          row.appendChild(td);
+        });
         if (b.act) { row.className += " tap"; row.dataset.action = b.act[i]; row.onclick = function () { send({ id: b.act[i] }); }; }
         t.appendChild(row);
       });
