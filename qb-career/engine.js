@@ -2243,8 +2243,56 @@
     var me2 = myStrength(s);
     return { label: ng.label, home: !!ng.home, mine: { name: myTeamName(s), rec: s.season.w + "-" + s.season.l, off: me2.off, def: me2.def }, opp: { name: oppName(ng), rec: recordText(s, ng.opp), off: ng.off, def: ng.def }, game: !!game };
   }
+  /* Everything the career hub shows, read from the existing state. Nothing here is stored. */
+  function teamLook(s) {
+    var tla = "QB", c1 = "#ffe14d", c2 = "#0a1c66", name = "";
+    if (s.level === "nfl" || s.level === "retired" || (s.phase === "retired" && s.teamUid !== undefined && s.teamUid !== null)) {
+      var t = nflTeam(s.teamUid); if (t) { tla = t.tla; name = t.name; }
+    } else if (s.level === "college" && s.school) {
+      var c = college(s.school.name); if (c) { tla = c.tla; c1 = c.c1; c2 = c.c2; name = c.name; }
+    } else if (s.hs) { name = s.hs.name; tla = String(name).split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 3).toUpperCase() || "HS"; }
+    return { abbr: tla, c1: c1, c2: c2, name: name };
+  }
+  function stageText(s) {
+    if (s.phase === "retired") return "Retired";
+    if (s.level === "hs" || s.phase === "recruit" || s.phase === "commit") return "High school senior";
+    if (s.level === "college") return (YEAR_NAMES[s.year] || "College") + " in college";
+    return "NFL, age " + s.age;
+  }
+  function weekText(s) {
+    if (s.phase === "retired") return "RETIRED";
+    if (s.post) return "PLAYOFFS";
+    if (s.schedule && s.week < s.schedule.length && (s.phase === "week" || s.phase === "gameday")) return "WEEK " + (s.week + 1) + " OF " + s.schedule.length;
+    return String(s.phase || "").replace(/([A-Z])/g, " $1").toUpperCase();
+  }
+  function dashboard(s, o) {
+    var hi = headerInfo(s), look = teamLook(s);
+    o.player = { name: hi.name, stage: stageText(s), ovr: hi.ovr || 0, stars: hi.stars || 0, age: s.age || 0, abbr: look.abbr, c1: look.c1, c2: look.c2, team: look.name, arch: s.arch || "" };
+    o.record = s.season ? s.season.w + "-" + s.season.l : "0-0";
+    o.week = weekText(s);
+    var st = s.season && s.season.stats;
+    if (st && (st.att || st.ratt || st.gs)) {
+      o.stats = [["CMP/ATT", st.cmp + "/" + st.att], ["PASS YDS", String(st.yds)], ["TD / INT", st.td + " / " + st.int], ["RUSH YDS", String(st.ryds || 0)], ["RUSH TD", String(st.rtd || 0)], ["STARTS", String(st.gs || 0)]];
+    } else o.stats = [];
+    var items = (s.inbox || []).slice().sort(function (a, b) { return (a.read ? 1 : 0) - (b.read ? 1 : 0); }).slice(0, 3);
+    o.messages = items.map(function (m) { return { id: m.id, subject: m.subject || m.label || "Message", from: m.from || "", read: !!m.read }; });
+    var todo = [], un = Inbox.unread(s);
+    if (s.queue && s.queue.length) todo.push({ label: s.queue.length + (s.queue.length === 1 ? " decision waiting" : " decisions waiting"), tab: "career" });
+    if (un) todo.push({ label: un + " unread " + (un === 1 ? "message" : "messages"), tab: "inbox" });
+    if (s.sp > 0 && canUpgrade(s).length && s.phase !== "retired") todo.push({ label: s.sp + " skill " + (s.sp === 1 ? "point" : "points") + " to spend", tab: "training" });
+    if (s.rb) {
+      try {
+        var lf = Life.ensure(s), nt = (lf.texts || []).filter(function (x) { return !x.done; }).length;
+        if (nt) todo.push({ label: nt + " text " + (nt === 1 ? "reply" : "replies") + " waiting", tab: "life" });
+      } catch (e) {}
+    }
+    if (s.injury > 0 && s.inj) todo.push({ label: "Injured: " + s.inj.name, tab: "player" });
+    if (s.level === "nfl" && s.contract && s.contract.years <= 1 && s.phase !== "retired") todo.push({ label: "Contract ends after this season", tab: "player" });
+    if (s.offers && s.offers.length && (s.phase === "offseason" || s.phase === "nflOffseason" || s.phase === "market")) todo.push({ label: s.offers.length + " offers on the table", tab: "career" });
+    o.todo = todo;
+  }
   function home(s) {
-    var o = { nodes: [], cur: 0, table: null, title: "", fans: null, boxes: [], season: null };
+    var o = { nodes: [], cur: 0, table: null, title: "", fans: null, boxes: [], season: null, player: null, record: "0-0", week: "", stats: [], messages: [], todo: [] };
     if (!s.name || !s.rb) return o;
     var done = s.season ? s.season.results.map(function (r) { return { top: String(r[0]), mid: String(r[1]), res: String(r[2]), done: true }; }) : [];
     var rest = (s.schedule && !s.post && s.season) ? s.schedule.slice(s.week).map(function (g) { return { top: g.label, mid: g.bye ? "BYE" : (g.home ? "vs " : "at ") + oppName(g) }; }) : [];
@@ -2265,6 +2313,7 @@
     } catch (e2) { o.next = null; }
     if (s.season) o.season = { w: s.season.w, l: s.season.l, st: s.season.stats };
     o.fans = Math.round(s.pop || 0);
+    try { dashboard(s, o); } catch (e3) { o.player = o.player || null; }
     o.boxes = [["ENERGY", Math.round(s.energy || 0) + "%"], ["TRUST", s.level === "hs" || s.phase === "recruit" ? "-" : Math.round(s.trust || 0) + ""], ["STATUS", s.starter ? "STARTER" : "BENCH"]];
     return o;
   }
@@ -2282,8 +2331,8 @@
   function tabs(s) {
     if (!s.name || s.phase === "commit") return [];
     var un = Inbox.unread(s), inbox = ["inbox", "Inbox" + (un ? " (" + un + ")" : "")];
-    if (s.phase === "recruit") return [["career", "Career"], inbox, ["player", "Player"], ["team", "Team"], ["records", "Records"]];
-    var t = [["career", "Career"], inbox, ["player", "Player"], ["life", "Life"]];
+    if (s.phase === "recruit") return [["career", "Play"], inbox, ["player", "Career"], ["team", "Team"], ["training", "Training"], ["records", "Records"]];
+    var t = [["career", "Play"], inbox, ["player", "Career"], ["training", "Training"], ["life", "Life"]];
     if (s.season || (s.level === "college" && s.school)) t.push(["league", "League"]);
     t.push(["team", "Team"], ["records", "Records"]);
     return t;
@@ -2320,6 +2369,7 @@
     if (tab === "staff" && s.rb) return staffView(s);
     if (tab === "awards" && s.rb) return awardsView(s);
     if (tab === "player") return playerView(s);
+    if (tab === "training") return trainingView(s);
     if (tab === "life" && s.rb) return Life.view(s, btn);
     if (tab === "season") return seasonView(s);
     if (tab === "league") return leagueView(s);
@@ -2749,6 +2799,19 @@
   function playerView(s) {
     var b = [];
     b.push({ t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) });
+    if (s.inj) b = b.concat(Injury.view(s, btn));
+    if (s.biz) b = b.concat(OffField.panel(s, btn));
+    b.push({ t: "bars", rows: [["Energy", Math.round(s.energy), 100, ""], ["Coach trust", Math.round(s.trust || 0), 100, ""], ["Fans", Math.round(s.pop), 100, ""], ["Character", Math.round(s.char), 100, ""]] });
+    var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"], ["Injury risk", injuryRisk(s)], ["Audibles per half", String(audibles(s.rb.iq))]];
+    if (s.level === "nfl") { rows.push(["Contract", s.contract.years + " yr, " + money(s.contract.salary) + "/yr"], ["Drafted", s.draftPick ? "Pick #" + s.draftPick : "Undrafted"]); }
+    rows.push([s.level === "nfl" ? "Earnings" : "NIL money", money(s.money)]);
+    b.push({ t: "kv", rows: rows });
+    return { title: "Career", blocks: b, actions: [] };
+  }
+  /* Ratings, XP, skill points and classes: the things you train. */
+  function trainingView(s) {
+    var b = [];
+    b.push({ t: "rating", ovr: ovr(s), stars: starRating(ovr(s)) });
     b.push(attrBlock(s));
     b.push({ t: "xp", level: s.xl, have: s.xp, need: xpNeeded(s), got: 0 });
     if (isCollege(s) && !canUpgrade(s).length && pips(s.max) > pips(s.rb)) b.push({ t: "text", text: "You've gone as far as college can take you. XP counts again in the NFL, or after a breakout." });
@@ -2757,21 +2820,29 @@
       b.push({ t: "heading", text: "Skill points to spend: " + s.sp });
       b.push(upgradeChoices(s));
     }
-    if (s.inj) b = b.concat(Injury.view(s, btn));
-    if (s.biz) b = b.concat(OffField.panel(s, btn));
-    b.push({ t: "bars", rows: [["Energy", Math.round(s.energy), 100, ""], ["Coach trust", Math.round(s.trust || 0), 100, ""], ["Fans", Math.round(s.pop), 100, ""], ["Character", Math.round(s.char), 100, ""]] });
-    var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"], ["Injury risk", injuryRisk(s)], ["Audibles per half", String(audibles(s.rb.iq))]];
-    if (s.level === "nfl") { rows.push(["Contract", s.contract.years + " yr, " + money(s.contract.salary) + "/yr"], ["Drafted", s.draftPick ? "Pick #" + s.draftPick : "Undrafted"]); }
-    rows.push([s.level === "nfl" ? "Earnings" : "NIL money", money(s.money)]);
-    b.push({ t: "kv", rows: rows });
     if (s.level === "college" && s.classes) {
       b.push({ t: "heading", text: "Classes - term GPA " + gpa(s).toFixed(2) });
       b.push(gradeBars(s));
       if (s.gpaHist.length) b.push({ t: "kv", rows: [["Career GPA", cumGpa(s).toFixed(2)]] });
     }
-    return { title: "Player Card", blocks: b, actions: [] };
+    return { title: "Training", blocks: b, actions: [] };
   }
 
+  /* The playoff tree as it stands: each slot is a team or a first round game; later rounds are open. */
+  function bracketBlock(p) {
+    var seedOf = function (id) { return p.field.indexOf(id) + 1; };
+    var team = function (id) { return id ? { name: String(id), seed: seedOf(id) || 0, me: id === p.me } : { name: "TBD", seed: 0, me: false }; };
+    var cur = p.slots.map(function (x) { return x && x.a ? [team(x.a), team(x.b)] : [team(x)]; });
+    var rounds = [], names = p.rounds || [], r = 0;
+    rounds.push({ name: names[0] || "Round 1", games: cur });
+    var size = cur.length;
+    while (size > 1) {
+      size = Math.ceil(size / 2); r++;
+      var g = []; for (var i = 0; i < size; i++) g.push([team(null), team(null)]);
+      rounds.push({ name: size === 1 ? "Final" : (names[r] || "Round " + (r + 1)), games: g });
+    }
+    return { t: "bracket", rounds: rounds };
+  }
   function seasonView(s) {
     var b = [], st = s.season.stats;
     b.push({ t: "kv", rows: [["Team record", s.season.w + "-" + s.season.l], ["Your starts", String(st.gs)], ["Passing", st.cmp + "/" + st.att + ", " + st.yds + " yds, " + st.td + " TD, " + st.int + " INT"], ["Rushing", st.ratt + " car, " + st.ryds + " yds, " + st.rtd + " TD"], ["Season grade", seasonGrade(s) ? letter(seasonGrade(s)) + " (" + seasonGrade(s) + ")" : "-"]] });
@@ -2779,6 +2850,7 @@
     if (s.post && s.post.field && s.post.type === "playoff") {
       var ps = s.post;
       b.push({ t: "heading", text: (L.tierOf(s) === "d1" ? "CFP" : "Playoff") + " field - you are No. " + ps.seed });
+      if (ps.slots && ps.slots.length) b.push(bracketBlock(ps));
       b.push({ t: "table", head: ["Seed", "Team", ""], rows: ps.field.map(function (id, i) { return [String(i + 1), id, id === ps.me ? "You" : ps.champs.indexOf(id) >= 0 ? "Champion" : ""]; }) });
     }
     if (s.schedule && !s.post && s.week < s.schedule.length && s.phase !== "offseason" && s.phase !== "nflOffseason") {
