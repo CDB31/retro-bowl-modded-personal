@@ -2355,7 +2355,7 @@
       if (s.level === "college" && s.school) p.push({ name: "Draft", view: draftView(s) });
       return p.length ? stack(p) : null;
     }
-    if (tab === "team") return stack([s.rb && s.phase !== "recruit" ? { name: "Staff and Rivals", view: staffView(s) } : null, s.rb ? { name: "Awards", view: awardsView(s) } : null]);
+    if (tab === "team") return stack([rosterReady(s) ? { name: "Roster", view: rosterView(s) } : null, s.rb && s.phase !== "recruit" ? { name: "Staff and Rivals", view: staffView(s) } : null, s.rb ? { name: "Awards", view: awardsView(s) } : null]);
     return null;
   }
 
@@ -2381,6 +2381,31 @@
     return phaseView(s);
   }
 
+  /* Your team's roster as cards: starters first, then everyone else. Reads the same roster the League tab shows. */
+  var ROSTER_SPOTS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1 };
+  var ROSTER_GROUPS = [["Offense", ["QB", "RB", "WR", "TE", "OL"]], ["Defense", ["DL", "LB", "CB", "S"]], ["Special teams", ["K"]]];
+  function rosterReady(s) { try { return !!(s.rb && s.phase !== "recruit" && s.phase !== "commit" && (s.level === "college" || s.level === "nfl") && L.roster(s, L.myId(s)).length); } catch (e) { return false; } }
+  function rosterView(s) {
+    var id = L.myId(s), list = L.roster(s, id), st = L.strength(s, id), b = [];
+    var out = {}; try { L.injuries(s, id, s.week).forEach(function (h) { out[h.name] = h; }); } catch (e) {}
+    var used = {};
+    var rate = { Offense: st.off, Defense: st.def };
+    ROSTER_GROUPS.forEach(function (g) {
+      var cards = [];
+      g[1].forEach(function (pos) {
+        var n = ROSTER_SPOTS[pos], men = list.filter(function (p) { return p.pos === pos; }).slice(0, n);
+        men.forEach(function (p) { used[p.key] = 1; cards.push({ pos: pos, name: p.name, ovr: p.ovr, stars: starRating(p.ovr), me: !!p.me, out: !!out[p.name], act: "lg:open:" + id + ":" + p.key, age: p.age }); });
+      });
+      b.push({ t: "heading", text: g[0] + (rate[g[0]] ? " " + rate[g[0]] : "") });
+      b.push({ t: "roster", players: cards });
+    });
+    var rest = list.filter(function (p) { return !used[p.key]; });
+    if (rest.length) {
+      b.push({ t: "heading", text: "Backups" });
+      b.push({ t: "table", head: ["Pos", "Player", isCollege(s) ? "Yr" : "Age", "OVR"], rows: rest.map(function (p) { return [p.pos, p.name + (p.me ? " (you)" : ""), isCollege(s) ? (YEAR_NAMES[Math.min(p.year, 4)] || "").slice(0, 2) : String(p.age), String(p.ovr)]; }) });
+    }
+    return { title: "Roster", blocks: b, actions: [] };
+  }
   function staffView(s) {
     var b = Staff.view(s, btn);
     b.push({ t: "heading", text: "Rivals" });
@@ -2805,7 +2830,23 @@
     var rows = [["Style", D.ARCHETYPES.filter(function (a) { return a.id === s.arch; })[0].name], ["Age", String(s.age)], ["Scouts' potential", s.pot >= 93 ? "Generational" : s.pot >= 87 ? "Star" : s.pot >= 82 ? "Starter" : "Limited"], ["Injury risk", injuryRisk(s)], ["Audibles per half", String(audibles(s.rb.iq))]];
     if (s.level === "nfl") { rows.push(["Contract", s.contract.years + " yr, " + money(s.contract.salary) + "/yr"], ["Drafted", s.draftPick ? "Pick #" + s.draftPick : "Undrafted"]); }
     rows.push([s.level === "nfl" ? "Earnings" : "NIL money", money(s.money)]);
+    b.push({ t: "heading", text: "Profile" });
     b.push({ t: "kv", rows: rows });
+    /* Objectives and upcoming events are read straight from the career state. */
+    var goals = [], hm = home(s);
+    (hm.todo || []).forEach(function (x) { goals.push(x.label); });
+    if (!s.starter && s.phase !== "retired" && s.level !== "hs") goals.push("Win the starting job (you are No. " + (s.depthRank || depth(s)) + " on the depth chart)");
+    if (s.level === "college" && s.year < 4) goals.push("Reach " + (YEAR_NAMES[s.year + 1] || "the next year") + " eligible and in good standing");
+    b.push({ t: "heading", text: "Objectives" });
+    b.push(goals.length ? { t: "list", items: goals } : { t: "text", text: "Nothing pressing. Play the next game." });
+    if (s.schedule && s.week < s.schedule.length && s.phase !== "retired") {
+      b.push({ t: "heading", text: "Upcoming" });
+      b.push({ t: "table", head: ["Game", "Opponent"], rows: s.schedule.slice(s.week, s.week + 5).map(function (g) { return [g.label, g.bye ? "Bye week" : (g.home ? "vs " : "at ") + oppName(g)]; }) });
+    }
+    b.push({ t: "heading", text: "Milestones" });
+    var ms = (s.awards || []).slice().reverse();
+    if (s.records && s.records.broken) ms.push(s.records.broken + (s.records.broken === 1 ? " record broken" : " records broken"));
+    b.push(ms.length ? { t: "list", items: ms.slice(0, 12) } : { t: "text", text: "No awards yet. Win games, break records and they show up here." });
     return { title: "Career", blocks: b, actions: [] };
   }
   /* Ratings, XP, skill points and classes: the things you train. */
@@ -2845,7 +2886,9 @@
   }
   function seasonView(s) {
     var b = [], st = s.season.stats;
+    b.push({ t: "heading", text: "This season" });
     b.push({ t: "kv", rows: [["Team record", s.season.w + "-" + s.season.l], ["Your starts", String(st.gs)], ["Passing", st.cmp + "/" + st.att + ", " + st.yds + " yds, " + st.td + " TD, " + st.int + " INT"], ["Rushing", st.ratt + " car, " + st.ryds + " yds, " + st.rtd + " TD"], ["Season grade", seasonGrade(s) ? letter(seasonGrade(s)) + " (" + seasonGrade(s) + ")" : "-"]] });
+    if (s.season.results.length) b.push({ t: "heading", text: "Results" });
     if (s.season.results.length) b.push({ t: "table", head: ["Game", "Opponent", "Result", "You"], rows: s.season.results });
     if (s.post && s.post.field && s.post.type === "playoff") {
       var ps = s.post;

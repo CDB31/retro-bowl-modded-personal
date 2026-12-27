@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const E = require('../qb-career/engine.js');
 
-const KNOWN = new Set(['heading','text','big','list','kv','bars','attrs','xp','rating','table','mail','people','choices','options','cards','week','plan','create','share','pips','chips','matchup','bracket']);
+const KNOWN = new Set(['heading','text','big','list','kv','bars','attrs','xp','rating','table','mail','people','choices','options','cards','week','plan','create','share','pips','chips','matchup','bracket','roster']);
 const SECTION_TABS = ['player','team','league','training','life','inbox','records'];
 const seen = { tabs: new Set(), stages: new Set(), blocks: new Set(), brackets: 0, views: 0 };
 
@@ -28,6 +28,7 @@ function checkBlock(b, where) {
     b.rounds.forEach(r => { assert.ok(r.name && r.games.length); r.games.forEach(g => { assert.ok(g.length >= 1 && g.length <= 2); g.forEach(t => assert.equal(typeof t.name, 'string')); }); });
   }
   if (b.t === 'people') b.items.forEach(p => { assert.equal(typeof p.name, 'string'); assert.ok(p.color); });
+  if (b.t === 'roster') b.players.forEach(p => { assert.ok(p.pos && p.name && Number.isFinite(p.ovr) && /^lg:open:/.test(p.act), 'roster card shape'); });
   if (b.t === 'text') assert.equal(typeof b.text, 'string');
   if (b.t === 'list') assert.ok(Array.isArray(b.items));
 }

@@ -20,7 +20,7 @@
   var isOpen = false, fresh = true, railPick = {};
   var notice = "";
   var narrow = window.matchMedia ? window.matchMedia("(max-width:700px)") : { matches: false };
-  var panelPick = {};
+  var panelPick = {}, uid = 0, forceTabs = false, lastAct = { id: "", t: 0 }, opener = null, lastKey = "";
   if (narrow.addEventListener) narrow.addEventListener("change", function () { if (isOpen && state) render(); });
   var calm = false; try { calm = localStorage.getItem("qbc_calm") === "1"; } catch (e) {}
   var SECTIONS = [["player", "CAREER", "1", "star"], ["team", "TEAM", "2", "helmet"], ["league", "LEAGUE", "3", "ball"], ["training", "TRAINING", "4", "bolt"], ["life", "LIFE", "5", "heart"], ["inbox", "INBOX", "6", "mail"], ["records", "RECORDS", "7", "trophy"], ["settings", "SETTINGS", "8", "gear"]];
@@ -45,7 +45,9 @@
     ball: ["......####....", "....########..", "...###..#####.", "..###.#.#.####", ".####.#.#.####", ".###..#.#..###", ".###.#####.###", ".###..#.#..###", ".####.#.#.####", "..####.#.#.###", "...#########..", "....#######...", "......####...."],
     wrench: ["......####..", ".....######.", "....###..###", "....###.####", ".....###.##.", "....###.....", "...###......", "..###.......", ".###........", "###.........", "##.........."],
     star: ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##."],
-    helmetT: ["....######....", "..##########..", ".############.", ".####.....###.", "###.........##", "###.ooooooo.##", "###.o.....o.##", "###.ooooooo.##", "####.......###", ".###########..", ".##.#.#.#.##..", "..##.#.#.###..", "...#########..", "....#######..."],
+    helmetT: ["....##oo##....", "..####oo####..", ".#####oo#####.", ".####.....###.", "###.........##", "###.ooooooo.##", "###.o.....o.##", "###.ooooooo.##", "####.......###", ".###########..", ".##.#.#.#.##..", "..##.#.#.###..", "...#########..", "....#######..."],
+    smile: ["..#####..", ".#######.", "##.###.##", "#########", "##.###.##", "###...###", ".#######.", "..#####.."],
+    frown: ["..#####..", ".#######.", "##.###.##", "#########", "#########", "###...###", ".##.#.##.", "..#####.."],
     heart: [".##...##.", "####.####", "#########", "#########", ".#######.", "..#####..", "...###...", "....#...."],
     mail: ["#########", "##.....##", "#.#...#.#", "#..#.#..#", "#...#...#", "#.......#", "#.......#", "#########"],
     trophy: ["#########", "#.#####.#", "#.#####.#", ".#######.", "..#####..", "...###...", "....#....", ".#######."],
@@ -68,34 +70,53 @@
   /* Team colours: colleges have them; NFL teams get a stable pair drawn from their abbreviation. */
   var teamMap = null;
   function hashOf(str) { var h = 2166136261; str = String(str); for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  /* Primary and secondary colours of the 32 pro teams, keyed by the abbreviation the data uses. */
+  var NFL_COLORS = { "BUF": ["#00338d", "#c60c30"], "MIA": ["#008e97", "#fc4c02"], "N.E": ["#002244", "#c60c30"], "NYJ": ["#125740", "#ffffff"], "DEN": ["#fb4f14", "#002244"], "K.C": ["#e31837", "#ffb81c"], "LAC": ["#0080c6", "#ffc20e"], "L.V": ["#a5acaf", "#000000"],
+    "BAL": ["#241773", "#9e7c0c"], "CIN": ["#fb4f14", "#000000"], "CLE": ["#ff3c00", "#311d00"], "PIT": ["#ffb612", "#101820"], "HOU": ["#03202f", "#a71930"], "IND": ["#002c5f", "#a2aaad"], "JAC": ["#006778", "#d7a22a"], "TEN": ["#4b92db", "#0c2340"],
+    "DAL": ["#003594", "#869397"], "NYG": ["#0b2265", "#a71930"], "PHI": ["#004c54", "#a5acaf"], "WAS": ["#5a1414", "#ffb612"], "ARI": ["#97233f", "#000000"], "LAR": ["#003594", "#ffa300"], "S.F": ["#aa0000", "#b3995d"], "SEA": ["#002244", "#69be28"],
+    "CHI": ["#0b162a", "#c83803"], "DET": ["#0076b6", "#b0b7bc"], "G.B": ["#203731", "#ffb612"], "MIN": ["#4f2683", "#ffc62f"], "ATL": ["#a71930", "#000000"], "CAR": ["#0085ca", "#101820"], "N.O": ["#d3bc8d", "#101820"], "T.B": ["#d50a0a", "#ff7900"] };
   function teamByName(name) {
     if (!teamMap) {
       teamMap = {}; var D = window.QBData || {};
-      (D.NFL || []).forEach(function (t) { var h = hashOf(t.tla) % 360; teamMap[t.name] = { tla: t.tla, c1: "hsl(" + h + ",68%,48%)", c2: "hsl(" + ((h + 150) % 360) + ",30%,92%)" }; });
+      (D.NFL || []).forEach(function (t) { var c = NFL_COLORS[t.tla] || ["#" + (hashOf(t.tla) & 0xffffff).toString(16).padStart(6, "0"), "#ffffff"]; teamMap[t.name] = { tla: t.tla, c1: c[0], c2: c[1] }; });
       (D.COLLEGES || []).forEach(function (c) { teamMap[c.name] = { tla: c.tla, c1: c.c1, c2: c.c2 }; });
     }
     return teamMap[String(name).replace(/^(vs|at)\s+/i, "")] || null;
   }
   function helmetOf(c1, c2, px) { return icon("helmetT", c1 || "#ffe14d", c2 || "#0a1c66", px || 3); }
-  /* A 12x12 pixel face. Same name, same face. */
+  /* A 12x12 pixel face. The same name always gives the same face: skin, hair style and colour, facial hair, eye black, headband. */
   function portrait(name, c1, c2, px) {
-    var h = hashOf(name || "QB"), key = "pt" + h + c1 + c2 + px, img = el("img", "rb-icon"); img.alt = ""; img.draggable = false;
+    var h = hashOf(name || "QB"), h2 = hashOf("x" + (name || "QB")), key = "pt" + h + c1 + c2 + px, img = el("img", "rb-icon"); img.alt = ""; img.draggable = false;
     if (!iconCache[key]) {
-      var skins = ["#f1c9a0", "#e0a97a", "#c68a5b", "#9b6a43", "#6e4a2f"], hairs = ["#1c1209", "#3a2410", "#6b4423", "#d9b24c", "#8a2b14"];
-      var skin = skins[h % 5], hair = hairs[(h >> 3) % 5], c = document.createElement("canvas"); c.width = 12; c.height = 12;
-      var g = c.getContext("2d"); function px1(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
-      px1(0, 0, 12, 12, c2 || "#0a1c66"); px1(0, 9, 12, 3, c1 || "#2c5fe6"); px1(4, 8, 4, 2, skin);
-      px1(3, 2, 6, 7, skin); px1(2, 3, 1, 3, skin); px1(9, 3, 1, 3, skin); px1(3, 1, 6, 2, hair);
-      if ((h >> 6) % 3 === 0) px1(2, 2, 1, 3, hair), px1(9, 2, 1, 3, hair);
-      px1(4, 5, 1, 1, "#10143a"); px1(7, 5, 1, 1, "#10143a"); px1(5, 7, 2, 1, "#a8553f");
-      if ((h >> 9) % 4 === 0) px1(4, 7, 4, 1, hair);
+      var skins = [["#f6d3b0", "#dba989"], ["#eab98c", "#c9946a"], ["#d39a6a", "#b07848"], ["#b07a4f", "#8e5d38"], ["#8a5a3a", "#6b4328"], ["#5f3d26", "#4a2e1a"]];
+      var hairs = ["#15100a", "#2e1c0e", "#5a3a1c", "#8a5a2a", "#d6ae4a", "#9a2f14", "#6d6d70"];
+      var sk = skins[h % 6], skin = sk[0], shade = sk[1], hair = hairs[(h >> 3) % 7], style = (h >> 6) % 7, beard = (h2 >> 2) % 5, black = (h2 >> 5) % 4 === 0, band = (h2 >> 7) % 6 === 0;
+      var c = document.createElement("canvas"); c.width = 12; c.height = 12;
+      var g = c.getContext("2d"); function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+      r(0, 0, 12, 12, c2 || "#0a1c66"); r(0, 9, 12, 3, c1 || "#2c5fe6"); r(5, 9, 2, 1, "#fff");   // backdrop, jersey, collar
+      r(4, 8, 4, 2, shade);                                                                          // neck
+      r(3, 2, 6, 7, skin); r(2, 4, 1, 3, skin); r(9, 4, 1, 3, skin); r(3, 8, 6, 1, shade);           // head, ears, chin shade
+      if (style === 0) { r(3, 1, 6, 2, hair); r(2, 2, 1, 2, hair); r(9, 2, 1, 2, hair); }            // short
+      else if (style === 1) { r(3, 2, 6, 1, hair); }                                                  // buzz
+      else if (style === 2) { r(2, 0, 8, 3, hair); r(1, 1, 1, 4, hair); r(10, 1, 1, 4, hair); r(2, 3, 1, 2, hair); r(9, 3, 1, 2, hair); } // afro
+      else if (style === 3) { r(3, 1, 6, 2, hair); r(2, 2, 1, 6, hair); r(9, 2, 1, 6, hair); }       // long
+      else if (style === 4) { r(4, 2, 2, 1, shade); }                                                 // bald shine
+      else if (style === 5) { r(5, 0, 2, 3, hair); r(3, 2, 1, 1, hair); r(8, 2, 1, 1, hair); }        // mohawk
+      else { r(3, 1, 6, 2, hair); r(3, 3, 6, 1, c1 || "#fff"); }                                      // headband
+      if (band && style !== 6) r(3, 3, 6, 1, c1 || "#fff");
+      r(4, 5, 1, 1, "#10143a"); r(7, 5, 1, 1, "#10143a"); r(4, 4, 1, 1, hair); r(7, 4, 1, 1, hair); // eyes and brows
+      if (black) { r(4, 6, 1, 1, "#10143a"); r(7, 6, 1, 1, "#10143a"); }                              // eye black
+      r(5, 7, 2, 1, "#a8553f");                                                                       // mouth
+      if (beard === 1) { r(4, 7, 4, 1, shade); }                                                      // stubble
+      else if (beard === 2) { r(3, 6, 1, 3, hair); r(8, 6, 1, 3, hair); r(4, 8, 4, 1, hair); r(4, 7, 1, 1, hair); r(7, 7, 1, 1, hair); r(5, 7, 2, 1, "#a8553f"); } // full beard
+      else if (beard === 3) { r(4, 6, 4, 1, hair); }                                                  // moustache
       iconCache[key] = c.toDataURL();
     }
     img.src = iconCache[key]; img.style.width = (12 * px) + "px"; img.style.height = (12 * px) + "px"; return img;
   }
   /* three stars either side of a title, filled by rating like the reference menu: red, white, dark */
   function starTrio(n, flip) {
-    var d = el("span", "rb-stars");
+    var d = el("span", "rb-stars"); d.setAttribute("aria-hidden", "true");
     var cols = flip ? ["dark", "white", "red"] : ["red", "white", "dark"];
     cols.forEach(function (c, i) { d.appendChild(el("span", "rb-star " + c, "\u2605")); });
     return d;
@@ -151,7 +172,8 @@
   var body = el("div", "rb-screen"), confirmBox = el("div", "rb-confirm");
   app.appendChild(body); root.appendChild(app); root.appendChild(confirmBox);
   document.body.appendChild(root);
-  function applyCalm() { root.classList.toggle("calm", calm); document.body.classList.toggle("qbc-calm", calm); }
+  var large = false; try { large = localStorage.getItem("qbc_large") === "1"; } catch (e) {}
+  function applyCalm() { root.classList.toggle("calm", calm); document.body.classList.toggle("qbc-calm", calm); root.classList.toggle("large", large); }
   applyCalm();
 
   /* Keep clicks and typing away from the game underneath. */
@@ -164,7 +186,7 @@
     if (e._qbc) return; e._qbc = true;
     if (!isOpen || !state || e.ctrlKey || e.metaKey || e.altKey) return;
     var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") return;
-    if (confirmBox.classList.contains("show")) { if (e.key === "Escape") { confirmBox.classList.remove("show"); e.preventDefault(); } return; }
+    if (confirmBox.classList.contains("show")) return; // the dialog handles its own keys
     var focusedBtn = e.target && e.target.tagName === "BUTTON";
     if (e.key === "Enter" && !focusedBtn) { var pb = body.querySelector(".rb-go:not(:disabled)"); if (pb) { pb.click(); e.preventDefault(); } }
     else if (e.key === "Escape" && tab !== "home" && !state.queue.length && state.name && state.phase !== "commit") { go("home"); e.preventDefault(); }
@@ -188,19 +210,36 @@
   setInterval(syncButton, 400);
   /* keyboard users start inside the screen: park focus on the scroll area so Tab reaches the first button */
   function focusMain() { var m = body.querySelector(".rb-main"); if (m) { m.tabIndex = -1; try { m.focus({ preventScroll: true }); } catch (e) { m.focus(); } } }
-  function go(t) { if (tab !== t) fresh = true; tab = t; returnTab = null; render(); body.scrollTop = 0; focusMain(); }
+  function go(t) { if (tab !== t) fresh = true; tab = t; returnTab = null; lastKey = ""; render(); body.scrollTop = 0; focusStart(); var h1 = body.querySelector("h1"); if (h1) say("Opened " + h1.textContent); }
 
-  function ask(text, yes) {
+  /* A modal confirmation: focus stays inside, Escape or NO cancels, focus returns to where it came from. */
+  function closeAsk() { confirmBox.classList.remove("show"); confirmBox.textContent = ""; body.removeAttribute("aria-hidden"); try { body.inert = false; } catch (e) {} if (opener && document.body.contains(opener)) { try { opener.focus({ preventScroll: true }); } catch (e) {} } opener = null; }
+  function ask(text, yes, o) {
+    o = o || {};
+    opener = document.activeElement;
     confirmBox.textContent = "";
-    var inner = el("div", "rb-dialog");
-    inner.appendChild(el("p", "", text));
+    var inner = el("div", "rb-dialog" + (o.danger ? " danger" : ""));
+    inner.setAttribute("role", "alertdialog"); inner.setAttribute("aria-modal", "true");
+    var h = el("h2", "rb-dialog-t", o.title || "ARE YOU SURE?"); h.id = "qbc-dlg-t"; inner.appendChild(h); inner.setAttribute("aria-labelledby", h.id);
+    var p = el("p", "", text); p.id = "qbc-dlg-d"; inner.appendChild(p); inner.setAttribute("aria-describedby", p.id);
     var row = el("div", "rb-row");
-    row.appendChild(button("NO", "rb-btn", function () { confirmBox.classList.remove("show"); }));
-    row.appendChild(button("YES", "rb-btn hot", function () { confirmBox.classList.remove("show"); yes(); }));
-    inner.appendChild(row);
+    var no = button(o.noLabel || "NO", "rb-btn", closeAsk);
+    var ok = button(o.yesLabel || "YES", "rb-btn " + (o.danger ? "red" : "hot"), function () { closeAsk(); yes(); });
+    row.appendChild(no); row.appendChild(ok); inner.appendChild(row);
     confirmBox.appendChild(inner);
     confirmBox.classList.add("show");
+    body.setAttribute("aria-hidden", "true"); try { body.inert = true; } catch (e) {}
+    no.focus(); // the safe choice has focus first
   }
+  /* Tab and Shift+Tab loop inside an open dialog */
+  confirmBox.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeAsk(); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key !== "Tab") return;
+    var f = Array.prototype.slice.call(confirmBox.querySelectorAll("button:not(:disabled)"));
+    if (!f.length) return;
+    var i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i === f.length - 1 ? 0 : i + 1);
+    f[n].focus(); e.preventDefault();
+  });
 
   /* ---------- actions ---------- */
   function copyText(text, button) {
@@ -209,8 +248,10 @@
     done(false);
   }
   function send(item, payload) {
+    var now = Date.now(); if (item.id === lastAct.id && now - lastAct.t < 350) return; lastAct = { id: item.id, t: now, from: true }; // a double click is one action
     if (item.id === "ui:files") return leaveSlot();
-    if (item.id === "ui:calm") { calm = !calm; try { localStorage.setItem("qbc_calm", calm ? "1" : "0"); } catch (e) {} applyCalm(); return render(); }
+    if (item.id === "ui:large") { large = !large; try { localStorage.setItem("qbc_large", large ? "1" : "0"); } catch (e) {} applyCalm(); render(); return say(large ? "Large text on" : "Large text off"); }
+    if (item.id === "ui:calm") { calm = !calm; try { localStorage.setItem("qbc_calm", calm ? "1" : "0"); } catch (e) {} applyCalm(); render(); return say(calm ? "Reduced motion on" : "Reduced motion off"); }
     if (item.confirm) return ask(item.confirm, function () { perform(item.id, payload); });
     perform(item.id, payload);
   }
@@ -234,6 +275,7 @@
   function hideLoader() { clearTimeout(loadTimer); if (loader) loader.classList.remove("show"); }
 
   function perform(id, payload, ready) {
+    if (!ready) { var now = Date.now(); if (id === lastAct.id && now - lastAct.t < 350 && !lastAct.from) return; lastAct = { id: id, t: now, from: false }; }
     notice = "";
     if (!state) return;
     if (!ready && (id === "play" || id === "scrim:play" || id === "mk:hsplay") && !M.problem()) {
@@ -288,13 +330,15 @@
   function showFinal(result) {
     setPaused(true); // nothing left to play, and the page reloads next
     var cover = el("div"); cover.id = "qbc-final";
-    var inner = el("div", "rb-dialog");
-    inner.appendChild(el("p", "", "FINAL: " + result.my + " - " + result.opp));
-    inner.appendChild(button("CONTINUE CAREER", "rb-btn hot", function () {
+    var inner = el("div", "rb-dialog"); inner.setAttribute("role", "alertdialog"); inner.setAttribute("aria-modal", "true"); inner.setAttribute("aria-label", "Final score");
+    inner.appendChild(el("h2", "rb-dialog-t", "FINAL SCORE"));
+    inner.appendChild(el("p", "", result.my + " - " + result.opp));
+    var cb = button("CONTINUE CAREER", "rb-btn hot", function () {
       sessionStorage.setItem(REOPEN_KEY, " ");
       M.leave();
-    }));
-    cover.appendChild(inner);
+    });
+    inner.appendChild(cb);
+    cover.appendChild(inner); setTimeout(function () { try { cb.focus(); } catch (e) {} }, 50);
     ["mousedown", "mouseup", "click", "pointerdown", "pointerup", "touchstart", "touchend"].forEach(function (t) {
       cover.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
     });
@@ -309,7 +353,7 @@
     var l = el("div", "rb-top-l"), r = el("div", "rb-top-r");
     if (left) l.appendChild(left); if (right) r.appendChild(right);
     var mid = el("div", "rb-top-t");
-    mid.appendChild(starTrio(0, false)); mid.appendChild(el("span", "rb-top-name", title)); mid.appendChild(starTrio(0, true));
+    mid.appendChild(starTrio(0, false)); mid.appendChild(el("h1", "rb-top-name", title)); mid.appendChild(starTrio(0, true));
     t.appendChild(l); t.appendChild(mid); t.appendChild(r);
     return t;
   }
@@ -337,9 +381,13 @@
     hrow.appendChild(side(nx.mine, true)); hrow.appendChild(el("div", "rb-vs", nx.home ? "VS" : "AT")); hrow.appendChild(side(nx.opp, false));
     hero.appendChild(hrow); return hero;
   }
+  /* A framed panel: the title sits on the frame like the Retro Bowl menus; the contents scroll inside. */
   function panel(title, cls) {
-    var p = el("section", "rb-panel " + (cls || ""));
-    if (title) p.appendChild(el("h3", "rb-panel-t", title));
+    var p = el("section", "rb-panel " + (cls || "")), inner = el("div", "rb-pb");
+    if (title) { var h = el("h3", "rb-panel-t", title); h.id = "pt" + (++uid); p.appendChild(h); p.setAttribute("aria-labelledby", h.id); }
+    Node.prototype.appendChild.call(p, inner);
+    p.appendChild = function (n) { return inner.appendChild(n); }; // callers add content; it lands in the scrolling body
+    p.body = inner;
     return p;
   }
 
@@ -370,7 +418,7 @@
       if (s.savedAt) p.appendChild(el("div", "rb-file-date", "LAST PLAYED " + new Date(s.savedAt).toLocaleDateString()));
       var row = el("div", "rb-row");
       var c = menuBtn("CONTINUE", function () { chooseSlot(n, false); }, "hot go"); c.dataset.action = "slot:" + n;
-      var d = menuBtn("DELETE", function () { ask("Delete " + info.name + "? This career can't be recovered.", function () { try { localStorage.removeItem(SLOT_KEY + n); } catch (e) {} render(); }); }, "red");
+      var d = menuBtn("DELETE", function () { ask("Delete " + info.name + " (" + info.info + ") from file " + n + "? This career cannot be recovered.", function () { try { localStorage.removeItem(SLOT_KEY + n); } catch (e) {} render(); say("File " + n + " deleted"); }, { title: "DELETE FILE " + n + "?", yesLabel: "DELETE", noLabel: "KEEP IT", danger: true }); }, "red");
       d.dataset.action = "delete:" + n;
       row.appendChild(c); row.appendChild(d); p.appendChild(row);
     } else {
@@ -500,12 +548,14 @@
   function settingsView() {
     var b = [];
     b.push({ t: "heading", text: "Save files" });
-    b.push({ t: "text", text: "Your career saves by itself after every step. Switch files here; nothing is lost." });
+    b.push({ t: "text", text: "Your career saves itself after every step. Switch files here; nothing is lost." });
     b.push({ t: "choices", items: [{ id: "ui:files", label: "Save files", desc: "Back to the three save slots." }] });
-    b.push({ t: "heading", text: "Motion" });
-    b.push({ t: "choices", items: [{ id: "ui:calm", label: calm ? "Reduced motion: ON" : "Reduced motion: OFF", desc: "Turns off blinking and sliding. Your device setting is respected too." }] });
+    b.push({ t: "heading", text: "Accessibility" });
+    b.push({ t: "choices", items: [
+      { id: "ui:calm", label: calm ? "Reduced motion: ON" : "Reduced motion: OFF", desc: "Turns off blinking and sliding. Your device setting is respected too." },
+      { id: "ui:large", label: large ? "Large text: ON" : "Large text: OFF", desc: "Makes everything about 20% bigger. Panels scroll if they need to." }] });
     b.push({ t: "heading", text: "Keys" });
-    b.push({ t: "keys", rows: [["1-8", "Jump to a section"], ["ENTER", "Play or continue"], ["ESC", "Back to the hub"], ["ARROWS", "Move between buttons"], ["TAB", "Move forward"], ["SPACE", "Press a focused button"]] });
+    b.push({ t: "keys", rows: [["1-8", "Jump to a section"], ["ENTER", "Play or continue"], ["ESC", "Back to the hub, or close a box"], ["ARROWS", "Move between buttons"], ["TAB", "Move forward"], ["SPACE", "Press a focused button"]] });
     return { title: "Settings", blocks: b, actions: [] };
   }
 
@@ -536,7 +586,8 @@
       blocks = head0.concat(pages[sel].blocks);
     }
     var main = el("div", "rb-main page" + (fresh ? " enter" : "") + (state.queue.length && tab === "career" ? " popup" : "")); fresh = false;
-    if (notice) main.appendChild(el("p", "rb-note bad", notice));
+    if (notice) { var nt = el("p", "rb-note bad", notice); nt.setAttribute("role", "alert"); main.appendChild(nt); }
+    if (state.queue.length && tab === "career") { main.setAttribute("role", "dialog"); main.setAttribute("aria-label", "Decision"); }
     main.appendChild(buildPanels(blocks));
     body.appendChild(main);
     if (view.actions.length) {
@@ -551,33 +602,86 @@
   /* On a phone only one panel shows at a time, picked from a row of buttons, so the page never scrolls. */
   function switcher(key, grid) {
     var kids = Array.prototype.slice.call(grid.children);
-    if (!narrow.matches || kids.length < 2) return grid;
+    if (!(narrow.matches || forceTabs) || kids.length < 2) return grid;
     var sel = Math.max(0, Math.min(kids.length - 1, panelPick[key] || 0));
-    var wrap = el("div", "rb-switcher"), row = el("div", "rb-pills-row rb-switch-row");
+    var wrap = el("div", "rb-switcher"), row = el("div", "rb-pills-row rb-switch-row"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Panels");
     kids.forEach(function (k, i) {
       var tt = k.querySelector(".rb-panel-t"), lab = (tt ? tt.textContent : k.dataset.label || (i ? "More " + i : "Main"));
       var pb = button(lab.toUpperCase(), "rb-pill" + (i === sel ? " on" : ""), function () { panelPick[key] = i; render(); });
+      if (i === sel) pb.setAttribute("aria-pressed", "true"); else pb.setAttribute("aria-pressed", "false");
       pb.dataset.panel = String(i); row.appendChild(pb);
       if (i !== sel) k.classList.add("off");
     });
     wrap.appendChild(row); wrap.appendChild(grid); return wrap;
   }
+  /* Controls that open the page (view pickers, filters) sit in a toolbar above the panels, not in a panel of their own. */
   function buildPanels(blocks) {
+    var lead = [], i0 = 0;
+    while (i0 < blocks.length && /^(options|chips)$/.test(blocks[i0].t) && blocks.length > i0 + 1) lead.push(blocks[i0++]);
+    var grid = panelsFor(blocks.slice(i0));
+    if (!lead.length) return grid;
+    var wrap = el("div", "rb-pagewrap"), tb = el("div", "rb-toolbar");
+    lead.forEach(function (b) { tb.appendChild(block(b)); });
+    wrap.appendChild(tb); wrap.appendChild(grid); return wrap;
+  }
+  function panelsFor(blocks) {
     var grid = el("div", "rb-grid"), cur = null;
     function open(title) { cur = panel(title, title ? "" : "bare"); grid.appendChild(cur); return cur; }
+    var LABELS = { rating: "Rating", attrs: "Attributes", table: "Table", kv: "Details", bars: "Meters", xp: "Progress", text: "Info", big: "Info", people: "People", choices: "Actions", options: "Actions", chips: "Stats", mail: "Messages", week: "Week plan", plan: "Plan", cards: "Cards", roster: "Roster", bracket: "Bracket", create: "Create", share: "Share", list: "List", pips: "Skills" };
+    var prev = null;
     blocks.forEach(function (b) {
+      var before = prev; prev = b.t;
       if (b.t === "heading") { open(b.text.toUpperCase()); return; }
       if (b.t === "matchup") { var hh = heroEl(b.info); hh.classList.add("wide"); grid.appendChild(hh); cur = null; return; }
       var ctl = b.t === "options" || b.t === "pips" || b.t === "chips";
-      if (!cur || (cur.classList.contains("bare") && !(ctl && cur.dataset.ctl))) open(null);
+      var joins = before && /^(rating|big|text)$/.test(before) && cur && cur.classList.contains("bare") && !cur.classList.contains("wide"); // a headline number or note stays with what follows
+      if (!cur || (cur.classList.contains("bare") && !(ctl && cur.dataset.ctl) && !joins)) { open(null); cur.dataset.label = LABELS[b.t] || "Info"; }
       if (ctl) cur.dataset.ctl = "1";
       cur.appendChild(block(b));
-      if (b.t === "table" || b.t === "mail" || b.t === "people" || b.t === "create" || b.t === "share" || b.t === "week" || b.t === "plan" || b.t === "cards" || b.t === "bracket") cur.classList.add("wide");
+      if (b.t === "table" || b.t === "mail" || b.t === "people" || b.t === "create" || b.t === "share" || b.t === "week" || b.t === "plan" || b.t === "cards" || b.t === "bracket" || b.t === "roster") cur.classList.add("wide");
     });
     grid.dataset.count = String(grid.children.length);
     return switcher(tab + ":" + (railPick[tab] || 0), grid);
   }
-  function render() { if (!state) return renderSlots(); renderPage(); }
+  /* Pages whose panels do not all fit are shown one panel at a time (tab row) so nothing is squeezed or hidden. */
+  function overflowing() {
+    var g = body.querySelector(".rb-main .rb-grid"); if (!g || g.children.length < 2) return false;
+    return Array.prototype.some.call(g.children, function (c) { var b = c.body || c; return c.classList.contains("rb-panel") && b.scrollHeight > b.clientHeight + 2; });
+  }
+  function render() {
+    var key = state ? tab + "|" + (railPick[tab] || 0) + "|" + (state.name || "") : "slots";
+    var idx = -1, was = document.activeElement;
+    if (key === lastKey && was && body.contains(was)) idx = Array.prototype.indexOf.call(body.querySelectorAll("button,[tabindex='0']"), was);
+    if (!state) renderSlots(); else {
+      forceTabs = false; renderPage();
+      if (tab !== "home" && overflowing()) { forceTabs = true; renderPage(); forceTabs = false; }
+    }
+    lastKey = key; a11y();
+    var all = body.querySelectorAll("button,[tabindex='0']");
+    if (idx >= 0 && all[idx]) { try { all[idx].focus({ preventScroll: true }); } catch (e) {} }
+    else if (!confirmBox.classList.contains("show")) focusStart();
+  }
+  /* Names, states and labels for assistive technology, applied after every draw. */
+  function a11y() {
+    Array.prototype.forEach.call(body.querySelectorAll("button"), function (b) {
+      if (!b.getAttribute("aria-label") && !b.textContent.trim()) b.setAttribute("aria-label", b.title || b.dataset.page || b.dataset.action || "button");
+      if (/(^| )on( |$)/.test(b.className) && !b.hasAttribute("aria-pressed") && !/rb-menu|rb-btn t-/.test(b.className)) b.setAttribute("aria-pressed", "true");
+    });
+    Array.prototype.forEach.call(body.querySelectorAll(".rb-create .rb-choice"), function (b) { b.setAttribute("aria-pressed", /(^| )on( |$)/.test(b.className) ? "true" : "false"); });
+    Array.prototype.forEach.call(body.querySelectorAll(".rb-switch"), function (b) { b.setAttribute("aria-pressed", /(^| )on( |$)/.test(b.className) ? "true" : "false"); });
+    Array.prototype.forEach.call(body.querySelectorAll("table"), function (tb) {
+      var pn = tb.closest(".rb-panel"), h = pn && pn.querySelector(".rb-panel-t"); tb.setAttribute("aria-label", h ? h.textContent : "Table");
+    });
+    var nav = body.querySelector(".rb-menu"); if (nav) nav.setAttribute("role", "navigation");
+    var mn = body.querySelector(".rb-main"); if (mn && !mn.getAttribute("aria-label")) { var h1 = body.querySelector("h1"); mn.setAttribute("aria-label", h1 ? h1.textContent : "Career"); }
+  }
+  /* a popup puts focus on its first choice; every other screen parks it on the scroll area */
+  function focusStart() {
+    var pop = body.querySelector(".rb-main.popup .rb-choice:not(:disabled), .rb-main.popup .rb-btn:not(:disabled)");
+    if (pop) { try { pop.focus({ preventScroll: true }); } catch (e) {} } else focusMain();
+  }
+  var live = el("div", "rb-sr"); live.id = "qbc-live"; live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); root.appendChild(live);
+  function say(msg) { live.textContent = ""; setTimeout(function () { live.textContent = msg; }, 30); }
 
   function choice(item) {
     var b = button("", "rb-choice" + (item.danger ? " danger" : ""), function () { send(item); });
@@ -588,8 +692,8 @@
   }
   function starRow(n) {
     var row = el("span", "rb-starrow");
-    for (var i = 1; i <= 5; i++) row.appendChild(el("span", "rb-s" + (n >= i ? " full" : n >= i - 0.5 ? " half" : ""), "\u2605"));
-    row.title = n + " stars";
+    for (var i = 1; i <= 5; i++) { var sp = el("span", "rb-s" + (n >= i ? " full" : n >= i - 0.5 ? " half" : ""), "\u2605"); sp.setAttribute("aria-hidden", "true"); row.appendChild(sp); }
+    row.title = n + " stars"; row.setAttribute("role", "img"); row.setAttribute("aria-label", n + " out of 5 stars");
     return row;
   }
   function hearts(bond) {
@@ -621,6 +725,23 @@
       var inp = el("textarea", "rb-area"); inp.placeholder = "Paste a code here"; d.appendChild(inp);
       d.appendChild(menuBtn("LOAD CODE", function () { if (!inp.value.trim()) return; send({ id: "share:import", confirm: "Replace your current career with this save code?" }, inp.value); }, "small"));
       return d;
+    },
+    roster: function (b) {
+      var g = el("div", "rb-roster");
+      b.players.forEach(function (p) {
+        var card = button("", "rb-pcardx " + (/^(DL|LB|CB|S)$/.test(p.pos) ? "def" : p.pos === "K" ? "kick" : "atk") + (p.me ? " me" : "") + (p.out ? " out" : ""), function () { send({ id: p.act }); go("league"); });
+        card.setAttribute("aria-label", p.pos + " " + p.name + ", overall " + p.ovr + (p.out ? ", out injured" : "") + (p.me ? ", you" : ""));
+        var top = el("div", "pc-top"); top.appendChild(el("span", "pc-pos", p.pos));
+        if (p.me) top.appendChild(icon(p.out ? "frown" : "smile", "#ffe14d", "#000", 2));
+        card.appendChild(top);
+        var face = el("div", "pc-face"); face.appendChild(portrait(p.name, "#0a1c66", "#7fb0d8", 5)); card.appendChild(face);
+        var pl = el("div", "pc-name"); pl.appendChild(el("span", "", String(p.name).split(" ").slice(-1)[0].toUpperCase())); card.appendChild(pl);
+        card.appendChild(starRow(p.stars));
+        var bar = el("div", "pc-bar"), fl = el("i"); fl.style.width = Math.max(6, Math.min(100, p.ovr)) + "%"; bar.appendChild(fl); card.appendChild(bar);
+        card.appendChild(el("span", "pc-ovr", p.out ? "OUT" : String(p.ovr)));
+        g.appendChild(card);
+      });
+      return g;
     },
     keys: function (b) { var d = el("div", "rb-keys"); b.rows.forEach(function (r) { d.appendChild(el("kbd", "", r[0])); d.appendChild(el("span", "", r[1])); }); return d; },
     bracket: function (b) {
@@ -707,7 +828,7 @@
           } else td.textContent = txt;
           row.appendChild(td);
         });
-        if (b.act) { row.className += " tap"; row.dataset.action = b.act[i]; row.onclick = function () { send({ id: b.act[i] }); }; }
+        if (b.act) { row.className += " tap"; row.dataset.action = b.act[i]; row.onclick = function () { send({ id: b.act[i] }); }; row.tabIndex = 0; row.setAttribute("role", "button"); row.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); send({ id: b.act[i] }); } }; }
         t.appendChild(row);
       });
       wrap.appendChild(t); return wrap;
@@ -830,5 +951,5 @@
     if (ready || ++tries > 100) { clearInterval(wait); setTimeout(function () { open(); blank.remove(); }, 600); }
   }, 150);
 
-  window.QBCareer = { open: open, close: close, getState: function () { return state; }, perform: perform };
+  window.QBCareer = { open: open, close: close, getState: function () { return state; }, perform: perform, teamColors: teamByName, nflColors: NFL_COLORS };
 })();
