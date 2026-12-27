@@ -65,7 +65,7 @@ const problems = []; let checks = 0, shots = 0; const note = (m) => { problems.p
 
   /* ---- layout audit: overflow, clipped text, page scrolling, fonts, labels ---- */
   async function audit(page, label) {
-    checks++;
+    checks++; await page.waitForTimeout(260);
     const r = await page.evaluate(() => {
       const out = [], vw = document.documentElement.clientWidth, root = document.querySelector('#qbc');
       const scrollers = n => { for (let p = n; p && p !== root; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
@@ -75,8 +75,9 @@ const problems = []; let checks = 0, shots = 0; const note = (m) => { problems.p
         if (n.children.length === 0 && n.textContent.trim() && n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflow === 'hidden' && getComputedStyle(n).textOverflow !== 'ellipsis' && n.tagName !== 'I' && n.tagName !== 'B') out.push('clipped ' + n.className + ' "' + n.textContent.slice(0, 30) + '"');
       });
       const sc = root.querySelector('.rb-screen'), mn = root.querySelector('.rb-main');
-      if (sc && sc.scrollHeight > sc.clientHeight + 1) out.push('page scrolls: screen ' + sc.scrollHeight + '>' + sc.clientHeight);
+      if (sc && sc.scrollHeight > sc.clientHeight + 1) out.push('page scrolls: screen ' + sc.scrollHeight + '>' + sc.clientHeight + ' [' + [...sc.children].map(c => c.className.split(' ')[0] + ':' + c.offsetHeight).join(' ') + ' low=' + [...sc.querySelectorAll('*')].filter(e => e.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom + 0.5 && e.offsetParent !== null).slice(0, 3).map(e => e.tagName + '.' + String(e.className).split(' ')[0] + '@' + Math.round(e.getBoundingClientRect().bottom)).join(',') + ' scr=' + Math.round(sc.getBoundingClientRect().top) + '-' + Math.round(sc.getBoundingClientRect().bottom) + ' main=' + Math.round(mn.getBoundingClientRect().top) + '-' + Math.round(mn.getBoundingClientRect().bottom) + ' mnpad=' + getComputedStyle(mn).paddingBottom + ' topr=' + Math.round(sc.firstElementChild.getBoundingClientRect().top) + '-' + Math.round(sc.firstElementChild.getBoundingClientRect().bottom) + ' topm=' + getComputedStyle(sc.firstElementChild).margin + ' mnm=' + getComputedStyle(mn).margin + ' gap=' + getComputedStyle(sc).rowGap + ' pad=' + getComputedStyle(sc).paddingTop + '/' + getComputedStyle(sc).paddingBottom + ']');
       if (mn && mn.scrollHeight > mn.clientHeight + 1) out.push('page scrolls: main ' + mn.scrollHeight + '>' + mn.clientHeight);
+      document.querySelectorAll('#qbc .rb-panel').forEach((pn) => { if (pn.offsetParent === null) return; const bd = pn.querySelector('.rb-pb'); if (bd && bd.scrollHeight > 8 && bd.clientHeight < 40) out.push('collapsed panel (content squeezed to ' + bd.clientHeight + 'px): ' + ((pn.querySelector('.rb-panel-t') || {}).textContent || '?')); });
       if (document.documentElement.scrollHeight > innerHeight + 1) out.push('document scrolls');
       if (!/Pixelify|Silkscreen/.test(getComputedStyle(sc).fontFamily)) out.push('font ' + getComputedStyle(sc).fontFamily);
       root.querySelectorAll('button').forEach(b => { if (!b.offsetParent) return; if (!(b.getAttribute('aria-label') || b.textContent.trim())) out.push('unlabelled button ' + b.className); });

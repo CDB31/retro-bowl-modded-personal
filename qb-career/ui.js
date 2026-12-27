@@ -19,7 +19,7 @@
   var draft = { first: "", last: "", arch: "pocket", stars: 3, story: false, state: "", region: "", school: "" };
   var isOpen = false, fresh = true, railPick = {};
   var notice = "";
-  var narrow = window.matchMedia ? window.matchMedia("(max-width:700px)") : { matches: false };
+  var narrow = window.matchMedia ? window.matchMedia("(max-width:700px), (max-height:480px)") : { matches: false };
   var panelPick = {}, uid = 0, forceTabs = false, lastAct = { id: "", t: 0 }, opener = null, lastKey = "";
   if (narrow.addEventListener) narrow.addEventListener("change", function () { if (isOpen && state) render(); });
   var calm = false; try { calm = localStorage.getItem("qbc_calm") === "1"; } catch (e) {}
@@ -626,7 +626,7 @@
   }
   function panelsFor(blocks) {
     var grid = el("div", "rb-grid"), cur = null;
-    function open(title) { cur = panel(title, title ? "" : "bare"); grid.appendChild(cur); return cur; }
+    function open(title) { if (cur && cur.parentNode === grid && !(cur.body || cur).children.length) grid.removeChild(cur); /* a heading straight after another heading leaves no empty frame */ cur = panel(title, title ? "" : "bare"); grid.appendChild(cur); return cur; }
     var LABELS = { rating: "Rating", attrs: "Attributes", table: "Table", kv: "Details", bars: "Meters", xp: "Progress", text: "Info", big: "Info", people: "People", choices: "Actions", options: "Actions", chips: "Stats", mail: "Messages", week: "Week plan", plan: "Plan", cards: "Cards", roster: "Roster", bracket: "Bracket", create: "Create", share: "Share", list: "List", pips: "Skills" };
     var prev = null;
     blocks.forEach(function (b) {
@@ -648,13 +648,18 @@
     var g = body.querySelector(".rb-main .rb-grid"); if (!g || g.children.length < 2) return false;
     return Array.prototype.some.call(g.children, function (c) { var b = c.body || c; return c.classList.contains("rb-panel") && b.scrollHeight > b.clientHeight + 2; });
   }
+  /* The hub keeps all its panels on screen, but on mid-height screens (e.g. a landscape tablet) they can end up squeezed to a sliver. */
+  function squeezed() {
+    var g = body.querySelector(".rb-main .rb-dash"); if (!g) return false;
+    return Array.prototype.some.call(g.children, function (c) { if (!c.classList.contains("rb-panel")) return false; var b = c.body || c; return b.scrollHeight > b.clientHeight + 2 && b.clientHeight < 90; });
+  }
   function render() {
     var key = state ? tab + "|" + (railPick[tab] || 0) + "|" + (state.name || "") : "slots";
     var idx = -1, was = document.activeElement;
     if (key === lastKey && was && body.contains(was)) idx = Array.prototype.indexOf.call(body.querySelectorAll("button,[tabindex='0']"), was);
     if (!state) renderSlots(); else {
       forceTabs = false; renderPage();
-      if (tab !== "home" && overflowing()) { forceTabs = true; renderPage(); forceTabs = false; }
+      if ((tab !== "home" && overflowing()) || (tab === "home" && squeezed())) { forceTabs = true; renderPage(); forceTabs = false; }
     }
     lastKey = key; a11y();
     var all = body.querySelectorAll("button,[tabindex='0']");
@@ -778,7 +783,7 @@
     text: function (b) { return el("p", "rb-say " + (b.tone || ""), b.text); },
     big: function (b) { return el("div", "rb-led " + (b.tone || ""), b.text); },
     heading: function (b) { return el("h4", "rb-sub", b.text); },
-    list: function (b) { var u = el("ul", "rb-list"); b.items.forEach(function (i) { u.appendChild(el("li", "", i)); }); return u; },
+    list: function (b) { var u = el("ul", "rb-list"); if (!b.items || !b.items.length) { u.appendChild(el("li", "rb-empty", "Nothing here yet.")); return u; } b.items.forEach(function (i) { u.appendChild(el("li", "", i)); }); return u; },
     kv: function (b) {
       var t = el("table", "rb-kv");
       b.rows.forEach(function (r) { var tr = el("tr"); tr.appendChild(el("td", "k", r[0])); tr.appendChild(el("td", "v", r[1])); t.appendChild(tr); });

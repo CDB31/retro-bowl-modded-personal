@@ -174,8 +174,11 @@ The career screens use a flat Retro Bowl look: cobalt blue, yellow, white and na
 - The hub shows your player card (face, helmet, abbreviation, stage, stars, overall), the next game, your division, messages, season stats and a to-do list built from real career state.
 - Eight sections along the bottom: Career, Team, League, Training, Life, Inbox, Records, Settings. The big yellow button plays or continues.
 - Keys: `1`-`8` jump to a section, `Enter` plays or continues, `Esc` goes back to the hub, arrow keys and `Tab` move between buttons. Focus is outlined everywhere.
-- Settings has the save files and a reduced-motion switch (your device's reduced-motion setting is honoured too).
-- UI tests: `npm test` runs the screen-description checks; `node tests/ui-screens.cjs [--shots]` runs a real browser at desktop, tablet and phone sizes when Playwright is installed.
+- The Career page lists your profile, objectives, upcoming games and milestones. Team has roster cards (position-coloured, with face, number and stars) grouped by Offense, Defense and Special teams. Real NFL team colours are used for NFL clubs and each college keeps its own.
+- Nothing scrolls at page level. Each panel scrolls inside its own frame. When a page has more panels than fit (phones, short landscape screens), a row of tabs shows one panel at a time so nothing is hidden.
+- Settings has the save files, a reduced-motion switch (your device's setting is honoured too) and a Large text switch.
+- Dialogs trap focus, close with `Esc`, return focus to what opened them, and default to the safe choice. Double clicks perform one action.
+- Tests: `npm test` runs the engine tests, the UI contract and, if Playwright is installed, a quick browser pass; without Playwright it prints a loud "BROWSER TESTS NOT RUN" notice. `node tests/ui-screens.cjs` runs the full real-browser matrix (8 screen sizes, 6 save stages, layout/overflow/clipping/font/contrast audits and 11 interaction tests). Flags: `--shots` (screenshots to `tests/shots/`), `--quick`, `--vp=<name>`, `--only=<text>`, `--allow-skip`. Playwright is not a repo dependency.
 
 ### Dilemmas
 

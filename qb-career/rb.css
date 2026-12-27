@@ -22,7 +22,7 @@
 #qbc-final{position:fixed;inset:0;z-index:10030;display:flex;align-items:center;justify-content:center;background:rgba(10,28,102,.7)}
 
 .rb-app{position:absolute;inset:0;display:flex;justify-content:center}
-.rb-screen{width:100%;max-width:1280px;height:100%;display:flex;flex-direction:column;padding:10px 14px 12px;gap:10px;min-height:0}
+.rb-screen{width:100%;max-width:1280px;height:100%;display:flex;flex-direction:column;padding:10px 14px 12px;gap:10px;min-height:0;overflow:hidden}
 .rb-icon{image-rendering:pixelated;display:block;flex:none}
 
 /* focus: two colours so it reads on blue and on yellow */
@@ -426,3 +426,17 @@ select.rb-input{background:var(--ink)}
 .rb-toolbar{flex:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:2px}
 .rb-toolbar>*{flex:0 1 auto}.rb-toolbar .rb-pills-row{flex-wrap:wrap}
 .rb-toolbar .rb-chips{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));margin-left:auto;min-width:min(100%,300px)}
+@media (max-height:480px){
+  .rb-pagewrap{gap:6px}.rb-toolbar{gap:6px;padding:0}
+  .rb-main{padding-top:8px}
+}
+@media (max-height:480px){
+  .rb-switcher{gap:6px}.rb-switch-row{padding:0;gap:6px}
+  .rb-switch-row .rb-pill{min-height:34px;padding-top:4px;padding-bottom:4px}
+}
+@media (max-height:480px){
+  .rb-main{flex:1 1 0;padding-bottom:4px}
+  .rb-screen{overflow:hidden}
+}
+@media (max-height:480px){ .rb-screen>.rb-main{margin-top:0!important} }
+.rb-list .rb-empty{opacity:.75}
